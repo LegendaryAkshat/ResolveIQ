@@ -1,0 +1,67 @@
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .catalog import CATALOG
+
+
+class Claim(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    customer: str = Field(min_length=2, max_length=80)
+    order: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9-]{2,31}$")
+    product: str
+    complaint: str = Field(min_length=8, max_length=3000)
+
+    @field_validator("order")
+    @classmethod
+    def normalize_order(cls, value: str) -> str:
+        return value.upper()
+
+    @field_validator("product")
+    @classmethod
+    def known_product(cls, value: str) -> str:
+        if value not in CATALOG:
+            raise ValueError("Choose a product from the catalogue.")
+        return value
+
+
+class Invoice(BaseModel):
+    order: str | None = None
+    product: str | None = None
+    purchased: date | None = None
+    method: str = "No invoice"
+
+
+class Photo(BaseModel):
+    result: Literal["missing", "damage", "unclear", "unavailable"] = "missing"
+    detail: str = "No photo supplied."
+    score: float | None = None
+
+
+class Check(BaseModel):
+    title: str
+    detail: str
+    passed: bool
+    source: str
+    evidence: str
+
+
+class Finding(BaseModel):
+    title: str
+    issue: str
+    part: str | None
+    checks: list[Check]
+    outcome: Literal["replace", "request", "refer"]
+    reasons: list[str]
+    reply: str
+    writer: str = "Local template"
+
+
+class Action(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    action: Literal["approve", "request", "escalate", "close", "save_reply"]
+    version: int = Field(ge=1)
+    note: str = Field(default="", max_length=2000)

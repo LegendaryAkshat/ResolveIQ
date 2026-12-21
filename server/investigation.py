@@ -1,0 +1,268 @@
+"""A claim flows through identification, evidence, coverage, stock and planning.
+
+All stages work from the same dated snapshot. Only the review endpoint can
+reserve stock. Rerunning an investigation has no external side effects.
+"""
+
+import logging
+import os
+import re
+from datetime import date
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from .catalog import CATALOG, DAMAGE, MISSING, PROOF, REVIEW, STOCK, Part
+from .models import Check, Claim, Finding, Invoice, Photo
+
+DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dented|wobbly|bent|shattered|ripped)\b"
+MISSING_WORDS = (
+    r"\b(missing|not included|without|not in the box|didn['’]t (come|receive)|short of|left out)\b"
+)
+REVIEW_WORDS = (
+    r"\b(accident\w*|dropped|misuse|spilled|injur\w*|hurt|collapsed|unsafe|fire|burn\w*|"
+    r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t|"
+    r"not (?:damaged|broken|cracked|missing)|no (?:damage|crack))\b"
+)
+
+
+class State(TypedDict, total=False):
+    claim: Claim
+    invoice: Invoice
+    photo: Photo
+    today: date
+    inventory: dict[str, int]
+    issue: str
+    part: Part | None
+    component: Check
+    receipt: Check
+    coverage: Check
+    stock: Check
+    finding: Finding
+
+
+def identify(state: State) -> dict:
+    claim = state["claim"]
+    product = CATALOG[claim.product]
+    text = re.sub(r"[-\s]+", " ", claim.complaint.lower())
+    damage, missing = bool(re.search(DAMAGE_WORDS, text)), bool(re.search(MISSING_WORDS, text))
+    issue = "Unclear" if damage == missing else ("Damage" if damage else "Missing part")
+    matches = [
+        part
+        for part in product.parts
+        if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
+    ]
+    part = matches[0] if len(matches) == 1 else None
+    clear = bool(part and issue != "Unclear" and not re.search(REVIEW_WORDS, text))
+    detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
+    return {
+        "part": part,
+        "issue": issue,
+        "component": Check(
+            title="Component identified" if clear else "Check component and cause",
+            detail=detail,
+            passed=clear,
+            source=f"{product.name} assembly guide",
+            evidence=part.step
+            if part
+            else "Confirm the component and quantity against the parts list.",
+        ),
+    }
+
+
+def validate_invoice(state: State) -> dict:
+    claim, bill = state["claim"], state["invoice"]
+    valid = (
+        bill.order == claim.order
+        and bill.product == claim.product
+        and bill.purchased is not None
+        and bill.purchased <= state["today"]
+    )
+    fields = (
+        f"{bill.order or 'No order'} · {bill.product or 'No SKU'} · {bill.purchased or 'No date'}"
+    )
+    return {
+        "receipt": Check(
+            title="Invoice matched" if valid else "Invoice needs verification",
+            detail=fields,
+            passed=valid,
+            source=f"Warranty {PROOF.ref} · {bill.method}",
+            evidence=PROOF.text,
+        )
+    }
+
+
+def check_coverage(state: State) -> dict:
+    clause = {"Damage": DAMAGE, "Missing part": MISSING}.get(state["issue"], REVIEW)
+    purchased = state["invoice"].purchased
+    covered = False
+    if not clause.days:
+        detail = "The reported issue needs clarification."
+    elif not state["receipt"].passed or not purchased:
+        detail = "Waiting for a matching invoice."
+    else:
+        age = (state["today"] - purchased).days
+        covered = age <= clause.days
+        detail = (
+            f"Day {age} of {clause.days} · {clause.title}"
+            if covered
+            else f"{age} days since purchase · {clause.days}-day limit"
+        )
+    return {
+        "coverage": Check(
+            title="Within warranty" if covered else "Coverage unconfirmed",
+            detail=detail,
+            passed=covered,
+            source=f"Warranty {clause.ref}",
+            evidence=clause.text,
+        )
+    }
+
+
+def check_stock(state: State) -> dict:
+    part = state["part"]
+    units = state["inventory"].get(part.sku, 0) if part else 0
+    detail = f"{units} available · {part.sku}" if part else "Waiting for component identification."
+    return {
+        "stock": Check(
+            title="Stock available" if units else "Stock unavailable",
+            detail=detail,
+            passed=units > 0,
+            source=f"Inventory · {STOCK.ref}",
+            evidence=STOCK.text,
+        )
+    }
+
+
+def plan(state: State) -> dict:
+    claim, part, issue = state["claim"], state["part"], state["issue"]
+    receipt, component = state["receipt"], state["component"]
+    coverage, stock = state["coverage"], state["stock"]
+    photo, bill = state["photo"], state["invoice"]
+    checks = [receipt, component]
+    refer, request = [], []
+    if not component.passed:
+        refer.append("A specialist needs to confirm the issue, part and quantity.")
+    if not receipt.passed:
+        if (
+            (bill.order and bill.order != claim.order)
+            or (bill.product and bill.product != claim.product)
+            or (bill.purchased and bill.purchased > state["today"])
+        ):
+            refer.append("The invoice conflicts with this claim.")
+        else:
+            request.append("an invoice showing the order ID, SKU and purchase date")
+    if issue == "Damage":
+        checks.append(
+            Check(
+                title="Damage indicated" if photo.result == "damage" else "Photo needs review",
+                detail=photo.detail,
+                passed=photo.result == "damage",
+                source="Photo evidence",
+                evidence=DAMAGE.text,
+            )
+        )
+        if photo.result == "missing":
+            request.append("a clear close-up of the damaged area")
+        elif photo.result != "damage":
+            refer.append("The photograph needs a manual check.")
+    if receipt.passed and issue != "Unclear" and not coverage.passed:
+        refer.append("The claim falls outside the standard reporting window.")
+    if part and not stock.passed:
+        refer.append("The compatible part is out of stock.")
+    checks.extend([coverage, stock])
+    product = CATALOG[claim.product]
+    intro = f"Hi {claim.customer.split()[0]}, thanks for reaching out about your {product.name}."
+    if refer:
+        outcome = "refer"
+        message = "We need a specialist to review your case. We’ll follow up with the next steps."
+    elif request:
+        outcome = "request"
+        message = f"Could you send us {' and '.join(request)} so we can check your claim?"
+    else:
+        outcome = "replace"
+        message = (
+            f"I’m sorry about the {part.name.lower()}. We can offer a replacement "
+            "part at no charge. There’s no need to return the whole item. "
+            "Please confirm your delivery address."
+        )
+    if issue == "Damage":
+        message += " Please avoid using the item until the issue is resolved."
+    subject = {"Damage": "Damaged", "Missing part": "Missing"}.get(issue, "Check")
+    title = f"{subject} {part.name.lower()}" if part else f"{product.name} issue"
+    if part and issue == "Damage" and "crack" in claim.complaint.lower():
+        title = f"Cracked {part.name.lower()}"
+    return {
+        "finding": Finding(
+            title=title,
+            issue=issue,
+            part=part.sku if part else None,
+            checks=checks,
+            outcome=outcome,
+            reasons=refer + [f"Request {item}." for item in request],
+            reply=f"{intro} {message}",
+        )
+    }
+
+
+def draft(state: State) -> dict:
+    """Opt-in generation sees only selected sources and the permitted offer."""
+    model = os.getenv("RESOLVEIQ_DRAFT_MODEL")
+    if not model or not os.getenv("OPENAI_API_KEY"):
+        return {}
+    from openai import OpenAI
+
+    finding = state["finding"]
+    greeting, _, body = finding.reply.partition(", ")
+    sources = "\n".join(f"{c.source}: {c.evidence}" for c in finding.checks if c.passed)
+    try:
+        result = OpenAI(timeout=12, max_retries=0).responses.create(
+            model=model,
+            store=False,
+            max_output_tokens=240,
+            instructions=(
+                "Polish this support reply in under 80 words. Keep the decision, requests "
+                "and any safety advice exactly equivalent. Do not add a greeting, sign-off, "
+                "facts, delivery promises, dates, or prices. Use the policy only as context."
+            ),
+            input=f"Reference material:\n{sources}\nPermitted reply:\n{body}",
+        )
+        if result.output_text.strip():
+            return {
+                "finding": finding.model_copy(
+                    update={"reply": f"{greeting}, {result.output_text.strip()}", "writer": model}
+                )
+            }
+    except Exception:
+        logging.exception("Draft generation unavailable, using the local reply")
+    return {}
+
+
+def build_graph():
+    graph = StateGraph(State)
+    graph.add_node("identify", identify)
+    graph.add_node("validate_invoice", validate_invoice)
+    graph.add_node("check_coverage", check_coverage)
+    graph.add_node("check_stock", check_stock)
+    graph.add_node("plan", plan)
+    graph.add_node("draft", draft)
+    graph.add_edge(START, "identify")
+    graph.add_edge(START, "validate_invoice")
+    graph.add_edge("identify", "check_stock")
+    graph.add_edge(["identify", "validate_invoice"], "check_coverage")
+    graph.add_edge(["check_stock", "check_coverage"], "plan")
+    graph.add_edge("plan", "draft")
+    graph.add_edge("draft", END)
+    return graph.compile()
+
+
+workflow = build_graph()
+
+
+def investigate(
+    claim: Claim, invoice: Invoice, photo: Photo, today: date, inventory: dict[str, int]
+) -> Finding:
+    result = workflow.invoke(
+        {"claim": claim, "invoice": invoice, "photo": photo, "today": today, "inventory": inventory}
+    )
+    return result["finding"]
