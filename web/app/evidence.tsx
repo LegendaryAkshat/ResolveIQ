@@ -1,0 +1,185 @@
+import { useState } from "react";
+import Image from "next/image";
+import {
+  Check,
+  ChevronRight,
+  Download,
+  FileText,
+  History,
+  ImageIcon,
+  MessageSquareText,
+  ScanSearch,
+  TriangleAlert,
+} from "lucide-react";
+import { formattedDate, type Case, type Product } from "./data";
+import { Dialog } from "./shared";
+
+export function Complaint({ item, product }: { item: Case; product: Product }) {
+  const [view, setView] = useState("");
+  const photo = "/api/cases/" + item.id + "/files/photo";
+  const reference = "/products/" + product.image + ".webp";
+  const bill = item.invoice;
+  return (
+    <section className="panel">
+      <h3>
+        <MessageSquareText />
+        Customer complaint
+      </h3>
+      <p className="quote">{item.complaint}</p>
+      <div className="attachments">
+        {item.photo.result !== "missing" && (
+          <button onClick={() => setView("Customer photo")}>
+            <Image src={photo} fill alt="Customer photo" />
+            <span>
+              <ImageIcon />
+              Photo
+            </span>
+          </button>
+        )}
+        <button onClick={() => setView(product.name)}>
+          <Image src={reference} alt={product.name} fill />
+          <span>Product</span>
+        </button>
+        {item.document && (
+          <button
+            onClick={() => setView("Invoice")}
+            className="invoice-tile"
+            aria-label="View invoice"
+          >
+            <div className="paper" aria-hidden="true">
+              <b>INVOICE</b>
+              <em>{item.order}</em>
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <span>
+              <FileText />
+              Invoice
+            </span>
+          </button>
+        )}
+      </div>
+      <div className="product-line">
+        <span>{product.name}</span>
+        <b>·</b>
+        {product.sku}
+      </div>
+      {view && (
+        <Dialog title={view} close={() => setView("")}>
+          {view === "Invoice" ? (
+            <>
+              <dl className="facts">
+                <dt>Order ID</dt>
+                <dd>{bill.order || "Unreadable"}</dd>
+                <dt>Product SKU</dt>
+                <dd>{bill.product || "Unreadable"}</dd>
+                <dt>Purchase date</dt>
+                <dd>{bill.purchased || "Unreadable"}</dd>
+                <dt>Source</dt>
+                <dd>
+                  {bill.method}
+                  {item.sample ? " · Sample invoice" : ""}
+                </dd>
+              </dl>
+              <a
+                className="secondary"
+                href={"/api/cases/" + item.id + "/files/invoice"}
+                download
+              >
+                <Download />
+                Download original
+              </a>
+            </>
+          ) : (
+            <>
+              <Image
+                className="preview"
+                src={view === product.name ? reference : photo}
+                alt={view}
+                width={550}
+                height={550}
+              />
+              <p>
+                {view === product.name
+                  ? "Catalogue reference · " + product.sku
+                  : item.photo.detail}
+              </p>
+            </>
+          )}
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+export function Investigation({ item }: { item: Case }) {
+  const checks = item.finding.checks;
+  const passed = checks.filter((c) => c.passed).length;
+  return (
+    <section className="panel checks">
+      <div className="line">
+        <h3>
+          <ScanSearch />
+          Investigation
+        </h3>
+        <small>
+          {passed} of {checks.length} checks passed
+        </small>
+      </div>
+      {checks.map((check) => (
+        <details key={check.title}>
+          <summary>
+            {check.passed ? (
+              <span className="check">
+                <Check />
+              </span>
+            ) : (
+              <TriangleAlert className="warn" />
+            )}
+            <strong>{check.title}</strong>
+            <ChevronRight className="arrow" />
+          </summary>
+          <div className="source">
+            <p>{check.detail}</p>
+            {check.source === "Photo evidence" && item.photo.score != null && (
+              <p>
+                CLIP damage score {(item.photo.score * 100).toFixed(1)}%
+                relative to three candidate descriptions. This score does not
+                establish the cause.
+              </p>
+            )}
+            <strong>{check.source}</strong>
+            <p>{check.evidence}</p>
+          </div>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+export function Timeline({ item }: { item: Case }) {
+  return (
+    <section className="panel">
+      <h3>
+        <History />
+        Case history
+      </h3>
+      <ol className="events">
+        {item.events.toReversed().map((event, index) => (
+          <li key={index}>
+            <strong>{event.title}</strong>
+            <p>{event.detail}</p>
+            <small>{formattedDate(event.at)}</small>
+          </li>
+        ))}
+      </ol>
+      {item.sample && (
+        <small>
+          Sample case with simulated timestamps and fictional customer details.
+        </small>
+      )}
+    </section>
+  );
+}

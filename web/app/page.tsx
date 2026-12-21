@@ -1,0 +1,303 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Boxes,
+  ChartNoAxesColumn,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Clock3,
+  History,
+  Inbox as Tray,
+  Layers,
+  Plus,
+  RefreshCw,
+  ShoppingBag,
+  UserRound,
+} from "lucide-react";
+import {
+  ago,
+  api,
+  caseNumber,
+  productFor,
+  type Action,
+  type Case,
+  type Workspace,
+} from "./data";
+import { Inbox } from "./inbox";
+import { NewCase } from "./new-case";
+import { Complaint, Investigation, Timeline } from "./evidence";
+import { Resolution } from "./resolution";
+import { Resources } from "./resources";
+import { Badge, Dialog } from "./shared";
+
+const pages = [
+  { name: "Cases", icon: Tray },
+  { name: "Inventory", icon: Boxes },
+  { name: "Knowledge base", icon: BookOpen },
+  { name: "Insights", icon: ChartNoAxesColumn },
+];
+
+export default function Home() {
+  const [data, setData] = useState<Workspace>();
+  const [error, setError] = useState("");
+  const [page, setPage] = useState("Cases");
+  const [dialog, setDialog] = useState<"new" | "help" | "history">();
+  const [selected, setSelected] = useState<number>();
+  const [detail, setDetail] = useState(false);
+  const [now, setNow] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api<Workspace>("workspace")
+      .then((result) => {
+        if (active) {
+          setData(result);
+          setNow(Date.now());
+          setError("");
+        }
+      })
+      .catch(() => {
+        if (active)
+          setError("Couldn’t load your workspace. Check the API connection.");
+      });
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [refresh]);
+  if (!data)
+    return (
+      <div className="loading">
+        {error ? (
+          <>
+            <p>{error}</p>
+            <button
+              className="secondary"
+              onClick={() => setRefresh((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </>
+        ) : (
+          <>
+            <Layers className="spin" /> Opening ResolveIQ…
+          </>
+        )}
+      </div>
+    );
+  const index = Math.max(
+    data.cases.findIndex((c) => c.id === selected),
+    0,
+  );
+  const item = data.cases[index];
+  function choose(target: Case) {
+    setSelected(target.id);
+    setDetail(true);
+  }
+  function close() {
+    setDialog(undefined);
+  }
+  function created(added: Case) {
+    setData((previous) =>
+      previous ? { ...previous, cases: [added, ...previous.cases] } : previous,
+    );
+    setNow(Date.now());
+    choose(added);
+    close();
+  }
+  async function review(action: Action, note?: string) {
+    const changed = await api<Case>("cases/" + item.id + "/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, note, version: item.version }),
+    });
+    setData((previous) =>
+      previous
+        ? {
+            ...previous,
+            cases: previous.cases.map((c) =>
+              c.id === changed.id ? changed : c,
+            ),
+          }
+        : previous,
+    );
+    setRefresh((n) => n + 1);
+  }
+  return (
+    <>
+      <header>
+        <div className="brand">
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 36 36"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M4 11 17 3a2 2 0 0 1 2 0l13 8a1.5 1.5 0 0 1 0 2L19 21a2 2 0 0 1-2 0L4 13a1.5 1.5 0 0 1 0-2Z" />
+            <path d="m3 17 13 8q2 1 4 0l13-8v6L20 31q-2 1.5-4 0L3 23Z" />
+          </svg>
+          Resolve<span>IQ</span>
+        </div>
+        <nav>
+          {pages.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              aria-current={name === page ? "page" : undefined}
+              onClick={() => {
+                setPage(name);
+                setDetail(false);
+                setRefresh((n) => n + 1);
+              }}
+            >
+              <Icon />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div className="header-right">
+          <button
+            className="icon"
+            aria-label="Refresh workspace"
+            title="Refresh workspace"
+            onClick={() => setRefresh((n) => n + 1)}
+          >
+            <RefreshCw />
+          </button>
+          <button
+            className="icon"
+            aria-label="Workspace guide"
+            title="Workspace guide"
+            onClick={() => setDialog("help")}
+          >
+            <CircleHelp />
+          </button>
+          <span className="avatar" title="Akshat · Reviewer">
+            AK
+          </span>
+        </div>
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {page === "Cases" ? (
+        <div className={"workspace" + (detail ? " show-detail" : "")}>
+          <Inbox
+            data={data}
+            selected={item}
+            choose={choose}
+            create={() => setDialog("new")}
+            now={now}
+          />
+          {item ? (
+            <main className="desk" key={item.id}>
+              <div className="desk-inner">
+                <div className="line case-top">
+                  <div className="tools">
+                    <button
+                      className="icon back"
+                      aria-label="Back to inbox"
+                      onClick={() => setDetail(false)}
+                    >
+                      <ArrowLeft />
+                    </button>
+                    <span className="case-id">{caseNumber(item.id)}</span>
+                    <Badge status={item.status} />
+                  </div>
+                  <div className="tools">
+                    <button
+                      className="history"
+                      onClick={() => setDialog("history")}
+                    >
+                      <History /> <span>History</span>
+                    </button>
+                    <div className="pager">
+                      <button
+                        aria-label="Previous case"
+                        disabled={index === 0}
+                        onClick={() => choose(data.cases[index - 1])}
+                      >
+                        <ChevronLeft />
+                      </button>
+                      <button
+                        aria-label="Next case"
+                        disabled={index === data.cases.length - 1}
+                        onClick={() => choose(data.cases[index + 1])}
+                      >
+                        <ChevronRight />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <h1>{item.finding.title}</h1>
+                <div className="meta">
+                  <span>
+                    <UserRound />
+                    {item.customer}
+                  </span>
+                  <b>·</b>
+                  <span>
+                    <ShoppingBag />
+                    {item.order}
+                  </span>
+                  <b>·</b>
+                  <span>
+                    <Clock3 />
+                    {ago(item.created, now)}
+                  </span>
+                </div>
+                <div className="columns">
+                  <div className="stack">
+                    <Complaint item={item} product={productFor(data, item)} />
+                    <Investigation item={item} />
+                  </div>
+                  <Resolution data={data} item={item} submit={review} />
+                </div>
+              </div>
+            </main>
+          ) : (
+            <main className="loading">
+              <button className="primary" onClick={() => setDialog("new")}>
+                <Plus />
+                Create a case
+              </button>
+            </main>
+          )}
+        </div>
+      ) : (
+        <Resources key={page} page={page} data={data} />
+      )}
+      {dialog === "new" && <NewCase data={data} close={close} done={created} />}
+      {dialog === "history" && item && (
+        <Dialog title={caseNumber(item.id)} close={close}>
+          <Timeline item={item} />
+        </Dialog>
+      )}
+      {dialog === "help" && (
+        <Dialog title="Workspace guide" close={close}>
+          <p>
+            This is a local demo with fictional orders and sample warranty
+            terms. Use synthetic data only.
+          </p>
+          <h3>Investigate a complaint</h3>
+          <p>
+            Choose New case and load an example, or enter your own. Expand a
+            check to see the source.{" "}
+            {data.vision
+              ? "Local CLIP compares photos with three descriptions. A high score still needs visual review."
+              : "Install the local photo model to analyze new uploads. The sample split is annotated."}
+          </p>
+          <h3>Review the decision</h3>
+          <p>
+            Approving reserves one part. Escalate uncertain claims with a note.
+            No emails, shipments or refunds are sent.
+          </p>
+          <p>Use Ctrl + K to search your inbox and History to trace a case.</p>
+        </Dialog>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { Check, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ago,
+  caseNumber,
+  productFor,
+  type Case,
+  type Status,
+  type Workspace,
+} from "./data";
+import { Badge } from "./shared";
+
+type Filter = "All cases" | Status;
+const filters: Filter[] = [
+  "All cases",
+  "In review",
+  "Needs info",
+  "Escalated",
+  "Waiting",
+  "Approved",
+  "Closed",
+];
+
+export function Inbox({
+  data,
+  selected,
+  choose,
+  create,
+  now,
+}: {
+  data: Workspace;
+  selected?: Case;
+  choose: (item: Case) => void;
+  create: () => void;
+  now: number;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("All cases");
+  const [open, setOpen] = useState(false);
+  const shown = data.cases.filter((item) => {
+    const haystack = [
+      caseNumber(item.id),
+      item.order,
+      item.customer,
+      item.finding.title,
+      productFor(data, item).name,
+      item.product,
+    ].join(" ");
+    return (
+      (filter === "All cases" || item.status === filter) &&
+      haystack.toLowerCase().includes(search.trim().toLowerCase())
+    );
+  });
+  useEffect(() => {
+    const focus = (e: KeyboardEvent) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", focus);
+    return () => document.removeEventListener("keydown", focus);
+  }, []);
+  return (
+    <aside className="inbox">
+      <div className="inbox-head">
+        <div className="line">
+          <h2>
+            Case inbox <span className="count">{shown.length}</span>
+          </h2>
+          <button className="primary small" onClick={create}>
+            <Plus /> New case
+          </button>
+        </div>
+        <div className="search-row">
+          <label className="search">
+            <Search />
+            <input
+              aria-label="Search cases"
+              ref={input}
+              placeholder="Search cases..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {!search && <kbd>Ctrl K</kbd>}
+          </label>
+          <div
+            className="filter"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+            }}
+          >
+            <button
+              aria-expanded={open}
+              aria-label="Filter cases"
+              className="secondary"
+              onClick={() => setOpen(!open)}
+            >
+              <SlidersHorizontal />
+            </button>
+            {open && (
+              <div className="menu">
+                {filters.map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => {
+                      setOpen(false);
+                      setFilter(f);
+                    }}
+                  >
+                    {f}
+                    {filter === f && <Check />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        {filter !== "All cases" && (
+          <button className="chip" onClick={() => setFilter("All cases")}>
+            {filter}
+            <X />
+          </button>
+        )}
+      </div>
+      <div className="case-list">
+        {shown.map((item) => (
+          <button
+            key={item.id}
+            className="case"
+            aria-current={selected?.id === item.id}
+            onClick={() => choose(item)}
+          >
+            <Image
+              className="thumb"
+              src={"/products/" + productFor(data, item).image + ".webp"}
+              alt=""
+              width={54}
+              height={54}
+            />
+            <span className="case-content">
+              <span className="line">
+                <strong>{item.finding.title}</strong>
+                <time>{ago(item.created, now)}</time>
+              </span>
+              <span className="case-label">
+                {caseNumber(item.id)} <b>·</b> {item.customer}
+              </span>
+              <Badge status={item.status} />
+            </span>
+          </button>
+        ))}
+        {!shown.length && (
+          <div className="empty">
+            <p>
+              {data.cases.length ? "No matching cases" : "Your inbox is empty."}
+            </p>
+            {data.cases.length > 0 && (
+              <button
+                className="link"
+                onClick={() => {
+                  setSearch("");
+                  setFilter("All cases");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

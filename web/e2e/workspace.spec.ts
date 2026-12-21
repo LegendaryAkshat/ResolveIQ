@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+
+test("a reviewer checks evidence, edits a draft and reserves one part", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "Cracked front leg" }),
+  ).toBeVisible();
+  await page.getByText("Within warranty").click();
+  await expect(main.getByText("Warranty §2.1")).toBeVisible();
+  await page.getByRole("button", { name: "View invoice" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("ORD-48291")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Edit reply" }).click();
+  await dialog
+    .getByRole("textbox")
+    .fill("Hi Priya, could you confirm your delivery address?");
+  await dialog.getByRole("button", { name: "Save reply" }).click();
+  await expect(main.getByText(/Hi Priya, could/)).toBeVisible();
+  await main.getByRole("button", { name: "Approve replacement" }).click();
+  await dialog.getByRole("button", { name: "Approve replacement" }).click();
+  await expect(main.getByText("11 in stock")).toBeVisible();
+  await page.reload();
+  await expect(main.getByText("Replacement approved")).toBeVisible();
+  await main.getByRole("button", { name: "History" }).click();
+  await expect(dialog.getByText(/Reserved 1/)).toBeVisible();
+});
+
+test("load a new example, escalate it, then look up the part", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New case" }).click();
+  await page.getByRole("button", { name: "Load example" }).click();
+  await page.getByRole("button", { name: "Investigate case" }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByText("Replace hardware kit")).toBeVisible();
+  await main.getByRole("button", { name: "Escalate" }).click();
+  await page
+    .getByRole("textbox", { name: "Reason for escalation" })
+    .fill("Confirm delivery location");
+  await page.getByRole("button", { name: "Escalate case" }).click();
+  await expect(main.getByText("Specialist review")).toBeVisible();
+  await page.getByRole("button", { name: "Inventory" }).click();
+  await page.getByRole("textbox").fill("LYN-HW-01");
+  await expect(page.getByText("Lynx Writing Desk")).toBeVisible();
+  await expect(page.getByText("Aarhus Dining Chair")).toHaveCount(0);
+});
+
+test("phone layout supports search, case review and return to inbox", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Search cases" }).fill("Arjun");
+  await page.getByRole("button", { name: /Arjun Kapoor/ }).click();
+  await expect(page.getByText("Request more evidence")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Approve replacement" }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Back to inbox" }).click();
+  await expect(
+    page.getByRole("button", { name: /Arjun Kapoor/ }),
+  ).toBeVisible();
+});

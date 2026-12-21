@@ -1,0 +1,307 @@
+import { useState } from "react";
+import Image from "next/image";
+import {
+  ArrowUpRight,
+  Box,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Mail,
+  MessageCircleMore,
+  PencilLine,
+  Sparkles,
+  TrendingDown,
+  TriangleAlert,
+} from "lucide-react";
+import {
+  money,
+  productFor,
+  type Action,
+  type Case,
+  type Review,
+  type Workspace,
+} from "./data";
+import { CopyButton, Dialog } from "./shared";
+
+function Wave() {
+  return (
+    <svg
+      className="wave"
+      viewBox="0 0 200 100"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth=".8"
+      aria-hidden="true"
+    >
+      {Array.from({ length: 19 }, (_, i) => (
+        <path
+          key={i}
+          d={`M 0 ${i * 3 + 14} C 90 ${145 - i * 2}, 122 ${-55 + i * 6}, 211 ${i * 4 - 8}`}
+        />
+      ))}
+    </svg>
+  );
+}
+
+const labels: Record<Action, string> = {
+  approve: "Approve replacement",
+  escalate: "Escalate case",
+  request: "Prepare request",
+  close: "Close case",
+  save_reply: "Save reply",
+};
+
+function ActionDialog({
+  action,
+  item,
+  submit,
+  close,
+}: {
+  action: Action;
+  item: Case;
+  submit: Review;
+  close: () => void;
+}) {
+  const [note, setNote] = useState(action === "save_reply" ? item.reply : "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function confirm() {
+    setBusy(true);
+    setError("");
+    try {
+      await submit(action, note);
+      close();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      title={action === "save_reply" ? "Edit customer reply" : labels[action]}
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      {action === "approve" ? (
+        <p>
+          Reserve one <strong>{item.finding.part}</strong> for {item.order}?
+          This records the approval and reduces stock by one. Shipping and
+          customer contact are handled separately.
+        </p>
+      ) : action === "request" ? (
+        <>
+          <p>{item.reply}</p>
+          <p className="helper">
+            Mark this case as waiting for information. You can copy the reply
+            into your support channel. No message will be sent.
+          </p>
+        </>
+      ) : (
+        <label>
+          {action === "save_reply"
+            ? "Draft reply"
+            : action === "close"
+              ? "Resolution notes"
+              : "Reason for escalation"}
+          <textarea
+            rows={6}
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="actions">
+        <button className="secondary" disabled={busy} onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="primary"
+          disabled={
+            busy ||
+            (!note.trim() && action !== "approve" && action !== "request")
+          }
+          onClick={confirm}
+        >
+          {busy ? "Saving…" : labels[action]}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Resolution({
+  item,
+  data,
+  submit,
+}: {
+  item: Case;
+  data: Workspace;
+  submit: Review;
+}) {
+  const [action, setAction] = useState<Action>();
+  const product = productFor(data, item);
+  const { status, finding } = item;
+  const part = product.parts.find((p) => p.sku === finding.part);
+  const available = part ? data.inventory[part.sku] : 0;
+  const approved = status === "Approved";
+  const eligible = status === "In review";
+  const title = {
+    Approved: "Replacement approved",
+    "In review": "Replace " + part?.name.toLowerCase(),
+    "Needs info": "Request more evidence",
+    Waiting: "Waiting for evidence",
+    Escalated: "Specialist review",
+    Closed: "Case closed",
+  }[status];
+  const last = item.events.at(-1);
+  return (
+    <div className="stack">
+      <section className="panel resolution">
+        <Wave />
+        <h3>
+          <Sparkles />
+          {approved || status === "Closed" ? "Resolution" : "Recommendation"}
+        </h3>
+        <h2>{title}</h2>
+        {approved || eligible ? (
+          <p>
+            {approved
+              ? "One part has been reserved for this order."
+              : "Covered by warranty. A single part can be replaced without a full product return."}
+          </p>
+        ) : (
+          <p>
+            {status === "Closed" ||
+            (!finding.reasons.length && status === "Escalated")
+              ? item.events.findLast(
+                  (e) =>
+                    e.title === "Closed after review" ||
+                    e.title.startsWith("Escalated"),
+                )?.detail || last?.detail
+              : finding.reasons.join(" ")}
+          </p>
+        )}
+        {part && status !== "Closed" && (
+          <div className="part">
+            {part.sku === "AAR-FL-01" ? (
+              <Image
+                className="thumb"
+                src="/products/leg.webp"
+                alt="Replacement leg"
+                width={48}
+                height={48}
+              />
+            ) : (
+              <span className="part-icon">
+                <Box />
+              </span>
+            )}
+            <div>
+              <strong>{part.name}</strong>
+              <small>{part.sku}</small>
+            </div>
+            <span className={available ? "stock" : "warn"}>
+              {available ? available + " in stock" : "Out of stock"}
+            </span>
+          </div>
+        )}
+        {part && (approved || eligible) && (
+          <div className="costs">
+            <div className="line">
+              Full replacement<span>{money(product.replacement_cost)}</span>
+            </div>
+            <div className="line">
+              Part replacement<span>{money(part.cost)}</span>
+            </div>
+            <div className="line saving">
+              <span>
+                <TrendingDown />
+                Estimated savings
+              </span>
+              <strong>{money(product.replacement_cost - part.cost)}</strong>
+            </div>
+          </div>
+        )}
+        {eligible && (
+          <button
+            className="primary wide"
+            disabled={!available}
+            onClick={() => setAction("approve")}
+          >
+            <Check />
+            Approve replacement
+          </button>
+        )}
+        {status === "Needs info" && (
+          <button className="primary wide" onClick={() => setAction("request")}>
+            <MessageCircleMore />
+            Prepare request
+          </button>
+        )}
+        {(eligible || status === "Needs info" || status === "Waiting") && (
+          <button
+            className="secondary wide"
+            onClick={() => setAction("escalate")}
+          >
+            <ArrowUpRight />
+            Escalate
+          </button>
+        )}
+        {status === "Escalated" && (
+          <button className="secondary wide" onClick={() => setAction("close")}>
+            <ClipboardCheck />
+            Close after review
+          </button>
+        )}
+        {approved && (
+          <div className="success stamp">
+            <CheckCircle2 />
+            Stock reserved
+          </div>
+        )}
+        {eligible && !available && (
+          <p className="warn">
+            <TriangleAlert /> Stock changed. Escalate for sourcing.
+          </p>
+        )}
+      </section>
+      <section className="panel reply">
+        <div className="line">
+          <h3>
+            <Mail />
+            Customer reply
+          </h3>
+          <div className="tools">
+            <button
+              className="icon"
+              aria-label="Edit reply"
+              title="Edit reply"
+              onClick={() => setAction("save_reply")}
+            >
+              <PencilLine />
+            </button>
+            <CopyButton text={item.reply} />
+          </div>
+        </div>
+        <p>{item.reply}</p>
+        <small>
+          Draft only ·{" "}
+          {item.events.some((e) => e.title === "Reply edited")
+            ? "Edited by reviewer"
+            : item.finding.writer}
+        </small>
+      </section>
+      {action && (
+        <ActionDialog
+          action={action}
+          item={item}
+          submit={submit}
+          close={() => setAction(undefined)}
+        />
+      )}
+    </div>
+  );
+}
