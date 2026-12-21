@@ -35,7 +35,7 @@ PRODUCTS = (
                 ("front leg", "front left leg", "front right leg", "front chair leg"),
                 650,
                 12,
-                "Step 3 · Both front legs use the same threaded oak fitting. Rear legs are part of the back frame.",
+                "Step 3 · The two front legs are the wooden supports below the seat. Both use the same threaded fitting. Rear legs belong to the back frame.",
             ),
             Part(
                 "AAR-HW-02",
@@ -59,7 +59,7 @@ PRODUCTS = (
                 ("screws", "bolts", "hardware kit", "assembly kit", "fasteners"),
                 240,
                 8,
-                "Step 1 · One sealed packet contains all desk screws and bolts.",
+                "Step 1 · Check the hardware packet for the screws, bolts and fittings used in assembly.",
             ),
             Part(
                 "LYN-DR-02",
@@ -67,7 +67,7 @@ PRODUCTS = (
                 ("drawer",),
                 1790,
                 3,
-                "Step 6 · The drawer slides out as one unit.",
+                "Step 6 · The drawer is a sliding storage compartment under the desk top. Pull the box out as one unit.",
             ),
         ),
     ),
@@ -104,7 +104,7 @@ PRODUCTS = (
             Part(
                 "ELM-PN-01",
                 "Shelf panel",
-                ("shelf panel", "shelf board", "shelf", "board"),
+                ("shelf panel", "shelf board", "middle shelf", "board"),
                 1180,
                 6,
                 "Step 4 · Only the adjustable middle shelf can be replaced separately.",

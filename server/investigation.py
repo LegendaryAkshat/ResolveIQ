@@ -14,6 +14,7 @@ from langgraph.graph import END, START, StateGraph
 
 from .catalog import CATALOG, DAMAGE, MISSING, PROOF, REVIEW, STOCK, Part
 from .models import Check, Claim, Finding, Invoice, Photo
+from .retrieval import suggest_part
 
 DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dented|wobbly|bent|shattered|ripped)\b"
 MISSING_WORDS = (
@@ -55,6 +56,10 @@ def identify(state: State) -> dict:
     part = matches[0] if len(matches) == 1 else None
     clear = bool(part and issue != "Unclear" and not re.search(REVIEW_WORDS, text))
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
+    guide = part.step if part else "Confirm the component and quantity against the parts list."
+    if not matches and (suggestion := suggest_part(claim.product, claim.complaint)):
+        detail = f"MiniLM suggests {suggestion.name.lower()} ({suggestion.sku}). Verify before proceeding."
+        guide = suggestion.step
     return {
         "part": part,
         "issue": issue,
@@ -64,9 +69,7 @@ def identify(state: State) -> dict:
             detail=detail,
             passed=clear,
             source=f"{product.name} assembly guide",
-            evidence=part.step
-            if part
-            else "Confirm the component and quantity against the parts list.",
+            evidence=guide,
         ),
     }
 

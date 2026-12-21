@@ -81,3 +81,21 @@ def test_evidence_gates():
     assert run(proof=PROOF.model_copy(update={"order": "OR-9999"})).outcome == "refer"
     assert run(proof=PROOF.model_copy(update={"product": "LYN-02"})).outcome == "refer"
     assert run("Missing bolts", photo=Photo()).outcome == "replace"
+
+
+def test_semantic_match_is_only_a_hint():
+    from server import retrieval
+
+    if not retrieval.ready():
+        pytest.skip("Run python -m server.download for local MiniLM")
+    claim = Claim(
+        customer="Rohan Shah",
+        product="LYN-02",
+        order="OR-1843",
+        complaint="The pull out storage box under my desk broke",
+    )
+    proof = Invoice(order=claim.order, product=claim.product, purchased=TODAY)
+    result = investigate(claim, proof, DAMAGE, TODAY, {"LYN-DR-02": 2})
+    assert result.part is None and result.outcome == "refer"
+    assert any("LYN-DR-02" in check.detail for check in result.checks)
+    assert retrieval.suggest_part("LYN-02", "Where is my delivery?") is None

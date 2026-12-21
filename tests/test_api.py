@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -20,7 +20,7 @@ def client(tmp_path, monkeypatch):
 
 
 def create(client, order="ORD-042"):
-    invoice = f"Order: {order}\nSKU: LYN-02\nDate: {date.today()}"
+    invoice = f"Order: {order}\nSKU: LYN-02\nDate: {datetime.now(UTC).date()}"
     response = client.post(
         "/api/cases", data={**FORM, "order": order}, files={"invoice": ("bill.txt", invoice)}
     )
