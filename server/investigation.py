@@ -59,6 +59,7 @@ def identify(state: State) -> dict:
         "part": part,
         "issue": issue,
         "component": Check(
+            summary=part.sku if part else "",
             title="Component identified" if clear else "Check component and cause",
             detail=detail,
             passed=clear,
@@ -83,6 +84,7 @@ def validate_invoice(state: State) -> dict:
     )
     return {
         "receipt": Check(
+            summary=bill.order or "",
             title="Invoice matched" if valid else "Invoice needs verification",
             detail=fields,
             passed=valid,
@@ -110,6 +112,7 @@ def check_coverage(state: State) -> dict:
         )
     return {
         "coverage": Check(
+            summary=clause.ref,
             title="Within warranty" if covered else "Coverage unconfirmed",
             detail=detail,
             passed=covered,
@@ -125,6 +128,7 @@ def check_stock(state: State) -> dict:
     detail = f"{units} available · {part.sku}" if part else "Waiting for component identification."
     return {
         "stock": Check(
+            summary=f"{units} units",
             title="Stock available" if units else "Stock unavailable",
             detail=detail,
             passed=units > 0,
@@ -155,6 +159,7 @@ def plan(state: State) -> dict:
     if issue == "Damage":
         checks.append(
             Check(
+                summary=f"CLIP {photo.score:.1%}" if photo.score is not None else "Sample",
                 title="Damage indicated" if photo.result == "damage" else "Photo needs review",
                 detail=photo.detail,
                 passed=photo.result == "damage",

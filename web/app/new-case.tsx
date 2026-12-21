@@ -30,14 +30,16 @@ function Attachment({
   );
 }
 
-export function NewCase({
+export function CaseForm({
   data,
   done,
   close,
+  existing,
 }: {
   data: Workspace;
   done: (item: Case) => void;
   close: () => void;
+  existing?: Case;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,6 +60,8 @@ export function NewCase({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    if (existing) form.set("version", String(existing.version));
+    if (sample) form.set("example", "true");
     if (!(form.get("photo") as File)?.size) form.delete("photo");
     if (!(form.get("invoice") as File)?.size) {
       form.delete("invoice");
@@ -74,7 +78,8 @@ export function NewCase({
     setError("");
     setBusy(true);
     try {
-      done(await api<Case>("cases", { method: "POST", body: form }));
+      const path = existing ? "cases/" + existing.id + "/evidence" : "cases";
+      done(await api<Case>(path, { method: "POST", body: form }));
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -82,76 +87,86 @@ export function NewCase({
   }
   return (
     <Dialog
-      title="New case"
+      title={existing ? "Add evidence" : "New case"}
       close={() => {
         if (!busy) close();
       }}
     >
       <form onSubmit={submit}>
-        <div className="line helper">
-          Use fictional customer details.
-          <button type="button" className="link" onClick={example}>
-            Load example
-          </button>
-        </div>
-        <div className="pair">
-          <label>
-            Customer name
-            <input
-              name="customer"
-              required
-              minLength={2}
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Full name"
-            />
-          </label>
-          <label>
-            Order ID
-            <input
-              name="order"
-              required
-              pattern="[A-Za-z0-9][A-Za-z0-9\-]{2,31}"
-              value={order}
-              onChange={(e) => {
-                setOrder(e.target.value);
-                setSample(false);
-              }}
-              placeholder="ORD-48291"
-            />
-          </label>
-        </div>
-        <label>
-          Product
-          <select
-            name="product"
-            value={sku}
-            onChange={(e) => {
-              setSku(e.target.value);
-              setSample(false);
-            }}
-          >
-            {data.products.map((p) => (
-              <option key={p.sku} value={p.sku}>
-                {p.name} · {p.sku}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Customer complaint
-          <textarea
-            name="complaint"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            required
-            minLength={8}
-            rows={4}
-            maxLength={3000}
-            placeholder="Paste the customer’s message here..."
-          />
-        </label>
+        {existing ? (
+          <p>
+            Attach new evidence for {existing.order}. A new file replaces the
+            corresponding attachment. The investigation will refresh the draft
+            reply.
+          </p>
+        ) : (
+          <>
+            <div className="line helper">
+              Use fictional customer details.
+              <button type="button" className="link" onClick={example}>
+                Load example
+              </button>
+            </div>
+            <div className="pair">
+              <label>
+                Customer name
+                <input
+                  name="customer"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Full name"
+                />
+              </label>
+              <label>
+                Order ID
+                <input
+                  name="order"
+                  required
+                  pattern="[A-Za-z0-9][A-Za-z0-9\-]{2,31}"
+                  value={order}
+                  onChange={(e) => {
+                    setOrder(e.target.value);
+                    setSample(false);
+                  }}
+                  placeholder="ORD-48291"
+                />
+              </label>
+            </div>
+            <label>
+              Product
+              <select
+                name="product"
+                value={sku}
+                onChange={(e) => {
+                  setSku(e.target.value);
+                  setSample(false);
+                }}
+              >
+                {data.products.map((p) => (
+                  <option key={p.sku} value={p.sku}>
+                    {p.name} · {p.sku}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Customer complaint
+              <textarea
+                name="complaint"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                required
+                minLength={8}
+                rows={4}
+                maxLength={3000}
+                placeholder="Paste the customer’s message here..."
+              />
+            </label>
+          </>
+        )}
         <div className="pair">
           <Attachment
             name="photo"
@@ -169,8 +184,8 @@ export function NewCase({
           />
         </div>
         <p className="helper">
-          Optional files, up to 4 MB each. Include separate lines for Order ID,
-          SKU and Date (YYYY-MM-DD) on the invoice.{" "}
+          Files up to 4 MB each. Include separate lines for Order ID, SKU and
+          Date (YYYY-MM-DD) on the invoice.{" "}
           {data.vision
             ? "Photos are analyzed locally."
             : "Photo analysis is offline. Damage photos will need human review."}
@@ -178,7 +193,11 @@ export function NewCase({
         {error && <p role="alert">{error}</p>}
         <button className="primary wide" disabled={busy}>
           {busy ? <LoaderCircle className="spin" /> : <ScanSearch />}
-          {busy ? "Investigating…" : "Investigate case"}
+          {busy
+            ? "Investigating…"
+            : existing
+              ? "Recheck evidence"
+              : "Investigate case"}
         </button>
       </form>
     </Dialog>

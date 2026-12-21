@@ -14,7 +14,15 @@ import {
 import { formattedDate, type Case, type Product } from "./data";
 import { Dialog } from "./shared";
 
-export function Complaint({ item, product }: { item: Case; product: Product }) {
+export function Complaint({
+  item,
+  product,
+  addEvidence,
+}: {
+  item: Case;
+  product: Product;
+  addEvidence: () => void;
+}) {
   const [view, setView] = useState("");
   const photo = "/api/cases/" + item.id + "/files/photo";
   const reference = "/products/" + product.image + ".webp";
@@ -66,6 +74,11 @@ export function Complaint({ item, product }: { item: Case; product: Product }) {
         <b>·</b>
         {product.sku}
       </div>
+      {(item.status === "Needs info" || item.status === "Waiting") && (
+        <button className="secondary wide" onClick={addEvidence}>
+          Add evidence
+        </button>
+      )}
       {view && (
         <Dialog title={view} close={() => setView("")}>
           {view === "Invoice" ? (
@@ -139,6 +152,9 @@ export function Investigation({ item }: { item: Case }) {
               <TriangleAlert className="warn" />
             )}
             <strong>{check.title}</strong>
+            {check.passed && (
+              <small className="check-value">{check.summary}</small>
+            )}
             <ChevronRight className="arrow" />
           </summary>
           <div className="source">
@@ -176,9 +192,7 @@ export function Timeline({ item }: { item: Case }) {
         ))}
       </ol>
       {item.sample && (
-        <small>
-          Sample case with simulated timestamps and fictional customer details.
-        </small>
+        <small>Sample case with fictional customer details.</small>
       )}
     </section>
   );

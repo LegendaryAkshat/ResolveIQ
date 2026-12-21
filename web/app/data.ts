@@ -9,6 +9,7 @@ export type Product = {
   parts: Part[];
 };
 export type Check = {
+  summary: string;
   title: string;
   detail: string;
   passed: boolean;

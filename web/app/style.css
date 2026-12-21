@@ -779,6 +779,14 @@ summary:hover strong {
   width: 16px;
   height: 16px;
 }
+.check-value {
+  margin-left: auto;
+  font-size: 12px;
+  text-align: right;
+}
+.check-value + .arrow {
+  margin-left: 0;
+}
 [open] .arrow {
   transform: rotate(90deg);
 }

@@ -41,6 +41,7 @@ class Photo(BaseModel):
 
 
 class Check(BaseModel):
+    summary: str = ""
     title: str
     detail: str
     passed: bool

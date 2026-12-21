@@ -10,10 +10,11 @@ from pathlib import Path
 from .catalog import CATALOG, PRODUCTS
 from .investigation import investigate
 from .invoice import read_invoice
-from .models import Action, Claim, Photo
+from .models import Action, Claim, Invoice, Photo
 from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
+STATUS = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}
 
 
 class Conflict(Exception):
@@ -69,9 +70,8 @@ def create_case(
     image: bytes | None,
     *,
     sample_time: datetime | None = None,
+    example: bool = False,
 ) -> dict:
-    from .models import Invoice
-
     created = sample_time or now()
     bill, document, kind = read_invoice(*invoice) if invoice else (Invoice(), None, None)
     photo = inspect_photo(image)
@@ -80,15 +80,13 @@ def create_case(
             result="damage", detail="Sample annotation · split in the wood below the seat."
         )
     finding = investigate(claim, bill, photo, created.date(), inventory(db))
-    status = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}[
-        finding.outcome
-    ]
+    status = STATUS[finding.outcome]
     record = {
         **claim.model_dump(),
         "created": created.isoformat(),
         "version": 1,
         "status": status,
-        "sample": bool(sample_time),
+        "sample": bool(sample_time) or example,
         "invoice": bill.model_dump(mode="json"),
         "document": kind,
         "photo": photo.model_dump(),
@@ -104,6 +102,52 @@ def create_case(
         (json.dumps(record), image, document),
     )
     return dict(id=cursor.lastrowid, **record)
+
+
+def add_evidence(
+    db: sqlite3.Connection,
+    case_id: int,
+    version: int,
+    invoice: tuple[bytes, str] | None,
+    image: bytes | None,
+) -> dict:
+    """Keep the original reporting date, even if proof arrives after the deadline."""
+    if not invoice and not image:
+        raise ValueError("Attach a photo or invoice first.")
+    record = get_case(db, case_id)
+    if record["version"] != version or record["status"] not in {"Needs info", "Waiting"}:
+        raise Conflict("This case is no longer waiting for this evidence. Refresh to continue.")
+    claim = Claim(**{key: record[key] for key in Claim.model_fields})
+    if invoice:
+        bill, document, kind = read_invoice(*invoice)
+    else:
+        bill, document, kind = Invoice(**record["invoice"]), None, record["document"]
+    photo = inspect_photo(image) if image else Photo(**record["photo"])
+    reported = datetime.fromisoformat(record["created"]).date()
+    finding = investigate(claim, bill, photo, reported, inventory(db))
+
+    # OCR and generation can be slow. Take the write lock only after they finish.
+    db.execute("BEGIN IMMEDIATE")
+    if get_case(db, case_id)["version"] != version:
+        raise Conflict("Another reviewer updated this case. Refresh to continue.")
+    db.execute(
+        "UPDATE cases SET invoice=COALESCE(?, invoice), photo=COALESCE(?, photo) WHERE id=?",
+        (document, image, case_id),
+    )
+    status = STATUS[finding.outcome]
+    previous = record["finding"]
+    detail = f"{record['status']} → {status}. Previous request: {' '.join(previous['reasons'])}"
+    record["events"].append(event("Evidence reviewed", detail, now()))
+    record.update(
+        version=version + 1,
+        status=status,
+        document=kind,
+        invoice=bill.model_dump(mode="json"),
+        photo=photo.model_dump(),
+        finding=finding.model_dump(),
+        reply=finding.reply,
+    )
+    return save_case(db, case_id, record)
 
 
 def review(

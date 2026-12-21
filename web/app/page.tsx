@@ -28,7 +28,7 @@ import {
   type Workspace,
 } from "./data";
 import { Inbox } from "./inbox";
-import { NewCase } from "./new-case";
+import { CaseForm } from "./new-case";
 import { Complaint, Investigation, Timeline } from "./evidence";
 import { Resolution } from "./resolution";
 import { Resources } from "./resources";
@@ -45,7 +45,9 @@ export default function Home() {
   const [data, setData] = useState<Workspace>();
   const [error, setError] = useState("");
   const [page, setPage] = useState("Cases");
-  const [dialog, setDialog] = useState<"new" | "help" | "history">();
+  const [dialog, setDialog] = useState<
+    "new" | "help" | "history" | "evidence"
+  >();
   const [selected, setSelected] = useState<number>();
   const [detail, setDetail] = useState(false);
   const [now, setNow] = useState(0);
@@ -116,6 +118,9 @@ export default function Home() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, note, version: item.version }),
     });
+    updateCase(changed);
+  }
+  function updateCase(changed: Case) {
     setData((previous) =>
       previous
         ? {
@@ -210,6 +215,7 @@ export default function Home() {
                   <div className="tools">
                     <button
                       className="history"
+                      aria-label="History"
                       onClick={() => setDialog("history")}
                     >
                       <History /> <span>History</span>
@@ -251,7 +257,11 @@ export default function Home() {
                 </div>
                 <div className="columns">
                   <div className="stack">
-                    <Complaint item={item} product={productFor(data, item)} />
+                    <Complaint
+                      item={item}
+                      product={productFor(data, item)}
+                      addEvidence={() => setDialog("evidence")}
+                    />
                     <Investigation item={item} />
                   </div>
                   <Resolution data={data} item={item} submit={review} />
@@ -270,7 +280,20 @@ export default function Home() {
       ) : (
         <Resources key={page} page={page} data={data} />
       )}
-      {dialog === "new" && <NewCase data={data} close={close} done={created} />}
+      {dialog === "new" && (
+        <CaseForm data={data} close={close} done={created} />
+      )}
+      {dialog === "evidence" && (
+        <CaseForm
+          data={data}
+          existing={item}
+          close={close}
+          done={(changed) => {
+            updateCase(changed);
+            close();
+          }}
+        />
+      )}
       {dialog === "history" && item && (
         <Dialog title={caseNumber(item.id)} close={close}>
           <Timeline item={item} />

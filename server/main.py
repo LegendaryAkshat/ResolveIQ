@@ -49,6 +49,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         order: Annotated[str, Form()],
         product: Annotated[str, Form()],
         complaint: Annotated[str, Form()],
+        example: Annotated[bool, Form()] = False,
         invoice: UploadFile | None = None,
         photo: UploadFile | None = None,
     ):
@@ -57,9 +58,28 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             document = (read_upload(invoice), invoice.filename or "") if invoice else None
             image = clean_image(read_upload(photo)) if photo else None
             with store.connection(path) as db:
-                return store.create_case(db, claim, document, image)
+                return store.create_case(db, claim, document, image, example=example)
         except ValidationError as exc:
             raise HTTPException(422, "Check the name, order ID, product and complaint.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/evidence")
+    def add_evidence(
+        case_id: int,
+        version: Annotated[int, Form(ge=1)],
+        invoice: UploadFile | None = None,
+        photo: UploadFile | None = None,
+    ):
+        try:
+            document = (read_upload(invoice), invoice.filename or "") if invoice else None
+            image = clean_image(read_upload(photo)) if photo else None
+            with store.connection(path) as db:
+                return store.add_evidence(db, case_id, version, document, image)
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 

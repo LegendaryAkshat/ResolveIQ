@@ -69,3 +69,34 @@ test("phone layout supports search, case review and return to inbox", async ({
     page.getByRole("button", { name: /Arjun Kapoor/ }),
   ).toBeVisible();
 });
+
+test("a late invoice reopens the original review", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New case" }).click();
+  await page.getByLabel("Customer name").fill("Demo User");
+  await page.getByLabel("Order ID").fill("TEST-890");
+  await page
+    .getByLabel("Customer complaint")
+    .fill("The hardware kit is missing.");
+  await page.getByRole("button", { name: "Investigate case" }).click();
+  await page.getByRole("button", { name: "Add evidence" }).click();
+  const bill = [
+    "Order ID: TEST-890",
+    "SKU: AAR-01",
+    "Date: " + new Date().toISOString().slice(0, 10),
+  ].join("\n");
+  await page
+    .getByRole("dialog")
+    .locator("input[name=invoice]")
+    .setInputFiles({
+      name: "order.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(bill),
+    });
+  await page.getByRole("button", { name: "Recheck evidence" }).click();
+  await expect(page.getByText("Replace hardware kit")).toBeVisible();
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(
+    page.getByRole("dialog").getByText("Evidence reviewed"),
+  ).toBeVisible();
+});

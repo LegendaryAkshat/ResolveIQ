@@ -105,3 +105,20 @@ def test_clip_flags_the_split_but_not_the_chair():
     assert (
         vision.inspect_photo(clean_image((folder / "chair.webp").read_bytes())).result == "unclear"
     )
+
+
+def test_followup_preserves_case_and_checks_version(client):
+    case = client.post("/api/cases", data={**FORM, "order": "ORD-119"}).json()
+    waiting = act(client, case, "request").json()
+    path = f"/api/cases/{case['id']}/evidence"
+    bill = f"Order ID: ORD-119\nSKU: LYN-02\nDate: {case['created'][:10]}"
+    files = {"invoice": ("bill.txt", bill)}
+    assert client.post(path, data={"version": 1}, files=files).status_code == 409
+    assert client.post(path, data={"version": waiting["version"]}).status_code == 422
+    result = client.post(path, data={"version": waiting["version"]}, files=files).json()
+    assert result["status"] == "In review"
+    assert result["id"] == case["id"]
+    assert result["events"][:-1] == waiting["events"]
+    assert "invoice" in result["events"][-1]["detail"]
+    approved = act(client, result, "approve").json()
+    assert client.post(path, data={"version": approved["version"]}, files=files).status_code == 409
