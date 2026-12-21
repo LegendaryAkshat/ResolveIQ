@@ -34,16 +34,22 @@ def load_model():
     tokenizer = Tokenizer.from_file(str(TOKENIZER))
     tokenizer.enable_padding(pad_id=49407)
     entries = tokenizer.encode_batch(list(PROMPTS))
-    return session, np.array([item.ids for item in entries], dtype=np.int64)
+    ids = np.array([item.ids for item in entries], dtype=np.int64)
+    mask = np.array([item.attention_mask for item in entries], dtype=np.int64)
+    return session, ids, mask
 
 
 def score_damage(raw: bytes) -> float:
-    session, ids = load_model()
+    session, ids, mask = load_model()
     with Image.open(BytesIO(raw)) as image:
         crop = ImageOps.fit(image.convert("RGB"), (224, 224), Image.Resampling.BICUBIC)
     pixels = np.array(crop, dtype=np.float32) / 255
     pixels = (pixels - [0.48145466, 0.4578275, 0.40821073]) / [0.26862954, 0.26130258, 0.27577711]
-    inputs = {"input_ids": ids, "pixel_values": pixels.transpose(2, 0, 1)[None].astype("float32")}
+    inputs = {
+        "input_ids": ids,
+        "attention_mask": mask,
+        "pixel_values": pixels.transpose(2, 0, 1)[None].astype("float32"),
+    }
     logits = session.run(["logits_per_image"], inputs)[0][0]
     weights = np.exp(logits - logits.max())
     return float(weights[0] / weights.sum())

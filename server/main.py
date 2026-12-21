@@ -1,0 +1,104 @@
+import os
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, Form, HTTPException, Response, UploadFile
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+
+from . import store, vision
+from .catalog import POLICIES, PRODUCTS
+from .invoice import MAX_FILE_BYTES, clean_image
+from .models import Action, Claim
+
+DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
+
+
+def read_upload(upload: UploadFile) -> bytes:
+    data = upload.file.read(MAX_FILE_BYTES + 1)
+    if not data or len(data) > MAX_FILE_BYTES:
+        raise HTTPException(413, "Choose a non-empty attachment of at most 4 MB.")
+    return data
+
+
+def create_app(path: Path, *, seed: bool = True) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        store.initialize(path, seed)
+        yield
+
+    app = FastAPI(title="ResolveIQ", lifespan=lifespan)
+
+    @app.get("/api/workspace")
+    def workspace():
+        with store.connection(path) as db:
+            db.execute("BEGIN")
+            return {
+                "cases": store.cases(db),
+                "inventory": store.inventory(db),
+                "products": [asdict(p) for p in PRODUCTS],
+                "policies": [asdict(p) for p in POLICIES],
+                "vision": vision.ready(),
+            }
+
+    @app.post("/api/cases", status_code=201)
+    def create(
+        customer: Annotated[str, Form()],
+        order: Annotated[str, Form()],
+        product: Annotated[str, Form()],
+        complaint: Annotated[str, Form()],
+        invoice: UploadFile | None = None,
+        photo: UploadFile | None = None,
+    ):
+        try:
+            claim = Claim(customer=customer, order=order, product=product, complaint=complaint)
+            document = (read_upload(invoice), invoice.filename or "") if invoice else None
+            image = clean_image(read_upload(photo)) if photo else None
+            with store.connection(path) as db:
+                return store.create_case(db, claim, document, image)
+        except ValidationError as exc:
+            raise HTTPException(422, "Check the name, order ID, product and complaint.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/actions")
+    def act(case_id: int, action: Action):
+        try:
+            with store.connection(path) as db:
+                return store.review(db, case_id, action)
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/cases/{case_id}/files/{kind}")
+    def attachment(case_id: int, kind: str):
+        if kind not in {"photo", "invoice"}:
+            raise HTTPException(404, "Attachment not found.")
+        with store.connection(path) as db:
+            row = db.execute(
+                "SELECT photo, invoice, record FROM cases WHERE id=?", (case_id,)
+            ).fetchone()
+            if not row or not row[kind]:
+                raise HTTPException(404, "Attachment not found.")
+            suffix = "jpg" if kind == "photo" else store.get_case(db, case_id)["document"]
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+        if kind == "invoice":
+            headers["Content-Disposition"] = f'attachment; filename="invoice-{case_id}.{suffix}"'
+        return Response(
+            row[kind],
+            headers=headers,
+            media_type="image/jpeg" if kind == "photo" else "application/octet-stream",
+        )
+
+    web = store.ROOT / "web" / "out"
+    if web.is_dir():
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
+    return app
+
+
+app = create_app(
+    Path(os.getenv("RESOLVEIQ_DB", DEFAULT_DB)), seed=os.getenv("RESOLVEIQ_SEED", "1") == "1"
+)

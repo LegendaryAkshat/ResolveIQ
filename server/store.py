@@ -1,0 +1,235 @@
+"""SQLite repository for a single support workspace."""
+
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from .catalog import CATALOG, PRODUCTS
+from .investigation import investigate
+from .invoice import read_invoice
+from .models import Action, Claim, Photo
+from .vision import inspect_photo
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Conflict(Exception):
+    pass
+
+
+def now() -> datetime:
+    return datetime.now(UTC).replace(microsecond=0)
+
+
+@contextmanager
+def connection(path: Path) -> Iterator[sqlite3.Connection]:
+    db = sqlite3.connect(path, timeout=15)
+    db.row_factory = sqlite3.Row
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
+
+def inventory(db: sqlite3.Connection) -> dict[str, int]:
+    return dict(db.execute("SELECT sku, units FROM inventory"))
+
+
+def cases(db: sqlite3.Connection) -> list[dict]:
+    return [
+        dict(id=row["id"], **json.loads(row["record"]))
+        for row in db.execute("SELECT id, record FROM cases ORDER BY id DESC")
+    ]
+
+
+def get_case(db: sqlite3.Connection, case_id: int) -> dict:
+    row = db.execute("SELECT record FROM cases WHERE id=?", (case_id,)).fetchone()
+    if not row:
+        raise KeyError(case_id)
+    return json.loads(row["record"])
+
+
+def save_case(db: sqlite3.Connection, case_id: int, record: dict) -> dict:
+    db.execute("UPDATE cases SET record=? WHERE id=?", (json.dumps(record), case_id))
+    return dict(id=case_id, **record)
+
+
+def event(title: str, detail: str, at: datetime) -> dict:
+    return {"title": title, "detail": detail, "at": at.isoformat()}
+
+
+def create_case(
+    db: sqlite3.Connection,
+    claim: Claim,
+    invoice: tuple[bytes, str] | None,
+    image: bytes | None,
+    *,
+    sample_time: datetime | None = None,
+) -> dict:
+    from .models import Invoice
+
+    created = sample_time or now()
+    bill, document, kind = read_invoice(*invoice) if invoice else (Invoice(), None, None)
+    photo = inspect_photo(image)
+    if sample_time and image and photo.result == "unavailable":
+        photo = Photo(
+            result="damage", detail="Sample annotation · split in the wood below the seat."
+        )
+    finding = investigate(claim, bill, photo, created.date(), inventory(db))
+    status = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}[
+        finding.outcome
+    ]
+    record = {
+        **claim.model_dump(),
+        "created": created.isoformat(),
+        "version": 1,
+        "status": status,
+        "sample": bool(sample_time),
+        "invoice": bill.model_dump(mode="json"),
+        "document": kind,
+        "photo": photo.model_dump(),
+        "finding": finding.model_dump(),
+        "reply": finding.reply,
+        "events": [
+            event("Case opened", f"Order {claim.order} · {claim.product}", created),
+            event("Investigation completed", f"{len(finding.checks)} checks · {status}", created),
+        ],
+    }
+    cursor = db.execute(
+        "INSERT INTO cases(record, photo, invoice) VALUES(?,?,?)",
+        (json.dumps(record), image, document),
+    )
+    return dict(id=cursor.lastrowid, **record)
+
+
+def review(
+    db: sqlite3.Connection, case_id: int, action: Action, *, at: datetime | None = None
+) -> dict:
+    # Serialize the version check, stock decrement and decision in one transaction.
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
+    record = get_case(db, case_id)
+    if action.version != record["version"]:
+        raise Conflict("This case has changed. Refresh before continuing.")
+    status, finding = record["status"], record["finding"]
+    next_status = status
+    detail = action.note
+    if action.action == "save_reply" and action.note:
+        title = "Reply edited"
+        record["reply"] = action.note
+    elif action.action == "approve" and status == "In review" and finding["outcome"] == "replace":
+        sku = finding["part"]
+        db.execute(
+            "INSERT OR IGNORE INTO reservations VALUES(?, ?, ?)", (record["order"], sku, case_id)
+        )
+        if not db.execute("SELECT changes()").fetchone()[0]:
+            raise Conflict("This order already has a reservation for that part.")
+        updated = db.execute("UPDATE inventory SET units=units-1 WHERE sku=? AND units>0", (sku,))
+        if updated.rowcount != 1:
+            raise Conflict("Stock has changed. Escalate this case for sourcing.")
+        next_status, title, detail = "Approved", "Replacement approved", f"Reserved 1 × {sku}"
+    elif action.action == "request" and status == "Needs info":
+        next_status, title = "Waiting", "Evidence request prepared"
+        detail = record["reply"]
+    elif (
+        action.action == "escalate"
+        and status in {"In review", "Needs info", "Waiting"}
+        and action.note
+    ):
+        next_status, title = "Escalated", "Escalated for specialist review"
+        record["reply"] = (
+            f"Hi {record['customer'].split()[0]}, our team needs to review your "
+            f"case for order {record['order']}. We’ll follow up with the next steps."
+        )
+    elif action.action == "close" and status in {"Waiting", "Escalated"} and action.note:
+        next_status, title = "Closed", "Closed after review"
+    else:
+        raise Conflict("This action is unavailable or needs a note.")
+    record["status"] = next_status
+    record["version"] += 1
+    record["events"].append(event(title, detail, at or now()))
+    return save_case(db, case_id, record)
+
+
+def initialize(path: Path, seed: bool) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with connection(path) as db:
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS inventory (sku TEXT PRIMARY KEY, units INTEGER NOT NULL CHECK(units>=0));
+            CREATE TABLE IF NOT EXISTS cases (id INTEGER PRIMARY KEY, record TEXT NOT NULL, photo BLOB, invoice BLOB);
+            CREATE TABLE IF NOT EXISTS reservations (
+                order_id TEXT, sku TEXT, case_id INTEGER UNIQUE, PRIMARY KEY(order_id, sku)
+            );
+        """)
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM inventory").fetchone():
+            return
+        db.executemany(
+            "INSERT INTO inventory VALUES (?,?)",
+            [(p.sku, p.initial_stock) for product in PRODUCTS for p in product.parts],
+        )
+        if seed:
+            seed_examples(db)
+
+
+def seed_examples(db: sqlite3.Connection) -> None:
+    from .invoice import clean_image
+
+    # The example inbox goes through the same investigation and approval path.
+    examples = [
+        ("Aditi Mehta", "SOL-07", "One table leg is missing from the box.", 3, 1420, True),
+        ("Kabir Joshi", "RIV-06", "The left armrest has a crack along its edge.", 18, 680, False),
+        ("Isha Verma", "VED-05", "The door hinge was missing from the packet.", 6, 224, True),
+        ("Arjun Kapoor", "ELM-04", "There is a chipped shelf panel in the box.", 52, 108, False),
+        (
+            "Ananya Rao",
+            "NOL-03",
+            "The seat cushion on my sofa has torn along the seam.",
+            24,
+            54,
+            False,
+        ),
+        (
+            "Rohan Desai",
+            "LYN-02",
+            "I opened my desk today and the hardware kit is missing. Can you send the screws?",
+            4,
+            21,
+            False,
+        ),
+        (
+            "Priya Sharma",
+            "AAR-01",
+            "Hi, my dining chair arrived today and I noticed a deep crack in the front left leg just below the seat. Can I get a replacement leg instead of sending the whole chair back?",
+            8,
+            6,
+            False,
+        ),
+    ]
+    for i, (name, sku, text, days, minutes, approved) in enumerate(examples):
+        opened = now() - timedelta(minutes=minutes)
+        order = f"ORD-{48285 + i}"
+        claim = Claim(customer=name, product=sku, order=order, complaint=text)
+        purchased = opened.date() - timedelta(days=days)
+        receipt = (
+            f"Sample invoice\nOrder ID: {order}\nSKU: {sku}\nDate: {purchased}\n{CATALOG[sku].name}"
+        )
+        image = (
+            clean_image((ROOT / "web/public/products/split.webp").read_bytes())
+            if sku == "AAR-01"
+            else None
+        )
+        record = create_case(
+            db, claim, (receipt.encode(), "invoice.txt"), image, sample_time=opened
+        )
+        if approved:
+            review(
+                db,
+                record["id"],
+                Action(action="approve", version=1),
+                at=opened + timedelta(minutes=5),
+            )
