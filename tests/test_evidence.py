@@ -30,6 +30,12 @@ def test_corrupt_files():
         clean_image(b"not an image")
 
 
+def test_incomplete_pdf_is_rejected_without_parser_warnings(caplog):
+    with pytest.raises(ValueError, match="unlocked PDF"):
+        read_invoice(b"%PDF-1.7\n1 0 obj\n", "incomplete.pdf")
+    assert not caplog.records
+
+
 def test_missing_model_fails_closed(monkeypatch):
     monkeypatch.setattr("server.vision.ready", lambda: False)
     buffer = BytesIO()

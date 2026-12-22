@@ -69,6 +69,9 @@ def read_pages(raw: bytes, *, require_text: bool = True) -> list[Page]:
     if not raw.startswith(b"%PDF-") or len(raw) > 4 * 1024 * 1024:
         raise ValueError("Choose a PDF up to 4 MB.")
     try:
+        # Reject incomplete uploads before the parser attempts to repair them.
+        if b"%%EOF" not in raw:
+            raise ValueError("Missing PDF end marker")
         pdf = PdfReader(BytesIO(raw))
         if pdf.is_encrypted or not 1 <= len(pdf.pages) <= 3:
             raise ValueError
