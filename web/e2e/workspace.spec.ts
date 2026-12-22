@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import path from "node:path";
+
+const chairs = path.resolve("../tests/fixtures/chairs.pdf");
 
 test("a reviewer checks evidence, edits a draft and reserves one part", async ({
   page,
@@ -99,4 +102,32 @@ test("a late invoice reopens the original review", async ({ page }) => {
   await expect(
     page.getByRole("dialog").getByText("Evidence reviewed"),
   ).toBeVisible();
+});
+
+test("preview, remove and save a PDF without treating item codes as proof", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New case" }).click();
+  const dialog = page.getByRole("dialog");
+  const upload = dialog.getByLabel("Invoice", { exact: true });
+  const items = dialog.getByRole("region", { name: "Extracted items" });
+  await upload.setInputFiles(chairs);
+  await expect(items.getByRole("listitem")).toHaveCount(2);
+  await expect(items.getByText("Green chair")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove invoice" }).click();
+  await expect(items).toHaveCount(0);
+
+  await dialog.getByLabel("Customer name").fill("Demo Customer");
+  await dialog.getByLabel("Order ID").fill("ORD-48291");
+  await dialog.getByLabel("Customer complaint").fill("The bolts are missing.");
+  await upload.setInputFiles(chairs);
+  await expect(items.getByText("Model MX-204")).toBeVisible();
+  await dialog.getByRole("button", { name: "Investigate case" }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByText("Invoice needs verification")).toBeVisible();
+  await main.getByRole("button", { name: "View invoice" }).click();
+  await expect(items.getByRole("listitem")).toHaveCount(2);
+  await expect(items.getByText("Blue chair")).toBeVisible();
+  await expect(dialog.getByText("ORD-48291")).toBeVisible();
 });

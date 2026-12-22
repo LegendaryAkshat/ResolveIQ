@@ -1033,6 +1033,68 @@ textarea {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
+.upload-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.remove-file {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.remove-file:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.invoice-items {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.invoice-items ol {
+  margin: 0;
+  padding: 0;
+  max-height: min(36dvh, 320px);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.invoice-items ol:focus-visible {
+  outline: 3px solid #afa2ff;
+}
+.invoice-items li {
+  padding: 13px 15px;
+  font-size: 13px;
+}
+.invoice-items li + li {
+  border-top: 1px solid var(--line);
+}
+.invoice-items li strong {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.invoice-items li small {
+  flex-shrink: 0;
+}
+.invoice-items li p {
+  margin-top: 5px;
+}
+.item-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #fff7e9;
+  color: #81500c;
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 9px;
+}
 .upload {
   position: relative;
   cursor: pointer;

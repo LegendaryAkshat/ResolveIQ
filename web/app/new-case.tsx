@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { FileText, ImagePlus, LoaderCircle, ScanSearch } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { FileText, ImagePlus, LoaderCircle, ScanSearch, X } from "lucide-react";
 import { api, type Case, type Workspace } from "./data";
+import { InvoicePreview } from "./invoice-items";
 import { Dialog } from "./shared";
 
 function Attachment({
@@ -8,25 +9,49 @@ function Attachment({
   label,
   accept,
   description,
+  onSelect,
 }: {
   name: string;
   label: string;
   accept: string;
   description: string;
+  onSelect?: (file: File | null) => void;
 }) {
-  const [file, setFile] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const [filename, setFilename] = useState("");
+  function select(file: File | null) {
+    setFilename(file?.name || "");
+    onSelect?.(file);
+  }
   return (
-    <label className="upload">
-      {name === "invoice" ? <FileText /> : <ImagePlus />}
-      <strong>{label}</strong>
-      <span>{file || description}</span>
-      <input
-        type="file"
-        name={name}
-        accept={accept}
-        onChange={(e) => setFile(e.target.files?.[0]?.name || "")}
-      />
-    </label>
+    <div className="upload-field">
+      <label className="upload">
+        {name === "invoice" ? <FileText /> : <ImagePlus />}
+        <strong>{label}</strong>
+        <span>{filename || description}</span>
+        <input
+          ref={input}
+          type="file"
+          name={name}
+          aria-label={label}
+          accept={accept}
+          onChange={(e) => select(e.target.files?.[0] ?? null)}
+        />
+      </label>
+      {filename && (
+        <button
+          type="button"
+          className="remove-file"
+          aria-label={"Remove " + label.toLowerCase()}
+          onClick={() => {
+            if (input.current) input.current.value = "";
+            select(null);
+          }}
+        >
+          <X />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -48,6 +73,7 @@ export function CaseForm({
   const [sku, setSku] = useState(data.products[0].sku);
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const [invoice, setInvoice] = useState<File | null>(null);
   function example() {
     setSample(true);
     setName("Aman Shah");
@@ -63,7 +89,7 @@ export function CaseForm({
     if (existing) form.set("version", String(existing.version));
     if (sample) form.set("example", "true");
     if (!(form.get("photo") as File)?.size) form.delete("photo");
-    if (!(form.get("invoice") as File)?.size) {
+    if (!invoice) {
       form.delete("invoice");
       if (sample) {
         const lines = [
@@ -177,15 +203,24 @@ export function CaseForm({
           <Attachment
             name="invoice"
             label="Invoice"
+            onSelect={setInvoice}
             accept=".pdf,.txt,image/png,image/jpeg,image/webp"
             description={
               sample ? "Example invoice attached" : "PDF, TXT or image"
             }
           />
         </div>
+        {invoice && (
+          <div aria-live="polite">
+            <InvoicePreview file={invoice} />
+          </div>
+        )}
         <p className="helper">
-          Files up to 4 MB each. Include separate lines for Order ID, SKU and
-          Date (YYYY-MM-DD) on the invoice.{" "}
+          Up to 4 MB per file.{" "}
+          {!invoice &&
+            "Upload a PDF (1–3 pages) or a clear image to extract model numbers and descriptions. Scans use local OCR. "}
+          Verification uses separate lines for Order ID, SKU and Date
+          (YYYY-MM-DD).{" "}
           {data.vision
             ? "Photos are analyzed locally."
             : "Photo analysis is offline. Damage photos will need human review."}

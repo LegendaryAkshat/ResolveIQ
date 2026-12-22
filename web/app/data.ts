@@ -16,6 +16,16 @@ export type Check = {
   source: string;
   evidence: string;
 };
+export type Invoice = {
+  product: string | null;
+  order: string | null;
+  purchased: string | null;
+  method: string;
+  // Existing cases may predate line-item extraction.
+  items?: { model_number: string; description: string; page: number }[];
+  needs_review?: boolean;
+  item_note?: string | null;
+};
 export type Case = {
   id: number;
   version: number;
@@ -27,12 +37,7 @@ export type Case = {
   status: Status;
   sample: boolean;
   document: string | null;
-  invoice: {
-    product: string | null;
-    order: string | null;
-    purchased: string | null;
-    method: string;
-  };
+  invoice: Invoice;
   photo: { result: string; detail: string; score: number | null };
   finding: {
     title: string;

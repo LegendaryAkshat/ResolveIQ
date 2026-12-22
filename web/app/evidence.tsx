@@ -12,6 +12,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { formattedDate, type Case, type Product } from "./data";
+import { InvoiceItems } from "./invoice-items";
 import { Dialog } from "./shared";
 
 export function Complaint({
@@ -96,6 +97,7 @@ export function Complaint({
                   {item.sample ? " · Sample invoice" : ""}
                 </dd>
               </dl>
+              <InvoiceItems invoice={bill} />
               <a
                 className="secondary"
                 href={"/api/cases/" + item.id + "/files/invoice"}

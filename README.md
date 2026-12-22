@@ -22,7 +22,7 @@ uv run uvicorn server.main:app --host 127.0.0.1 --port 8099
 
 Open [the inbox](http://127.0.0.1:8099) or [the API explorer](http://127.0.0.1:8099/docs). The production build is a static Next.js export served by FastAPI. During frontend development, keep the API on port 8099 and run `npm run dev` in `web`.
 
-The model download is optional and uses about 180 MB. The first run creates a local SQLite database with seven fictional cases. Set `RESOLVEIQ_DB` to a fresh path to run an independent demo or set `RESOLVEIQ_SEED=0` before creating a new database to start empty. Existing databases keep their original decisions.
+The optional 180 MB download enables photo analysis and assembly guide search. Invoice extraction works from a fresh checkout after installing the dependencies. The first run creates a local SQLite database with seven fictional cases. Set `RESOLVEIQ_DB` to a fresh path to run an independent demo or set `RESOLVEIQ_SEED=0` before creating a new database to start empty. Existing databases keep their original decisions.
 
 ## Try three paths
 
@@ -30,13 +30,29 @@ The model download is optional and uses about 180 MB. The first run creates a lo
 2. Select **New case → Load example → Investigate case**. The hardware kit is missing, so a photo is optional. Try escalating with a note. The stock count stays unchanged.
 3. Open **Damaged shelf panel**. The invoice matches but the photo is missing. Prepare a request, then add evidence to the same case. The reporting window is measured from the original report.
 
-For custom cases, use a listed product and fictional order. The invoice reader accepts a UTF-8 text file, text PDF of up to three pages, or a clear JPEG, PNG or WebP. Files are limited to 4 MB each. For a scanned PDF, upload an image of the page. Use one label per line, with a purchase date appropriate for the test.
+For custom cases, use a listed product and fictional order. The invoice reader accepts a UTF-8 text file, an unlocked PDF of up to three pages (including scans), or a clear JPEG, PNG or WebP. Files are limited to 4 MB each. For order verification, use one label per line with a purchase date appropriate for the test.
 
 ```text
 Order ID: ORD-48291
 SKU: AAR-01
 Date: 2026-12-13
 ```
+
+## Extract invoice items
+
+In **New case** or **Add evidence**, select a PDF or image under **Invoice**. ResolveIQ previews each detected model number, product description and page locally. After saving, open **View invoice** to see the items again. The predictions never select a catalogue SKU or authorize a claim.
+
+Try the [two-chair sample](tests/fixtures/chairs.pdf). The preview should show MX-202 (Green chair) and MX-204 (Blue chair). This invoice omits the order SKU so the claim still needs verification. The same preview is available by sending a multipart `invoice` to `POST /api/invoices/extract`. Saving a case repeats extraction from the file. TXT uploads provide order details only.
+
+ResolveIQ reads selectable text directly and renders scanned pages locally with PDFium. On Windows, the English OCR language pack supplies word positions and RapidOCR checks likely codes. RapidOCR handles full pages when Windows OCR is unavailable. Both paths use the same table and field labels. Check OCR results against the original, especially O and 0. Conflicting order IDs across pages leave the order unverified.
+
+The [bundled random forest](server/assets/invoice-items.json) stores numeric decision trees and feature definitions. You can run it against a text PDF without starting the app.
+
+```sh
+uv run python -m server.invoice_items tests/fixtures/chairs.pdf
+```
+
+For training, [the training script](training/train_invoice_items.py) expects a directory or ZIP with annotated invoices, `labels.jsonl` and `annotations.jsonl`. It writes a separate model and metrics to the ignored `.models/invoice-items/` directory. To compare a trained model, pass `--model .models/invoice-items/model.json` to the command above. The training documents stay local.
 
 ## How a decision is made
 
@@ -52,8 +68,8 @@ The default response writer is a local template. To opt into generated wording, 
 ## Verification
 
 ```sh
-uv run ruff check server tests
-uv run ruff format --check server tests
+uv run ruff check server tests training
+uv run ruff format --check server tests training
 uv run pytest -q
 cd web
 npm run lint
