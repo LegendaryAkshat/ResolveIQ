@@ -8,6 +8,7 @@ test("a reviewer checks evidence, edits a draft and reserves one part", async ({
 }) => {
   await page.goto("/");
   const main = page.getByRole("main");
+  await page.getByRole("button", { name: /Cracked front leg/ }).click();
   await expect(
     main.getByRole("heading", { name: "Cracked front leg" }),
   ).toBeVisible();
@@ -27,6 +28,7 @@ test("a reviewer checks evidence, edits a draft and reserves one part", async ({
   await dialog.getByRole("button", { name: "Approve replacement" }).click();
   await expect(main.getByText("11 in stock")).toBeVisible();
   await page.reload();
+  await page.getByRole("button", { name: /Cracked front leg/ }).click();
   await expect(main.getByText("Replacement approved")).toBeVisible();
   await main.getByRole("button", { name: "History" }).click();
   await expect(dialog.getByText(/Reserved 1/)).toBeVisible();

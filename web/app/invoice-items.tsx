@@ -1,8 +1,95 @@
 import { useEffect, useState } from "react";
-import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
-import { api, type Invoice } from "./data";
+import Image from "next/image";
+import { Box, Check, LoaderCircle, TriangleAlert } from "lucide-react";
+import { api, type Invoice, type ProductMatch } from "./data";
 
-export function InvoiceItems({ invoice }: { invoice: Invoice }) {
+function ProductPhoto({ product }: { product: ProductMatch }) {
+  const [index, setIndex] = useState(0);
+  const photos = product.images;
+  if (!photos.length)
+    return (
+      <span className="missing-photo">
+        <Box />
+        No photo
+      </span>
+    );
+  const src = "/api/catalog/images/" + photos[index];
+  return (
+    <div className="catalog-photo">
+      <a
+        href={src}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={"Open photo of " + product.sku}
+      >
+        <Image src={src} alt={product.name} width={102} height={96} />
+      </a>
+      {photos.length > 1 && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => setIndex((index + 1) % photos.length)}
+        >
+          Next · {index + 1}/{photos.length}
+        </button>
+      )}
+    </div>
+  );
+}
+
+type Selection = { selected?: string; onUse?: (sku: string) => void };
+
+export function InvoiceItems({
+  invoice,
+  selected,
+  onUse,
+}: { invoice: Invoice } & Selection) {
+  const matches = invoice.catalog_matches ?? [];
+  if (!matches.length) return <LineItems invoice={invoice} />;
+  return (
+    <>
+      <section className="invoice-items" aria-label="Catalog matches">
+        <div className="line">
+          <strong>Catalog matches</strong>
+          <small>
+            {matches.length} {matches.length === 1 ? "product" : "products"}
+          </small>
+        </div>
+        <ol tabIndex={0}>
+          {matches.map((m) => (
+            <li className="catalog-match" key={m.sku}>
+              <ProductPhoto product={m} />
+              <div>
+                <strong>{m.sku}</strong>
+                <p>{m.name}</p>
+                <small className={m.via === "Check OCR" ? "warn" : ""}>
+                  {m.via === "SKU" ? "Exact SKU" : m.via + " · " + m.code}
+                </small>
+                {onUse &&
+                  (selected === m.sku ? (
+                    <span className="success">
+                      <Check /> Selected for case
+                    </span>
+                  ) : (
+                    <button
+                      className="link"
+                      type="button"
+                      onClick={() => onUse(m.sku)}
+                    >
+                      Use this product
+                    </button>
+                  ))}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <LineItems invoice={invoice} />
+    </>
+  );
+}
+
+function LineItems({ invoice }: { invoice: Invoice }) {
   const items = invoice.items ?? [];
   if (!items.length && !invoice.needs_review) return null;
   return (
@@ -65,7 +152,8 @@ export function InvoiceComparison({
           let warning = "";
           if (invoice.conflicts?.includes(key)) warning = "Conflicting values";
           else if (!value) warning = "Missing or unreadable";
-          else if (!expected) warning = "Enter order ID";
+          else if (!expected)
+            warning = key === "order" ? "Enter order ID" : "Choose a product";
           else if (isDate && value > expected) warning = "After report date";
           else if (!isDate && value !== expected)
             warning = "Expected " + expected;
@@ -98,8 +186,14 @@ type Preview = { file: File; invoice: Invoice } | { file: File; error: string };
 
 export function InvoicePreview({
   file,
-  ...claim
-}: { file: File } & ClaimDetails) {
+  claim,
+  onRead,
+  onUse,
+}: {
+  file: File;
+  claim?: ClaimDetails;
+  onRead?: (bill: Invoice) => void;
+} & Selection) {
   const [result, setResult] = useState<Preview | null>(null);
   const validSize = file.size > 0 && file.size <= 4 * 1024 * 1024;
   useEffect(() => {
@@ -113,13 +207,16 @@ export function InvoicePreview({
       signal: controller.signal,
     })
       .then((invoice) => {
-        if (!controller.signal.aborted) setResult({ file, invoice });
+        if (!controller.signal.aborted) {
+          setResult({ file, invoice });
+          onRead?.(invoice);
+        }
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) setResult({ file, error: err.message });
       });
     return () => controller.abort();
-  }, [file, validSize]);
+  }, [file, validSize, onRead]);
 
   if (!validSize)
     return <p role="alert">Choose a non-empty invoice up to 4 MB.</p>;
@@ -133,8 +230,19 @@ export function InvoicePreview({
   if ("error" in result) return <p role="alert">{result.error}</p>;
   return (
     <>
-      <InvoiceComparison {...claim} invoice={result.invoice} />
-      <InvoiceItems invoice={result.invoice} />
+      {claim && <InvoiceComparison {...claim} invoice={result.invoice} />}
+      {!claim && !result.invoice.catalog_matches?.length && (
+        <p className="item-warning">
+          <TriangleAlert />
+          No catalog match. Check the full model code or UPC and try a clearer
+          scan.
+        </p>
+      )}
+      <InvoiceItems
+        invoice={result.invoice}
+        selected={claim?.product}
+        onUse={onUse}
+      />
     </>
   );
 }

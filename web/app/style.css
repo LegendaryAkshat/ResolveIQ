@@ -1089,7 +1089,8 @@ textarea {
   width: 14px;
   height: 14px;
 }
-.invoice-comparison + .invoice-items {
+.invoice-comparison + .invoice-items,
+.invoice-items + .invoice-items {
   margin-top: 17px;
 }
 .invoice-items {
@@ -1125,6 +1126,46 @@ textarea {
 }
 .invoice-items li p {
   margin-top: 5px;
+}
+.catalog-match {
+  display: grid;
+  grid-template-columns: minmax(64px, 26%) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.catalog-match small,
+.catalog-match .link,
+.catalog-match .success {
+  display: block;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.catalog-match .success svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+.catalog-photo img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.catalog-photo .link {
+  margin-inline: auto;
+}
+.missing-photo {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 54px;
+  min-width: 54px;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  background: var(--soft);
+  border-radius: 8px;
 }
 .item-warning {
   display: flex;

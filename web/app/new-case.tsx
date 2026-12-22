@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { FileText, ImagePlus, LoaderCircle, ScanSearch, X } from "lucide-react";
-import { api, type Case, type Workspace } from "./data";
+import { api, type Case, type Invoice, type Workspace } from "./data";
 import { InvoicePreview } from "./invoice-items";
 import { Dialog } from "./shared";
 
@@ -70,15 +70,38 @@ export function CaseForm({
   const [error, setError] = useState("");
   const [sample, setSample] = useState(false);
   const [order, setOrder] = useState("");
-  const [sku, setSku] = useState(data.products[0].sku);
+  const [choice, setChoice] = useState("");
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [invoice, setInvoice] = useState<File | null>(null);
+  const [bill, setBill] = useState<Invoice>();
+  const matches = bill?.catalog_matches ?? [];
+  const single =
+    matches.length === 1 &&
+    matches[0].via !== "Check OCR" &&
+    !bill?.conflicts?.includes("product") &&
+    (!bill?.product || bill.product === matches[0].sku);
+  const sku =
+    choice ||
+    (single ? matches[0].sku : matches.length ? "" : data.products[0].sku);
+
+  function chooseProduct(value: string) {
+    setChoice(value);
+    setSample(false);
+  }
+
+  function attachInvoice(file: File | null) {
+    if (matches.some((m) => m.sku === choice)) setChoice("");
+    setInvoice(file);
+    setBill(undefined);
+    setSample(false);
+  }
+
   function example() {
     setSample(true);
     setName("Aman Shah");
     setOrder("ORD-" + Math.floor(100000 + Math.random() * 900000));
-    setSku("LYN-02");
+    setChoice("LYN-02");
     setText(
       "I unpacked the desk this morning and the hardware kit is missing. Can you send the bolts separately?",
     );
@@ -129,7 +152,12 @@ export function CaseForm({
           <>
             <div className="line helper">
               Use fictional customer details.
-              <button type="button" className="link" onClick={example}>
+              <button
+                type="button"
+                className="link"
+                onClick={example}
+                disabled={!!invoice}
+              >
                 Load example
               </button>
             </div>
@@ -166,11 +194,15 @@ export function CaseForm({
               <select
                 name="product"
                 value={sku}
-                onChange={(e) => {
-                  setSku(e.target.value);
-                  setSample(false);
-                }}
+                required
+                onChange={(e) => chooseProduct(e.target.value)}
               >
+                {!sku && <option value="">Choose an invoice product</option>}
+                {matches.map((m) => (
+                  <option key={m.sku} value={m.sku}>
+                    {m.sku} · {m.name}
+                  </option>
+                ))}
                 {data.products.map((p) => (
                   <option key={p.sku} value={p.sku}>
                     {p.name} · {p.sku}
@@ -203,7 +235,7 @@ export function CaseForm({
           <Attachment
             name="invoice"
             label="Invoice"
-            onSelect={setInvoice}
+            onSelect={attachInvoice}
             accept=".pdf,.txt,image/png,image/jpeg,image/webp"
             description={
               sample ? "Example invoice attached" : "PDF, TXT or image"
@@ -214,13 +246,22 @@ export function CaseForm({
           <div aria-live="polite">
             <InvoicePreview
               file={invoice}
-              order={existing?.order ?? order}
-              product={existing?.product ?? sku}
-              reported={
-                existing?.created.slice(0, 10) ??
-                new Date().toISOString().slice(0, 10)
-              }
+              onRead={setBill}
+              onUse={existing ? undefined : chooseProduct}
+              claim={{
+                order: existing?.order ?? order,
+                product: existing?.product ?? sku,
+                reported:
+                  existing?.created.slice(0, 10) ??
+                  new Date().toISOString().slice(0, 10),
+              }}
             />
+            {matches.some((m) => m.sku === sku) && (
+              <p className="helper">
+                A specialist will check warranty coverage, parts and stock for
+                this product.
+              </p>
+            )}
           </div>
         )}
         <p className="helper">
@@ -234,7 +275,10 @@ export function CaseForm({
             : "Photo analysis is offline. Damage photos will need human review."}
         </p>
         {error && <p role="alert">{error}</p>}
-        <button className="primary wide" disabled={busy}>
+        <button
+          className="primary wide"
+          disabled={busy || (!!invoice && !bill)}
+        >
           {busy ? <LoaderCircle className="spin" /> : <ScanSearch />}
           {busy
             ? "Investigating…"

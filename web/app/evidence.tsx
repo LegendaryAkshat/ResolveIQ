@@ -11,7 +11,7 @@ import {
   ScanSearch,
   TriangleAlert,
 } from "lucide-react";
-import { formattedDate, type Case, type Product } from "./data";
+import { formattedDate, productImage, type Case, type Product } from "./data";
 import { InvoiceItems } from "./invoice-items";
 import { Dialog } from "./shared";
 
@@ -26,7 +26,7 @@ export function Complaint({
 }) {
   const [view, setView] = useState("");
   const photo = "/api/cases/" + item.id + "/files/photo";
-  const reference = "/products/" + product.image + ".webp";
+  const reference = productImage(product);
   const bill = item.invoice;
   return (
     <section className="panel">
@@ -45,10 +45,17 @@ export function Complaint({
             </span>
           </button>
         )}
-        <button onClick={() => setView(product.name)}>
-          <Image src={reference} alt={product.name} fill />
-          <span>Product</span>
-        </button>
+        {reference && (
+          <button onClick={() => setView(product.name)}>
+            <Image
+              src={reference}
+              alt={product.name}
+              fill
+              style={product.merchant ? { objectFit: "contain" } : undefined}
+            />
+            <span>Product</span>
+          </button>
+        )}
         {item.document && (
           <button
             onClick={() => setView("Invoice")}

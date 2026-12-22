@@ -1,15 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Check, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Box, Check, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   ago,
   caseNumber,
   productFor,
+  productImage,
+  type Product,
   type Case,
   type Status,
   type Workspace,
 } from "./data";
 import { Badge } from "./shared";
+
+function ProductThumbnail({ product }: { product: Product }) {
+  const src = productImage(product);
+  if (!src)
+    return (
+      <span className="thumb missing-photo">
+        <Box />
+      </span>
+    );
+  return (
+    <Image
+      className="thumb"
+      src={src}
+      alt=""
+      width={54}
+      height={54}
+      style={product.merchant ? { objectFit: "contain" } : undefined}
+    />
+  );
+}
 
 type Filter = "All cases" | Status;
 const filters: Filter[] = [
@@ -140,13 +162,7 @@ export function Inbox({
             aria-current={selected?.id === item.id}
             onClick={() => choose(item)}
           >
-            <Image
-              className="thumb"
-              src={"/products/" + productFor(data, item).image + ".webp"}
-              alt=""
-              width={54}
-              height={54}
-            />
+            <ProductThumbnail product={productFor(data, item)} />
             <span className="case-content">
               <span className="line">
                 <strong>{item.finding.title}</strong>

@@ -106,6 +106,11 @@ export function Resources({ data, page }: { data: Workspace; page: string }) {
 function Insights({ data }: { data: Workspace }) {
   const [include, setInclude] = useState(true);
   const cases = data.cases.filter((c) => include || !c.sample);
+  const products = new Map(data.products.map((p) => [p.sku, p]));
+  for (const item of cases) {
+    if (!products.has(item.product))
+      products.set(item.product, productFor(data, item));
+  }
   const approved = cases.filter((c) => c.status === "Approved");
   const savings = approved.reduce((sum, item) => {
     const product = productFor(data, item);
@@ -141,7 +146,7 @@ function Insights({ data }: { data: Workspace }) {
       </div>
       <section className="panel">
         <h2>Case volume by product</h2>
-        {data.products.map((p) => {
+        {Array.from(products.values()).map((p) => {
           const count = cases.filter((c) => c.product === p.sku).length;
           return (
             <div className="volume" key={p.sku}>

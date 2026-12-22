@@ -84,6 +84,10 @@ def validate_invoice(state: State) -> dict:
         conflicts.append(f"Invoice order {bill.order} differs from claim {claim.order}.")
     if bill.product and bill.product != claim.product:
         conflicts.append(f"Invoice SKU {bill.product} differs from claim {claim.product}.")
+    if bill.catalog_matches and claim.product in CATALOG:
+        conflicts.append(
+            "The invoice also references a merchant product. Confirm the claimed item."
+        )
     if bill.purchased and bill.purchased > state["today"]:
         conflicts.append("The purchase date is after the report date.")
     valid = not conflicts and all((bill.order, bill.product, bill.purchased))
@@ -271,6 +275,40 @@ def build_graph():
 workflow = build_graph()
 
 
+def review_merchant_product(claim: Claim, bill: Invoice, today: date) -> Finding:
+    """A catalog entry establishes identity only. Demo policies and parts do not apply."""
+    match = next((m for m in bill.catalog_matches if m.sku == claim.product), None)
+    if not match:
+        raise ValueError("Select a product found on the attached invoice.")
+    review = validate_invoice({"claim": claim, "invoice": bill, "today": today})
+    reasons = review["invoice_conflicts"]
+    if not review["receipt"].passed and not reasons:
+        reasons.append("Verify the purchase details on the original invoice.")
+    if match.via == "Check OCR":
+        reasons.append(f"Confirm the scanned code {match.code} against {match.sku}.")
+    reasons.append("A specialist must check the merchant’s warranty, parts and stock.")
+    product = Check(
+        title="Confirm scanned model" if match.via == "Check OCR" else "Product identified",
+        summary=match.sku,
+        detail=match.name,
+        passed=match.via != "Check OCR",
+        source="Local product catalog",
+        evidence=f"{match.via} · {match.code} · {bill.method}",
+    )
+    return Finding(
+        title=match.name,
+        issue="Merchant product",
+        part=None,
+        checks=[product, review["receipt"]],
+        outcome="refer",
+        reasons=reasons,
+        reply=(
+            f"Hi {claim.customer.split()[0]}, thanks for getting in touch about order {claim.order}. "
+            "We’ll review the product and warranty details and follow up with the next steps."
+        ),
+    )
+
+
 def investigate(
     claim: Claim,
     invoice: Invoice,
@@ -280,6 +318,8 @@ def investigate(
     *,
     local_only: bool = False,
 ) -> Finding:
+    if claim.product not in CATALOG:
+        return review_merchant_product(claim, invoice, today)
     result = workflow.invoke(
         {
             "claim": claim,

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, Form, HTTPException, Response, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -14,6 +15,7 @@ from .catalog import POLICIES, PRODUCTS
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
 from .models import Action, Claim, Invoice, TestResult
+from .product_index import catalog
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
@@ -33,6 +35,13 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
 
     app = FastAPI(title="ResolveIQ", lifespan=lifespan)
 
+    @app.get("/api/catalog/images/{key}")
+    def catalog_image(key: str):
+        photo = catalog().photos.get(key)
+        if not photo or not photo.is_file() or photo.is_symlink():
+            raise HTTPException(404, "Product photo unavailable.")
+        return FileResponse(photo, media_type="image/jpeg", headers={"Cache-Control": "private"})
+
     @app.get("/api/workspace")
     def workspace():
         with store.connection(path) as db:
@@ -43,6 +52,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
                 "products": [asdict(p) for p in PRODUCTS],
                 "policies": [asdict(p) for p in POLICIES],
                 "vision": vision.ready(),
+                "catalog_size": len(catalog().products),
             }
 
     @app.post("/api/invoices/extract")

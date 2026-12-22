@@ -5,8 +5,17 @@ export type Product = {
   sku: string;
   name: string;
   image: string;
+  merchant?: boolean;
   replacement_cost: number;
   parts: Part[];
+};
+export type ProductMatch = {
+  sku: string;
+  name: string;
+  upc: string;
+  images: string[];
+  code: string;
+  via: "SKU" | "UPC" | "Formatted SKU" | "Check OCR";
 };
 export type Check = {
   summary: string;
@@ -24,6 +33,7 @@ export type Invoice = {
   conflicts?: ("order" | "product" | "purchased")[];
   // Existing cases may predate line-item extraction.
   items?: { model_number: string; description: string; page: number }[];
+  catalog_matches?: ProductMatch[];
   needs_review?: boolean;
   item_note?: string | null;
 };
@@ -53,6 +63,7 @@ export type Case = {
   events: { title: string; detail: string; at: string }[];
 };
 export type Workspace = {
+  catalog_size: number;
   products: Product[];
   inventory: Record<string, number>;
   policies: { ref: string; title: string; text: string }[];
@@ -80,8 +91,26 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json();
 }
 
-export function productFor(data: Workspace, item: Case) {
-  return data.products.find((p) => p.sku === item.product)!;
+export function productFor(data: Workspace, item: Case): Product {
+  const demo = data.products.find((p) => p.sku === item.product);
+  if (demo) return demo;
+  const match = item.invoice.catalog_matches?.find(
+    (m) => m.sku === item.product,
+  );
+  return {
+    sku: item.product,
+    name: match?.name ?? item.product,
+    image: match?.images[0] ?? "",
+    merchant: true,
+    parts: [],
+    replacement_cost: 0,
+  };
+}
+
+export function productImage(product: Product) {
+  if (product.merchant)
+    return product.image ? "/api/catalog/images/" + product.image : "";
+  return "/products/" + product.image + ".webp";
 }
 export function money(amount: number) {
   return "₹" + amount.toLocaleString("en-IN");

@@ -14,8 +14,13 @@ import {
 } from "lucide-react";
 import { money, type Workspace } from "./data";
 import { Investigation } from "./evidence";
-import { InvoiceComparison, InvoiceItems } from "./invoice-items";
+import {
+  InvoiceComparison,
+  InvoiceItems,
+  InvoicePreview,
+} from "./invoice-items";
 import { Attachment } from "./new-case";
+import { Dialog } from "./shared";
 import {
   matches,
   runTest,
@@ -56,7 +61,32 @@ function downloadReport(results: Results) {
   URL.revokeObjectURL(link.href);
 }
 
+function InvoiceScanner({ size, close }: { size: number; close: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  return (
+    <Dialog title="Scan invoice" close={close}>
+      <p className="helper">
+        Check model codes and UPCs against {size.toLocaleString("en-IN")}{" "}
+        products. The file stays local and no case is created.
+      </p>
+      <Attachment
+        name="invoice"
+        label="Choose invoice"
+        onSelect={setFile}
+        accept=".pdf,.txt,image/png,image/jpeg,image/webp"
+        description="PDF, TXT or image · Up to 4 MB"
+      />
+      {file && (
+        <div aria-live="polite">
+          <InvoicePreview file={file} />
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
 export function TestLab({ data }: { data: Workspace }) {
+  const [scanning, setScanning] = useState(false);
   const [selected, setSelected] = useState(scenarios[0]);
   const [input, setInput] = useState(selected.input);
   const [revision, setRevision] = useState(0);
@@ -113,6 +143,12 @@ export function TestLab({ data }: { data: Workspace }) {
 
   return (
     <main className="lab">
+      {scanning && (
+        <InvoiceScanner
+          size={data.catalog_size}
+          close={() => setScanning(false)}
+        />
+      )}
       <div className="line lab-title">
         <div>
           <h1>Test lab</h1>
@@ -122,6 +158,11 @@ export function TestLab({ data }: { data: Workspace }) {
           </p>
         </div>
         <div className="tools">
+          {data.catalog_size > 0 && (
+            <button className="secondary" onClick={() => setScanning(true)}>
+              <ScanSearch /> Scan invoice
+            </button>
+          )}
           {completed === scenarios.length && (
             <button
               className="secondary"

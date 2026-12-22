@@ -18,6 +18,7 @@ export default defineConfig({
     command: python + " -m uvicorn server.main:app --port 8107",
     env: {
       RESOLVEIQ_DB: "web/test-results/workspace.sqlite3",
+      RESOLVEIQ_CATALOG: "tests/fixtures/catalog",
       RESOLVEIQ_DRAFT_MODEL: "",
     },
     url: "http://127.0.0.1:8107/api/workspace",

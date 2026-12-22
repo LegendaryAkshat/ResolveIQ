@@ -54,11 +54,32 @@ SKU: AAR-01
 Date: 2026-12-13
 ```
 
+## Match an invoice to local products
+
+Prepare a UTF-8 CSV with one row per reviewed photo. Repeat a SKU to add another view, in display order. Leave the photo cell empty to identify a model by code alone. Preserve leading zeros in the 12-digit UPC column.
+
+```csv
+sku,name,upc,photo
+BENCH-482-OAK,Sample bench in oak,012345678901,bench-front.jpg
+BENCH-482-OAK,Sample bench in oak,012345678901,bench-side.jpg
+BENCH-482-WHT,Sample bench in white,012345678902,
+```
+
+Place the CSV and the reviewed photo folder under the ignored `data/` directory. Run the import from the repository root, then restart the API.
+
+```sh
+uv run python -m server.import_catalog data/inventory.csv data/photos
+```
+
+The importer builds uncropped JPEG previews and replaces the active product list in `data/catalog`. It leaves the originals alone. Use `--output` and the matching `RESOLVEIQ_CATALOG` server environment variable for a separate directory. Keep the app on loopback. Anyone with access to this demo server can submit a product code to view its details.
+
+Open **Test lab → Scan invoice** for a read-only check, or attach an invoice to **New case**. The scanner looks for full model numbers and UPCs in the extracted text. It hides images shared by multiple products. Review possible OCR corrections and select the affected item on multi-product invoices. The selected product stays with the case. A specialist checks merchant warranty and stock separately.
+
 ## Extract invoice items
 
 In **New case** or **Add evidence**, select a PDF or image under **Invoice**. ResolveIQ previews each detected model number, product description and page locally. After saving, open **View invoice** to see the items again. The predictions never select a catalogue SKU or authorize a claim.
 
-Try the [two-chair sample](web/public/samples/chairs.pdf). The preview should show MX-202 (Green chair) and MX-204 (Blue chair). This invoice omits the order SKU so the claim still needs verification. The same preview is available by sending a multipart `invoice` to `POST /api/invoices/extract`. Saving a case repeats extraction from the file. TXT uploads provide order details only.
+Try the [two-chair sample](web/public/samples/chairs.pdf). The preview should show MX-202 (Green chair) and MX-204 (Blue chair). This invoice omits the order SKU so the claim still needs verification. The same preview is available by sending a multipart `invoice` to `POST /api/invoices/extract`. Saving a case repeats extraction from the file. TXT uploads provide order details and catalog matches without layout-based item pairing.
 
 ResolveIQ reads selectable text directly and renders scanned pages locally with PDFium. On Windows, the English OCR language pack supplies word positions and RapidOCR checks likely codes. RapidOCR handles full pages when Windows OCR is unavailable. Both paths use the same table and field labels. Check OCR results against the original, especially O and 0. Conflicting order IDs across pages leave the order unverified.
 

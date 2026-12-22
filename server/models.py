@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .catalog import CATALOG
+from .product_index import ProductMatch, catalog
 
 
 class Claim(BaseModel):
@@ -22,7 +23,7 @@ class Claim(BaseModel):
     @field_validator("product")
     @classmethod
     def known_product(cls, value: str) -> str:
-        if value not in CATALOG:
+        if value not in CATALOG and value not in catalog().products:
             raise ValueError("Choose a product from the catalogue.")
         return value
 
@@ -43,6 +44,7 @@ class Invoice(BaseModel):
     method: str = "No invoice"
     conflicts: list[InvoiceField] = Field(default_factory=list)
     items: list[InvoiceItem] = Field(default_factory=list)
+    catalog_matches: list[ProductMatch] = Field(default_factory=list)
     needs_review: bool = False
     item_note: str | None = None
 

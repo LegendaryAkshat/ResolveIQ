@@ -9,6 +9,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import invoice_items, invoice_ocr
 from .models import Invoice, InvoiceField, InvoiceItem
+from .product_index import catalog
 
 MAX_FILE_BYTES = 4 * 1024 * 1024
 
@@ -52,14 +53,19 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
     except ValueError:
         purchased = None
     return Invoice(
-        order=order, product=product, purchased=purchased, method=method, conflicts=conflicts
+        order=order,
+        product=product,
+        purchased=purchased,
+        method=method,
+        conflicts=conflicts,
+        catalog_matches=catalog().match(text, ocr="OCR" in method),
     )
 
 
 def _ocr_header(text: str) -> str:
-    # A printed D can be split into a vertical stroke and a closing parenthesis.
-    # Only normalize the label before a delimiter. Never rewrite the order value.
-    return re.sub(r"(?im)^[ \t]*order[ \t]*[i1l](?:d|[i1l]\))(?=[ \t]*[:#])", "Order ID", text)
+    # OCR can drop the I or split D into two glyphs. Only repair the label.
+    label = r"(?im)^[ \t]*order(?:[ \t]+d|[ \t]*[i1l](?:d|[i1l]\)))(?=[ \t]*[:#])"
+    return re.sub(label, "Order ID", text)
 
 
 def extract_items(
