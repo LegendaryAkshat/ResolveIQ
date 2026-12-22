@@ -1,11 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pypdf import PdfWriter
 
-from server import vision
+from server import invoice_items, vision
 from server.invoice import clean_image
 from server.main import create_app
 
@@ -68,6 +70,105 @@ def test_invalid_upload(client):
             "/api/cases", data={**FORM, "order": "O-123"}, files={"photo": ("photo.jpg", photo)}
         )
         assert response.status_code == status
+    assert client.get("/api/workspace").json()["cases"] == []
+
+
+def test_preview_and_save_items_without_using_predictions_for_approval(client, monkeypatch):
+    # Keep the test independent of locally trained weights and private training documents.
+    def pages(raw, *, require_text):
+        assert raw == b"%PDF-fixture" and not require_text
+        return [
+            invoice_items.Page(
+                [
+                    invoice_items.Span("Model: LYN-02", 45, 100, 11, True),
+                    invoice_items.Span(f"Desk with {finish} finish", 150, 100, 11, False),
+                ],
+                600,
+                800,
+                "Order ID: ORD-123\nDate: 2026-01-01",
+            )
+            for finish in ("oak", "walnut")
+        ]
+
+    monkeypatch.setattr(invoice_items, "read_pages", pages)
+    # A single description leaf exercises the real span pairing on both pages.
+    monkeypatch.setattr(
+        invoice_items, "load_model", lambda: {"trees": [[[0, 0, 1]]], "threshold": 0.8}
+    )
+    files = {"invoice": ("fixture.pdf", b"%PDF-fixture")}
+    response = client.post("/api/invoices/extract", files=files)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    bill = response.json()
+    assert bill["items"] == [
+        {"model_number": "LYN-02", "description": "Desk with oak finish", "page": 1},
+        {"model_number": "LYN-02", "description": "Desk with walnut finish", "page": 2},
+    ]
+    assert not bill["needs_review"] and bill["order"] == "ORD-123"
+    assert bill["product"] is None
+    assert client.get("/api/workspace").json()["cases"] == []
+    case = client.post("/api/cases", data={**FORM, "order": "ORD-123"}, files=files).json()
+    assert case["invoice"] == bill
+    assert act(client, case, "approve").status_code == 409
+    assert client.get("/api/workspace").json()["cases"][0]["invoice"] == bill
+
+    path = f"/api/cases/{case['id']}/evidence"
+    other = {"invoice": ("proof.txt", "Order: ORD-123")}
+    changed = client.post(path, data={"version": case["version"]}, files=other).json()
+    assert changed["invoice"]["items"] == []
+    restored = client.post(path, data={"version": changed["version"]}, files=files).json()
+    assert restored["invoice"] == bill
+
+
+def test_uncertain_line_warns_even_when_item_counts_match():
+    page = invoice_items.Page(
+        [
+            invoice_items.Span("AX-42", 40, 100, 11, True),
+            invoice_items.Span("Solid wood table", 100, 100, 10, False),
+            invoice_items.Span("with an extension", 100, 112, 10, False),
+        ],
+        600,
+        800,
+    )
+    scores = [(0, 1, 0), (0, 0, 1), (0.52, 0, 0.48)]
+    items, review = invoice_items.pair_items(page, scores, 0.5, 1)
+    assert review
+    assert items == [{"page": 1, "model_number": "AX-42", "description": "Solid wood table"}]
+
+
+def test_item_model_unavailable_preserves_header(client, monkeypatch):
+    page = invoice_items.Page(
+        [invoice_items.Span("Table", 10, 20, 9, False)], 612, 792, "SKU: AAR-01"
+    )
+    monkeypatch.setattr(invoice_items, "read_pages", lambda *args, **kwargs: [page])
+
+    def missing():
+        raise FileNotFoundError("private local path")
+
+    monkeypatch.setattr(invoice_items, "load_model", missing)
+    result = client.post("/api/invoices/extract", files={"invoice": ("bill.pdf", b"%PDF-test")})
+    assert result.status_code == 200
+    bill = result.json()
+    assert bill["items"] == [] and bill["needs_review"]
+    assert bill["product"] == "AAR-01" and "unavailable" in bill["item_note"]
+    assert "private local path" not in result.text
+
+
+def test_preview_handles_scans_and_invalid_pdfs(client):
+    def preview(raw):
+        return client.post("/api/invoices/extract", files={"invoice": ("bill.pdf", raw)})
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    buffer = BytesIO()
+    writer.write(buffer)
+    bill = preview(buffer.getvalue()).json()
+    assert bill["items"] == [] and bill["needs_review"]
+    assert bill["method"] == "PDF + OCR"
+    assert "clearer scan" in bill["item_note"]
+    assert preview(b"%PDF-damaged").status_code == 422
+    assert preview(b"x" * (4 * 1024 * 1024 + 1)).status_code == 413
+    assert preview(b"").status_code == 413
     assert client.get("/api/workspace").json()["cases"] == []
 
 

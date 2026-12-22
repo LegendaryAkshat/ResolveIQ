@@ -27,11 +27,20 @@ class Claim(BaseModel):
         return value
 
 
+class InvoiceItem(BaseModel):
+    model_number: str
+    description: str
+    page: int = Field(ge=1)
+
+
 class Invoice(BaseModel):
     order: str | None = None
     product: str | None = None
     purchased: date | None = None
     method: str = "No invoice"
+    items: list[InvoiceItem] = Field(default_factory=list)
+    needs_review: bool = False
+    item_note: str | None = None
 
 
 class Photo(BaseModel):

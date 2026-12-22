@@ -10,8 +10,8 @@ from pydantic import ValidationError
 
 from . import store, vision
 from .catalog import POLICIES, PRODUCTS
-from .invoice import MAX_FILE_BYTES, clean_image
-from .models import Action, Claim
+from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
+from .models import Action, Claim, Invoice
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
@@ -42,6 +42,16 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
                 "policies": [asdict(p) for p in POLICIES],
                 "vision": vision.ready(),
             }
+
+    @app.post("/api/invoices/extract")
+    def preview_invoice(invoice: UploadFile, response: Response) -> Invoice:
+        """Preview the uploaded document without creating a case or retaining the file."""
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            bill, _, _ = read_invoice(read_upload(invoice), invoice.filename or "")
+            return bill
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.post("/api/cases", status_code=201)
     def create(

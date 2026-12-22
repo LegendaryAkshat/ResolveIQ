@@ -20,8 +20,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen --python 3.12
-      - run: uv run --frozen ruff format --check server tests
-      - run: uv run --frozen ruff check server tests
+      - run: uv run --frozen ruff format --check server tests training
+      - run: uv run --frozen ruff check server tests training
       - run: uv run --frozen pytest -q
       - run: npm ci
         working-directory: web

@@ -1,0 +1,93 @@
+from datetime import date
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from PIL import Image
+from pypdf import PdfWriter
+
+from server import invoice_items, invoice_ocr
+from server.invoice import parse_invoice, read_invoice
+from server.invoice_items import Page, Span
+
+CHAIRS = Path(__file__).parent / "fixtures" / "chairs.pdf"
+
+
+def test_bundled_model_recognizes_an_unlabeled_item():
+    # No column headings or label shortcuts here. Exercise the shipped classifier.
+    description = "Solid wood dining chair with a light oak finish and black steel legs."
+    page = Page([Span("ASH-724", 45, 200, 9, True), Span(description, 45, 215, 9, False)], 612, 792)
+    result = invoice_items.predict([page], invoice_items.load_model())
+    assert result["items"] == [{"model_number": "ASH-724", "description": description, "page": 1}]
+
+
+@pytest.mark.parametrize("format", ["text", "PNG", "PDF"])
+def test_same_invoice_as_text_pdf_image_and_scan(format):
+    data = CHAIRS.read_bytes()
+    if format != "text":
+        buffer = BytesIO()
+        with invoice_ocr.render_page(data, 0) as image:
+            image.save(buffer, format)
+        data = buffer.getvalue()
+
+    bill, _, _ = read_invoice(data, "chairs.png" if format == "PNG" else "chairs.pdf")
+    assert bill.order == "ORD-48291"
+    assert bill.purchased == date(2026, 12, 13)
+    assert bill.product is None  # Item codes cannot establish the order's SKU.
+    assert [(item.model_number, item.description, item.page) for item in bill.items] == [
+        ("MX-202", "Green chair", 1),
+        ("MX-204", "Blue chair", 1),
+    ]
+    assert bill.needs_review == (format != "text")
+
+
+@pytest.mark.parametrize("ocr", [False, True])
+def test_explicit_description_has_priority_over_classifier(ocr):
+    page = Page(
+        [
+            Span("Model: AAR-01", 50, 150, 12, False),
+            Span("Description: Aarhus Dining Chair", 50, 175, 12, False),
+        ],
+        612,
+        792,
+        ocr=ocr,
+    )
+    items, review = invoice_items.pair_items(page, [(1, 0, 0)] * 2, 0.5, 1)
+    assert not review
+    assert items == [{"model_number": "AAR-01", "description": "Aarhus Dining Chair", "page": 1}]
+
+
+@pytest.mark.parametrize("label", ["Order II):", "Order 1D:", "Order lD:", "OrderID:"])
+def test_ocr_repairs_only_the_label(monkeypatch, label):
+    data = BytesIO()
+    Image.new("RGB", (120, 120), "white").save(data, "PNG")
+    page = Page([], 120, 120, f"{label} ORD-OI10\nSKU: AAR-01\nDate: 2026-12-13", ocr=True)
+    monkeypatch.setattr(invoice_ocr, "read_image", lambda image: page)
+    bill, _, _ = read_invoice(data.getvalue(), "order.png")
+    assert bill.order == "ORD-OI10"
+    assert bill.product == "AAR-01"
+    assert bill.purchased == date(2026, 12, 13)
+    assert bill.needs_review
+
+
+def test_conflicting_order_on_scanned_page_stays_unverified(monkeypatch):
+    pdf = PdfWriter(clone_from=CHAIRS)
+    pdf.add_blank_page(width=612, height=792)
+    buffer = BytesIO()
+    pdf.write(buffer)
+    text = "Order II): ORD-99999"
+    scan = Page([Span(text, 45, 60, 12, False)], 612, 792, text, ocr=True)
+    monkeypatch.setattr(invoice_ocr, "recognize", lambda image: scan)
+    bill, _, _ = read_invoice(buffer.getvalue(), "mixed.pdf")
+    assert bill.order is None
+    assert bill.needs_review
+    assert len(bill.items) == 2
+
+
+def test_order_parser_requires_a_complete_value():
+    assert parse_invoice("Order No. ORD-48291").order == "ORD-48291"
+    assert parse_invoice("Order ID:\r\nORD-48291").order == "ORD-48291"
+    assert parse_invoice("Order II): ORD-48291").order is None
+    assert parse_invoice("Order ID: ORD-48291/2").order is None
+    assert parse_invoice("Order Date: 2026-12-13").order is None
+    assert parse_invoice("Order ID:\nSKU: AAR-01").order is None
