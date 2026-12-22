@@ -29,6 +29,15 @@ jobs:
       - run: uv run --frozen pytest -q
       - run: npm ci
         working-directory: web
+      - name: Cache Next.js build files
+        uses: actions/cache@v5
+        with:
+          path: web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/app/**', 'web/public/**', 'web/next.config.mjs', 'web/tsconfig.json') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
+      - name: Initialize the cache directory on a cold build
+        run: mkdir -p web/.next/cache
       - run: npm run lint && npm run build
         working-directory: web
       - run: npx playwright install --with-deps chromium
