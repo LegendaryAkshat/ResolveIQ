@@ -113,26 +113,39 @@ def compare(vector: np.ndarray, sku: str | None, photo: Photo, logits: dict[str,
         photo.similarity = round(min(photo.similarity, 1.0), 4)
     if photo.signal == "unrelated":
         photo.comparison = "mismatch"
-    elif photo.similarity is not None:
-        # Isolated fasteners and tightly framed details often have low similarity.
-        photo.comparison = "uncertain"
-        if photo.signal not in ("hardware", "missing_hardware"):
-            if photo.similarity >= 0.72:
-                photo.comparison = "similar"
-            if photo.signal == "intact" and photo.similarity < 0.60:
-                photo.comparison = "mismatch"
-                photo.detail = "The photo has little in common with the available catalog views. Confirm the model."
-            if category and photo.similarity < 0.95:
-                best = max(CATEGORIES, key=logits.get)
-                if logits[best] >= 27 and logits[best] - logits[category] >= 3:
-                    photo.comparison = "mismatch"
-                    damage = (
-                        photo.detail + " " if photo.signal in ("break", "scratch", "dent") else ""
-                    )
-                    photo.detail = damage + (
-                        f"The photo looks more like {CATEGORIES[best]} than {CATEGORIES[category]}. "
-                        "Check the model and ask for a full product view."
-                    )
+        return
+    if photo.similarity is None:
+        return
+
+    # Low similarity can mean a new angle or a close-up. Require positive
+    # evidence of a competing category before flagging the wrong product.
+    photo.comparison = "uncertain"
+    if photo.signal in ("hardware", "missing_hardware"):
+        return
+    if category and photo.similarity < 0.95:
+        best, second = sorted(CATEGORIES, key=logits.get, reverse=True)[:2]
+        strength = logits[best]
+        if strength >= 27 and strength - logits[category] >= 2.5:
+            # A tabletop, seat and drawer can look alike in a surface detail,
+            # even when the defect classifier thinks the finish is intact.
+            if strength <= max(logits["scratch"], logits["dent"]):
+                return
+            photo.comparison = "mismatch"
+            # Two competing categories can both contradict the claim.
+            if strength - logits[second] < 1.5:
+                reason = (
+                    f"The photo appears to show a different product than {CATEGORIES[category]}."
+                )
+            else:
+                reason = (
+                    f"The photo looks more like {CATEGORIES[best]} than {CATEGORIES[category]}."
+                )
+            if photo.signal in ("break", "scratch", "dent"):
+                reason = f"{photo.detail} {reason}"
+            photo.detail = reason + " Check the model and ask for a full product view."
+            return
+    if photo.similarity >= 0.72:
+        photo.comparison = "similar"
 
 
 def empty_bay(image: Image.Image) -> bool:
@@ -149,7 +162,8 @@ def defect_features(image: Image.Image, vector: np.ndarray) -> np.ndarray:
     x, y = image.width // 5, image.height // 5
     detail = image.crop((x, y, image.width - x, image.height - y))
     _, close_up = encode(detail)
-    return (vector + close_up) / 2
+    # Keep scratches outside the crop visible when a handle dominates the center.
+    return 0.65 * vector + 0.35 * close_up
 
 
 @cache
@@ -198,7 +212,7 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
             photo.detail = "Hardware is visible. Verify the part count against the assembly guide."
         return photo
 
-    if winner == "intact" and max(logits[key] for key in CATEGORIES) < 23:
+    if winner == "intact" and logits["intact"] < 21 and max(logits[key] for key in CATEGORIES) < 23:
         photo.signal = "unrelated"
         photo.detail = "No clear furniture category. Ask for a wider view of the product."
         return photo

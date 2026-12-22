@@ -8,6 +8,7 @@ from PIL import Image
 from server import vision
 from server.catalog import CATALOG
 from server.invoice import clean_image
+from server.models import Photo
 from training.evaluate_vision import FOLDERS, examples
 from training.train_vision import fit, training_images
 
@@ -18,8 +19,10 @@ def test_benchmark_splits_are_distinct():
     seen = set()
     for split in FOLDERS:
         rows = list(examples(split))
-        assert len(rows) == (32 if split == "fresh" else 16)
-        assert sum(row["mismatch"] == "1" for _, row in rows) == 2
+        assert len(rows) == (32 if split in {"fresh", "surface", "holdout"} else 16)
+        assert sum(row["mismatch"] == "1" for _, row in rows) == (
+            4 if split in {"surface", "holdout"} else 2
+        )
         for path, row in rows:
             assert row["sku"] in CATALOG
             raw = path.read_bytes()
@@ -92,11 +95,18 @@ def test_photo_examples_with_local_model(name, signal):
 def test_training_images_are_disjoint_from_held_out_images():
     images = list(training_images())
     training = {path.read_bytes() for path, _ in images}
-    assert len(training) == len(images) == 50
+    assert len(training) == len(images) == 82
     assert {label for _, label in images} == set(vision.CLASSES)
-    for split in ("validation", "evaluation", "fresh"):
+    for split in FOLDERS.keys() - {"development"}:
         for path, _ in examples(split):
             assert path.read_bytes() not in training
+    for split in ("surface", "holdout"):
+        assert Counter(row["signal"] for _, row in examples(split)) == {
+            "break": 4,
+            "dent": 10,
+            "scratch": 10,
+            "intact": 8,
+        }
     assert Counter(row["signal"] for _, row in examples("fresh")) == dict.fromkeys(
         vision.CLASSES, 8
     )
@@ -140,3 +150,53 @@ def test_previously_missed_damage():
         assert photo.signal == row["signal"], path
         if photo.signal != photo.prompt_signal:
             assert photo.result == "unclear"
+
+
+def test_unfamiliar_view_is_not_evidence_of_a_different_product(model):
+    vector = np.array([0.6, 0.0])
+    photo = Photo(signal="intact")
+    vision.compare(vector, "AAR-01", photo, model)
+    assert photo.similarity < 0.60
+    assert photo.comparison == "uncertain"
+
+
+@pytest.mark.parametrize("signal", ["dent", "scratch", "intact"])
+def test_surface_detail_cannot_identify_a_different_product(model, signal):
+    model.update(chair=24, table=29, scratch=30)
+    photo = Photo(signal=signal)
+    vision.compare(np.array([1.0, 0.0]), "AAR-01", photo, model)
+    assert photo.similarity > 0.72
+    assert photo.comparison == "uncertain"
+
+
+def test_competing_categories_can_rule_out_claim_without_naming_a_winner(model):
+    model.update(chair=23, desk=29, table=28.5)
+    photo = Photo(signal="intact")
+    vision.compare(np.array([1.0, 0.0]), "AAR-01", photo, model)
+    assert photo.comparison == "mismatch"
+    assert "dining chair" in photo.detail and "writing desk" not in photo.detail
+
+
+def test_small_category_advantage_is_inconclusive(model):
+    model.update(chair=27, sofa=29)
+    photo = Photo(signal="intact")
+    vision.compare(np.array([0.7, 0.0]), "AAR-01", photo, model)
+    assert photo.comparison == "uncertain"
+
+
+@pytest.mark.skipif(not vision.ready(), reason="Install CLIP for the original false alerts")
+@pytest.mark.parametrize(
+    "split, image_ids",
+    [
+        ("fresh", {"39", "45", "50", "51", "52", "56", "60", "63"}),
+        ("surface", {"65", "66", "67", "71", "85", "89", "90"}),
+    ],
+)
+def test_previous_false_alerts_and_surface_errors(split, image_ids):
+    selected = [(path, row) for path, row in examples(split) if path.stem in image_ids]
+    assert len(selected) == len(image_ids)
+    for path, row in selected:
+        photo = vision.inspect_photo(clean_image(path.read_bytes()), row["sku"])
+        assert photo.signal == row["signal"], path
+        assert (photo.comparison == "mismatch") == (row["mismatch"] == "1"), path
+        assert photo.result == "unclear", path

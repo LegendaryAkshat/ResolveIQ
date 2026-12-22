@@ -14,6 +14,8 @@ FOLDERS = {
     "validation": FIXTURES,
     "evaluation": FIXTURES,
     "fresh": FIXTURES,
+    "surface": FIXTURES,
+    "holdout": FIXTURES,
 }
 
 
@@ -25,7 +27,7 @@ def examples(split: str):
 
 
 def evaluate(split: str):
-    correct, counts = Counter(), Counter()
+    correct, counts, comparisons = Counter(), Counter(), Counter()
     hits = wrong_product = flagged = false_alarms = supported = total = 0
     print(f"\n{split}: image | expected | predicted | prompt score | cosine | comparison | result")
     for path, row in examples(split):
@@ -33,6 +35,7 @@ def evaluate(split: str):
         if photo.score is None or photo.similarity is None:
             raise RuntimeError(f"Inference or comparison failed for {path}")
         mismatch = row["mismatch"] == "1"
+        comparisons[photo.comparison] += 1
         alarm = photo.comparison == "mismatch"
         total += 1
         label = row["signal"]
@@ -53,6 +56,7 @@ def evaluate(split: str):
             photo.result,
             sep=" | ",
         )
+    print(", ".join(f"{key} {count}" for key, count in sorted(comparisons.items())))
     print(", ".join(f"{key} {correct[key]}/{counts[key]}" for key in sorted(counts)))
     print(
         f"Exact signal {hits}/{total}, mismatches detected {flagged}/{wrong_product}, "
