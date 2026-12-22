@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CircleHelp,
   Clock3,
+  FlaskConical,
   History,
   Inbox as Tray,
   Layers,
@@ -32,10 +33,12 @@ import { CaseForm } from "./new-case";
 import { Complaint, Investigation, Timeline } from "./evidence";
 import { Resolution } from "./resolution";
 import { Resources } from "./resources";
+import { TestLab } from "./test-lab";
 import { Badge, Dialog } from "./shared";
 
 const pages = [
   { name: "Cases", icon: Tray },
+  { name: "Test lab", icon: FlaskConical },
   { name: "Inventory", icon: Boxes },
   { name: "Knowledge base", icon: BookOpen },
   { name: "Insights", icon: ChartNoAxesColumn },
@@ -52,6 +55,14 @@ export default function Home() {
   const [detail, setDetail] = useState(false);
   const [now, setNow] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    function openLab() {
+      setPage(window.location.hash === "#test-lab" ? "Test lab" : "Cases");
+    }
+    openLab();
+    window.addEventListener("hashchange", openLab);
+    return () => window.removeEventListener("hashchange", openLab);
+  }, []);
   useEffect(() => {
     let active = true;
     api<Workspace>("workspace")
@@ -155,6 +166,12 @@ export default function Home() {
               key={name}
               aria-current={name === page ? "page" : undefined}
               onClick={() => {
+                const hash = name === "Test lab" ? "#test-lab" : "";
+                window.history.replaceState(
+                  null,
+                  "",
+                  window.location.pathname + window.location.search + hash,
+                );
                 setPage(name);
                 setDetail(false);
                 setRefresh((n) => n + 1);
@@ -277,6 +294,8 @@ export default function Home() {
             </main>
           )}
         </div>
+      ) : page === "Test lab" ? (
+        <TestLab data={data} />
       ) : (
         <Resources key={page} page={page} data={data} />
       )}
@@ -306,6 +325,10 @@ export default function Home() {
             terms. Use synthetic data only.
           </p>
           <h3>Investigate a complaint</h3>
+          <p>
+            Open Test lab to try fictional claims with sample stock. Test runs
+            leave your cases and inventory unchanged.
+          </p>
           <p>
             Choose New case and load an example, or enter your own. Expand a
             check to see the source.{" "}

@@ -1,0 +1,484 @@
+import { useState } from "react";
+import Image from "next/image";
+import {
+  CircleCheck,
+  CircleX,
+  Download,
+  FileText,
+  FlaskConical,
+  LoaderCircle,
+  MessageSquareText,
+  Play,
+  RotateCcw,
+  ScanSearch,
+} from "lucide-react";
+import { money, type Workspace } from "./data";
+import { Investigation } from "./evidence";
+import { InvoiceComparison, InvoiceItems } from "./invoice-items";
+import { Attachment } from "./new-case";
+import {
+  matches,
+  runTest,
+  scenarios,
+  type Scenario,
+  type TestInput,
+  type TestResult,
+} from "./lab-scenarios";
+
+const outcome = {
+  replace: "Recommend replacement",
+  request: "Request evidence",
+  refer: "Specialist review",
+};
+
+type Results = Record<string, TestResult>;
+
+function downloadReport(results: Results) {
+  // Only the fixed examples belong in the report. Exclude custom text and uploads.
+  const rows = scenarios.map((scenario) => {
+    const result = results[scenario.name];
+    return {
+      example: scenario.name,
+      input: scenario.input,
+      expected: { outcome: scenario.expected, part: scenario.part },
+      actual: result.finding,
+      items: result.invoice.items,
+      passed: matches(scenario, result),
+    };
+  });
+  const blob = new Blob([JSON.stringify(rows, null, 2)], {
+    type: "application/json",
+  });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "resolveiq-examples.json";
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+export function TestLab({ data }: { data: Workspace }) {
+  const [selected, setSelected] = useState(scenarios[0]);
+  const [input, setInput] = useState(selected.input);
+  const [revision, setRevision] = useState(0);
+  const [results, setResults] = useState<Results>({});
+  const [custom, setCustom] = useState<TestResult>();
+  const [running, setRunning] = useState("");
+  const [error, setError] = useState("");
+  const edited = input !== selected.input;
+  const result = edited ? custom : results[selected.name];
+  const completed = Object.keys(results).length;
+  const passed = scenarios.filter(
+    (s) => results[s.name] && matches(s, results[s.name]),
+  ).length;
+
+  function select(example: Scenario) {
+    setSelected(example);
+    setInput(example.input);
+    setRevision((n) => n + 1);
+    setCustom(undefined);
+    setError("");
+  }
+
+  function change(update: Partial<TestInput>) {
+    setInput((previous) => ({ ...previous, ...update }));
+    setCustom(undefined);
+    setError("");
+  }
+
+  async function run(all: boolean) {
+    setError("");
+    if (all) setResults({});
+    else if (edited) setCustom(undefined);
+    else
+      setResults((previous) => {
+        const next = { ...previous };
+        delete next[selected.name];
+        return next;
+      });
+    for (const example of all ? scenarios : [selected]) {
+      setRunning(example.name);
+      try {
+        const isCustom = !all && edited;
+        const response = await runTest(isCustom ? input : example.input);
+        if (isCustom) setCustom(response);
+        else
+          setResults((previous) => ({ ...previous, [example.name]: response }));
+      } catch (err) {
+        setError(example.name + " — " + (err as Error).message);
+        break;
+      }
+    }
+    setRunning("");
+  }
+
+  return (
+    <main className="lab">
+      <div className="line lab-title">
+        <div>
+          <h1>Test lab</h1>
+          <p>
+            Try a claim with sample stock. Runs stay local and leave your inbox
+            unchanged.
+          </p>
+        </div>
+        <div className="tools">
+          {completed === scenarios.length && (
+            <button
+              className="secondary"
+              onClick={() => downloadReport(results)}
+            >
+              <Download /> Export results
+            </button>
+          )}
+          <button
+            className="primary"
+            disabled={!!running}
+            onClick={() => run(true)}
+          >
+            <Play /> Run all {scenarios.length} examples
+          </button>
+        </div>
+      </div>
+      <div className="lab-grid">
+        <section className="panel examples">
+          <h3>
+            <FlaskConical /> Examples
+          </h3>
+          <div className="lab-score" role="status">
+            <span>
+              {completed
+                ? passed + " of " + completed + " passed"
+                : "Choose a scenario"}
+            </span>
+            <progress
+              value={completed}
+              max={scenarios.length}
+              aria-label="Examples tested"
+            />
+          </div>
+          <div className="lab-options">
+            {scenarios.map((example, index) => {
+              const saved = results[example.name];
+              return (
+                <button
+                  key={example.name}
+                  disabled={!!running}
+                  aria-pressed={example === selected}
+                  onClick={() => select(example)}
+                >
+                  {running === example.name ? (
+                    <LoaderCircle className="spin" />
+                  ) : !saved ? (
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                  ) : matches(example, saved) ? (
+                    <CircleCheck className="success" aria-label="Passed" />
+                  ) : (
+                    <CircleX className="warn" aria-label="Failed" />
+                  )}
+                  {example.name}
+                </button>
+              );
+            })}
+          </div>
+          <div className="lab-downloads">
+            <strong>Sample files</strong>
+            <a download href="/samples/chairs.pdf">
+              <Download /> Two-item PDF
+            </a>
+            <a download href="/products/split.webp">
+              <Download /> Damage photo
+            </a>
+          </div>
+        </section>
+
+        <form
+          className="panel lab-input"
+          onSubmit={(event) => {
+            event.preventDefault();
+            run(false);
+          }}
+        >
+          <div className="line">
+            <h3>
+              <FileText /> {edited ? "Custom claim" : selected.name}
+            </h3>
+            <button
+              className="link"
+              type="button"
+              disabled={!!running}
+              onClick={() => select(selected)}
+            >
+              <RotateCcw /> Reset
+            </button>
+          </div>
+          <fieldset key={revision} disabled={!!running}>
+            <ClaimFields
+              input={input}
+              data={data}
+              selected={selected}
+              change={change}
+            />
+            {error && <p role="alert">{error}</p>}
+            <button className="primary wide">
+              {running ? <LoaderCircle className="spin" /> : <ScanSearch />} Run
+              test
+            </button>
+          </fieldset>
+        </form>
+
+        <div className="stack lab-results" aria-live="polite">
+          {result ? (
+            <LabResult
+              input={input}
+              data={data}
+              selected={selected}
+              result={result}
+            />
+          ) : (
+            <section className="panel lab-expected">
+              <span className="lab-symbol">
+                <ScanSearch />
+              </span>
+              <strong>
+                {edited ? "Ready to investigate" : "Expected result"}
+              </strong>
+              <h2>{edited ? "Custom claim" : outcome[selected.expected]}</h2>
+              <p>
+                {edited
+                  ? "Run this test to check the invoice, policy and stock for your changes."
+                  : selected.why}
+              </p>
+              <small>
+                {edited
+                  ? "Custom tests are excluded from the example report."
+                  : "Run the test to compare the actual decision and part."}
+              </small>
+            </section>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function ClaimFields({
+  input,
+  change,
+  data,
+  selected,
+}: {
+  input: TestInput;
+  change: (update: Partial<TestInput>) => void;
+  data: Workspace;
+  selected: Scenario;
+}) {
+  return (
+    <>
+      <label>
+        Product
+        <select
+          value={input.product}
+          onChange={(e) => change({ product: e.target.value })}
+        >
+          {data.products.map((p) => (
+            <option key={p.sku} value={p.sku}>
+              {p.name} · {p.sku}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="pair">
+        <label>
+          Order ID
+          <input
+            required
+            value={input.order}
+            pattern="[A-Za-z0-9][A-Za-z0-9\-]{2,31}"
+            onChange={(e) => change({ order: e.target.value })}
+          />
+        </label>
+        <label>
+          Report date
+          <input
+            type="date"
+            required
+            value={input.reported}
+            onChange={(e) => change({ reported: e.target.value })}
+          />
+        </label>
+      </div>
+      <label>
+        Customer complaint
+        <textarea
+          value={input.complaint}
+          rows={3}
+          required
+          minLength={8}
+          maxLength={3000}
+          onChange={(e) => change({ complaint: e.target.value })}
+        />
+      </label>
+      {!input.invoice &&
+        (input.samplePdf ? (
+          <div className="line sample-file">
+            <span>chairs.pdf attached</span>
+            <button
+              type="button"
+              className="link"
+              onClick={() => change({ samplePdf: false })}
+            >
+              Use text
+            </button>
+          </div>
+        ) : (
+          <label>
+            Invoice text
+            <textarea
+              className="invoice-text"
+              rows={3}
+              placeholder="Leave empty to test a missing invoice."
+              value={input.text}
+              onChange={(e) => change({ text: e.target.value })}
+            />
+          </label>
+        ))}
+      <div className="pair">
+        <Attachment
+          name="invoice"
+          label="Upload invoice"
+          description={
+            input.samplePdf ? "Replaces sample PDF" : "Overrides invoice text"
+          }
+          accept=".pdf,.txt,image/png,image/jpeg,image/webp"
+          onSelect={(file) => change({ invoice: file ?? undefined })}
+        />
+        <Attachment
+          name="photo"
+          label="Product photo"
+          description="PNG, JPEG or WebP"
+          accept="image/png,image/jpeg,image/webp"
+          onSelect={(file) =>
+            change({ photo: file ?? undefined, samplePhoto: undefined })
+          }
+        />
+      </div>
+      {selected.tryPhotos && !input.photo && (
+        <div className="lab-photos">
+          <strong>Try a sample photo</strong>
+          <div className="pair">
+            {(["split", "chair"] as const).map((name) => (
+              <button
+                type="button"
+                key={name}
+                aria-pressed={name === input.samplePhoto}
+                onClick={() =>
+                  change({
+                    samplePhoto: name === input.samplePhoto ? undefined : name,
+                  })
+                }
+              >
+                <Image
+                  src={"/products/" + name + ".webp"}
+                  width={42}
+                  height={40}
+                  alt=""
+                />
+                {name === "split" ? "Cracked leg" : "Whole chair"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <small>
+        Use fictional data only. Files up to 4 MB each.{" "}
+        {data.vision
+          ? "Local photo analysis is on."
+          : "Photos will need manual review."}
+      </small>
+    </>
+  );
+}
+
+function LabResult({
+  input,
+  data,
+  selected,
+  result,
+}: {
+  input: TestInput;
+  data: Workspace;
+  selected: Scenario;
+  result: TestResult;
+}) {
+  const edited = input !== selected.input;
+  return (
+    <>
+      <section
+        className="panel lab-decision"
+        data-outcome={result.finding.outcome}
+      >
+        <div className="line">
+          <strong>Test result</strong>
+          {!edited &&
+            (matches(selected, result) ? (
+              <small className="success">Matches expectation</small>
+            ) : (
+              <small className="warn">
+                Expected {outcome[selected.expected]} · {selected.part}
+              </small>
+            ))}
+        </div>
+        <h2>{outcome[result.finding.outcome]}</h2>
+        {result.finding.reasons.map((reason) => (
+          <p key={reason}>{reason}</p>
+        ))}
+        {result.finding.outcome === "replace" && (
+          <PartCost
+            data={data}
+            sku={input.product}
+            code={result.finding.part}
+          />
+        )}
+      </section>
+      <section className="panel lab-invoice">
+        <InvoiceComparison
+          invoice={result.invoice}
+          order={input.order}
+          product={input.product}
+          reported={input.reported}
+        />
+        <InvoiceItems invoice={result.invoice} />
+      </section>
+      <Investigation item={result} />
+      <section className="panel reply">
+        <h3>
+          <MessageSquareText /> Customer reply
+        </h3>
+        <p>{result.finding.reply}</p>
+      </section>
+    </>
+  );
+}
+
+function PartCost({
+  data,
+  sku,
+  code,
+}: {
+  data: Workspace;
+  sku: string;
+  code: string | null;
+}) {
+  const product = data.products.find((p) => p.sku === sku);
+  const part = product?.parts.find((p) => p.sku === code);
+  if (!part || !product) return null;
+  return (
+    <p>
+      {part.name} · {part.sku} · {money(part.cost)}
+      <br />
+      Estimated saving of{" "}
+      <strong>{money(product.replacement_cost - part.cost)}</strong> over
+      replacing the full product.
+    </p>
+  );
+}

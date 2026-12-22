@@ -4,7 +4,7 @@ import { api, type Case, type Workspace } from "./data";
 import { InvoicePreview } from "./invoice-items";
 import { Dialog } from "./shared";
 
-function Attachment({
+export function Attachment({
   name,
   label,
   accept,
@@ -212,7 +212,15 @@ export function CaseForm({
         </div>
         {invoice && (
           <div aria-live="polite">
-            <InvoicePreview file={invoice} />
+            <InvoicePreview
+              file={invoice}
+              order={existing?.order ?? order}
+              product={existing?.product ?? sku}
+              reported={
+                existing?.created.slice(0, 10) ??
+                new Date().toISOString().slice(0, 10)
+              }
+            />
           </div>
         )}
         <p className="helper">

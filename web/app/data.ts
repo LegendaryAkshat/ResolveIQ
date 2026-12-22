@@ -21,6 +21,7 @@ export type Invoice = {
   order: string | null;
   purchased: string | null;
   method: string;
+  conflicts?: ("order" | "product" | "purchased")[];
   // Existing cases may predate line-item extraction.
   items?: { model_number: string; description: string; page: number }[];
   needs_review?: boolean;

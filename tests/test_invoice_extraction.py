@@ -10,7 +10,7 @@ from server import invoice_items, invoice_ocr
 from server.invoice import parse_invoice, read_invoice
 from server.invoice_items import Page, Span
 
-CHAIRS = Path(__file__).parent / "fixtures" / "chairs.pdf"
+CHAIRS = Path(__file__).resolve().parents[1] / "web" / "public" / "samples" / "chairs.pdf"
 
 
 def test_bundled_model_recognizes_an_unlabeled_item():

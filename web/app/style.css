@@ -1051,6 +1051,47 @@ textarea {
   background: var(--soft);
   color: var(--accent);
 }
+.invoice-comparison dl {
+  margin: 9px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.invoice-comparison dl > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.15fr 1fr 1.4fr;
+  gap: 8px;
+  padding: 10px 0;
+  font-size: 12px;
+}
+.invoice-comparison dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.invoice-comparison dt {
+  color: var(--muted);
+}
+.invoice-comparison dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: 540;
+}
+.invoice-comparison dd:last-child {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: right;
+  font-size: 11px;
+  gap: 4px;
+}
+.invoice-comparison svg {
+  width: 14px;
+  height: 14px;
+}
+.invoice-comparison + .invoice-items {
+  margin-top: 17px;
+}
 .invoice-items {
   display: grid;
   gap: 10px;
@@ -1213,6 +1254,275 @@ progress::-webkit-progress-bar {
 progress::-webkit-progress-value {
   background: var(--accent);
   border-radius: 8px;
+}
+
+/* Rehearse the checks without creating a case. */
+.lab {
+  max-width: 1370px;
+  padding: 30px clamp(16px, 3vw, 46px) 55px;
+  margin: auto;
+}
+.lab-title {
+  margin-bottom: 23px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.lab-title p {
+  color: var(--muted);
+  margin-top: 6px;
+  font-size: 13px;
+}
+.lab-title .tools {
+  flex-wrap: wrap;
+}
+.lab-grid {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 20px;
+}
+.lab-photos {
+  font-size: 13px;
+}
+.lab-photos .pair {
+  margin-top: 8px;
+}
+.lab-photos button {
+  border: 1px solid var(--line);
+  justify-content: flex-start;
+  padding: 6px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.lab-photos button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+.lab-photos img {
+  object-fit: cover;
+  border-radius: 5px;
+}
+.lab .examples {
+  padding: 21px 11px 16px;
+}
+.examples h3,
+.lab-score,
+.lab-downloads {
+  margin: 0 9px;
+}
+.lab-score {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 14px 0;
+}
+.lab-score progress {
+  height: 5px;
+}
+.lab-options {
+  display: grid;
+  gap: 4px;
+}
+.lab-options button {
+  min-height: 42px;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #525970;
+  border-radius: 8px;
+  gap: 10px;
+}
+.lab-options span {
+  font-size: 11px;
+  width: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+}
+.lab-options button:hover {
+  background: var(--wash);
+}
+.lab-options button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--soft);
+  font-weight: 620;
+}
+.lab-downloads {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 4px;
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.lab-downloads a {
+  color: var(--accent);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.lab-downloads a:hover {
+  text-decoration: underline;
+}
+.lab-downloads svg,
+.lab .link svg {
+  width: 15px;
+  height: 15px;
+}
+.lab-input fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  gap: 14px;
+}
+.lab-input .upload {
+  padding: 10px;
+  min-width: 0;
+}
+.lab-input .upload strong {
+  font-size: 12px;
+}
+.lab-input .upload span {
+  min-width: 0;
+}
+.lab-input textarea.invoice-text {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  background: var(--wash);
+}
+.sample-file {
+  color: var(--muted);
+  padding: 15px;
+  border-radius: 9px;
+  background: var(--wash);
+  font-size: 13px;
+}
+.lab-results {
+  gap: 15px;
+}
+.lab-expected,
+.lab-decision {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.lab-expected {
+  background: linear-gradient(135deg, #f4f2ff, white 68%);
+  border-color: #e4dffa;
+  padding: 28px;
+}
+.lab-expected strong,
+.lab-decision .line strong {
+  color: var(--accent);
+  font-size: 12px;
+}
+.lab-symbol {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #e6e0ff;
+  margin-bottom: 10px;
+}
+.lab-symbol svg {
+  width: 23px;
+  height: 23px;
+}
+.lab-expected small {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 6px;
+}
+.lab-decision[data-outcome="replace"] {
+  background: linear-gradient(125deg, #ecfaf4, white);
+  border-color: #cfe8dc;
+}
+.lab-decision[data-outcome="replace"] strong {
+  color: var(--good);
+}
+.lab-decision[data-outcome="refer"] {
+  background: linear-gradient(125deg, #fff7e9, white);
+  border-color: #f3e2c6;
+}
+.lab-decision[data-outcome="refer"] .line strong {
+  color: #996013;
+}
+.lab-invoice,
+.lab-results .reply {
+  font-size: 13px;
+}
+.lab-results .reply p {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1100px) {
+  .lab-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .lab .examples {
+    grid-column: 1/-1;
+    padding: 14px;
+  }
+  .lab-score {
+    padding: 8px 0;
+  }
+  .lab-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .lab-downloads {
+    display: flex;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    gap: 12px;
+  }
+}
+@media (max-width: 750px) {
+  .lab {
+    padding-top: 22px;
+  }
+  .lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lab-options button {
+    font-size: 12px;
+    padding: 6px;
+    gap: 6px;
+    text-align: left;
+  }
+  .lab-downloads strong {
+    display: none;
+  }
+  .lab-input input[type="date"] {
+    padding-inline: 5px;
+  }
+  .lab-title button {
+    font-size: 12px;
+    padding: 0 11px;
+  }
+}
+@media (max-width: 540px) {
+  .invoice-comparison dl > div {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+  .invoice-comparison dd {
+    text-align: right;
+  }
+  .invoice-comparison dd:last-child {
+    grid-column: 1/-1;
+  }
 }
 
 @media (max-width: 1200px) {

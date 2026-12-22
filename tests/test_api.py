@@ -41,6 +41,72 @@ def remaining(client):
     return client.get("/api/workspace").json()["inventory"]["LYN-HW-01"]
 
 
+LAB = {**FORM, "order": "ORD-042", "reported": "2026-12-22"}
+PROOF = "Order ID: ORD-042\nSKU: LYN-02\nDate: 2026-12-08"
+
+
+def test_lab_runs_the_same_checks_without_writes_or_external_drafts(client, monkeypatch):
+    import openai
+
+    def unexpected_model_call(*args, **kwargs):
+        pytest.fail("The sandbox must stay local even if draft generation is configured")
+
+    monkeypatch.setenv("RESOLVEIQ_DRAFT_MODEL", "configured")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setattr(openai, "OpenAI", unexpected_model_call)
+    files = {"invoice": ("order.txt", PROOF)}
+    before = client.get("/api/workspace").json()
+    result = client.post("/api/lab/run", data=LAB, files=files)
+    assert result.headers["cache-control"] == "no-store"
+    finding = result.json()["finding"]
+    assert finding["outcome"] == "replace" and finding["part"] == "LYN-HW-01"
+    assert finding["writer"] == "Local template"
+    assert client.get("/api/workspace").json() == before
+
+    # Even if real stock is reserved, repeating this experiment is deterministic.
+    monkeypatch.delenv("RESOLVEIQ_DRAFT_MODEL")
+    case = create(client)
+    assert act(client, case, "approve").status_code == 200
+    assert client.post("/api/lab/run", data=LAB, files=files).json() == result.json()
+    assert remaining(client) == before["inventory"]["LYN-HW-01"] - 1
+
+
+@pytest.mark.parametrize(
+    ("text", "outcome", "reason"),
+    [
+        ("Order ID: ORD-042", "request", "purchase date"),
+        (PROOF + "\nSKU: AAR-01", "refer", "more than one product SKU"),
+        (PROOF + "\nOrder: ORD-133", "refer", "more than one order ID"),
+        (PROOF + "\nDate: 2026-12-09", "refer", "more than one purchase date"),
+        (PROOF.replace("LYN-02", "AAR-01"), "refer", "AAR-01 differs from claim LYN-02"),
+        (PROOF.replace("12-08", "12-07"), "refer", "outside"),
+        (PROOF.replace("12-08", "12-23"), "refer", "after the report date"),
+    ],
+)
+def test_lab_explains_why_a_replacement_is_blocked(client, text, outcome, reason):
+    response = client.post("/api/lab/run", data=LAB, files={"invoice": ("invoice.txt", text)})
+    finding = response.json()["finding"]
+    assert finding["outcome"] == outcome
+    assert reason in " ".join(finding["reasons"])
+
+
+def test_conflicting_fields_escalate_a_real_case(client):
+    files = {"invoice": ("bill.txt", PROOF + "\nOrder ID: ORD-999")}
+    case = client.post("/api/cases", data=LAB, files=files).json()
+    assert case["invoice"]["conflicts"] == ["order"]
+    assert case["status"] == "Escalated"
+    assert act(client, case, "approve").status_code == 409
+
+
+def test_lab_validates_uploads_and_handles_absent_evidence(client):
+    assert client.post("/api/lab/run", data=LAB).json()["finding"]["outcome"] == "request"
+    for field in ("invoice", "photo"):
+        bad_upload = {field: ("invalid.png", b"invalid")}
+        assert client.post("/api/lab/run", data=LAB, files=bad_upload).status_code == 422
+    assert client.post("/api/lab/run", data={**LAB, "product": "unknown"}).status_code == 422
+    assert client.get("/api/workspace").json()["cases"] == []
+
+
 def test_approve_once_per_order(client):
     before = remaining(client)
     case = create(client)

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
 
-const chairs = path.resolve("../tests/fixtures/chairs.pdf");
+const chairs = path.resolve("public/samples/chairs.pdf");
 
 test("a reviewer checks evidence, edits a draft and reserves one part", async ({
   page,

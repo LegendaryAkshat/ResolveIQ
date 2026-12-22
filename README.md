@@ -24,13 +24,29 @@ Open [the inbox](http://127.0.0.1:8099) or [the API explorer](http://127.0.0.1:8
 
 The optional 180 MB download enables photo analysis and assembly guide search. Invoice extraction works from a fresh checkout after installing the dependencies. The first run creates a local SQLite database with seven fictional cases. Set `RESOLVEIQ_DB` to a fresh path to run an independent demo or set `RESOLVEIQ_SEED=0` before creating a new database to start empty. Existing databases keep their original decisions.
 
+## Test a claim without saving it
+
+Open the [Test lab](http://127.0.0.1:8099/#test-lab) and choose **Run all 8 examples**. Each example checks the recommendation and part against an expected result. The PDF example also checks the item count. **Export results** saves the eight example runs as JSON. The report excludes custom tests and attachments.
+
+| Example | Try this | Expected result |
+| --- | --- | --- |
+| Missing hardware | Move the report date from 22 to 23 December 2026 | The 14-day window has passed. A specialist reviews the claim. |
+| Wrong order | Change the claim order to ORD-61234 | The invoice matches and the desk hardware kit is recommended. |
+| Two-item PDF | Run with the attached invoice | Two descriptions are extracted. The missing order SKU prevents approval. |
+| Conflicting SKUs | Remove the last SKU line | The conflicting values clear and the remaining SKU matches the desk. |
+| No damage photo | Run without a photo, then select **Cracked leg** and **Whole chair** in turn | With CLIP installed, the results are a photo request, a part recommendation and specialist review, respectively. |
+
+Edit any example and choose **Run test** to try your own fictional complaint, invoice or photo. An uploaded invoice takes precedence over the text. **Reset** restores the selected example. Use **New case** in the inbox only when you want a record saved.
+
+The lab sends each claim to `POST /api/lab/run`. It uses the same invoice reader, photo analysis and investigation graph as a saved case, with the selected reporting date, initial catalogue stock and a local reply template. It never saves a case or reserves a part. These eight synthetic scenarios are regression checks and cannot establish production accuracy.
+
 ## Try three paths
 
 1. Open **Cracked front leg**. Inspect the customer photo beside the catalogue photo. Expand **Within warranty** and **Component identified** to read the source. Approve and open History. One unit of AAR-FL-01 is reserved.
 2. Select **New case → Load example → Investigate case**. The hardware kit is missing, so a photo is optional. Try escalating with a note. The stock count stays unchanged.
 3. Open **Damaged shelf panel**. The invoice matches but the photo is missing. Prepare a request, then add evidence to the same case. The reporting window is measured from the original report.
 
-For custom cases, use a listed product and fictional order. The invoice reader accepts a UTF-8 text file, an unlocked PDF of up to three pages (including scans), or a clear JPEG, PNG or WebP. Files are limited to 4 MB each. For order verification, use one label per line with a purchase date appropriate for the test.
+For custom cases, use a listed product and fictional order. The invoice reader accepts a UTF-8 text file, an unlocked PDF of up to three pages (including scans), or a clear JPEG, PNG or WebP. Files are limited to 4 MB each. Before saving, the form compares the uploaded order ID, SKU and date with the claim. Missing fields can prompt a request for proof. Conflicting values go to specialist review. Use one label per line with a purchase date appropriate for the test.
 
 ```text
 Order ID: ORD-48291
@@ -42,14 +58,14 @@ Date: 2026-12-13
 
 In **New case** or **Add evidence**, select a PDF or image under **Invoice**. ResolveIQ previews each detected model number, product description and page locally. After saving, open **View invoice** to see the items again. The predictions never select a catalogue SKU or authorize a claim.
 
-Try the [two-chair sample](tests/fixtures/chairs.pdf). The preview should show MX-202 (Green chair) and MX-204 (Blue chair). This invoice omits the order SKU so the claim still needs verification. The same preview is available by sending a multipart `invoice` to `POST /api/invoices/extract`. Saving a case repeats extraction from the file. TXT uploads provide order details only.
+Try the [two-chair sample](web/public/samples/chairs.pdf). The preview should show MX-202 (Green chair) and MX-204 (Blue chair). This invoice omits the order SKU so the claim still needs verification. The same preview is available by sending a multipart `invoice` to `POST /api/invoices/extract`. Saving a case repeats extraction from the file. TXT uploads provide order details only.
 
 ResolveIQ reads selectable text directly and renders scanned pages locally with PDFium. On Windows, the English OCR language pack supplies word positions and RapidOCR checks likely codes. RapidOCR handles full pages when Windows OCR is unavailable. Both paths use the same table and field labels. Check OCR results against the original, especially O and 0. Conflicting order IDs across pages leave the order unverified.
 
 The [bundled random forest](server/assets/invoice-items.json) stores numeric decision trees and feature definitions. You can run it against a text PDF without starting the app.
 
 ```sh
-uv run python -m server.invoice_items tests/fixtures/chairs.pdf
+uv run python -m server.invoice_items web/public/samples/chairs.pdf
 ```
 
 For training, [the training script](training/train_invoice_items.py) expects a directory or ZIP with annotated invoices, `labels.jsonl` and `annotations.jsonl`. It writes a separate model and metrics to the ignored `.models/invoice-items/` directory. To compare a trained model, pass `--model .models/invoice-items/model.json` to the command above. The training documents stay local.

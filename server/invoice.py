@@ -8,7 +8,7 @@ from io import BytesIO
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import invoice_items, invoice_ocr
-from .models import Invoice, InvoiceItem
+from .models import Invoice, InvoiceField, InvoiceItem
 
 MAX_FILE_BYTES = 4 * 1024 * 1024
 
@@ -30,23 +30,30 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
     # Allow a value on the next line, but never match a prefix of an unreadable ID.
     lines = text.upper().replace("\r\n", "\n")
 
-    def unique(label: str, value: str) -> str | None:
+    conflicts: list[InvoiceField] = []
+
+    def unique(field: InvoiceField, label: str, value: str) -> str | None:
         separator = r"(?=[ \t:#\n-])[ \t:#-]*(?:\n[ \t]*)?"
         pattern = rf"^[ \t]*{label}{separator}({value})[ \t]*$"
         matches = set(re.findall(pattern, lines, flags=re.MULTILINE))
+        if len(matches) > 1:
+            conflicts.append(field)
         return matches.pop() if len(matches) == 1 else None
 
     order = unique(
+        "order",
         r"ORDER(?:[ \t]*(?:ID|NO\.?|NUMBER))?",
         r"(?!(?:NUMBER|DATE)\b)[A-Z0-9][A-Z0-9-]{2,31}",
     )
-    product = unique(r"(?:PRODUCT[ \t]*)?SKU", r"[A-Z0-9][A-Z0-9-]{1,31}")
-    value = unique(r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE", r"\d{4}-\d{2}-\d{2}")
+    product = unique("product", r"(?:PRODUCT[ \t]*)?SKU", r"[A-Z0-9][A-Z0-9-]{1,31}")
+    value = unique("purchased", r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE", r"\d{4}-\d{2}-\d{2}")
     try:
         purchased = date.fromisoformat(value) if value else None
     except ValueError:
         purchased = None
-    return Invoice(order=order, product=product, purchased=purchased, method=method)
+    return Invoice(
+        order=order, product=product, purchased=purchased, method=method, conflicts=conflicts
+    )
 
 
 def _ocr_header(text: str) -> str:

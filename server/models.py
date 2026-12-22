@@ -33,11 +33,15 @@ class InvoiceItem(BaseModel):
     page: int = Field(ge=1)
 
 
+InvoiceField = Literal["order", "product", "purchased"]
+
+
 class Invoice(BaseModel):
     order: str | None = None
     product: str | None = None
     purchased: date | None = None
     method: str = "No invoice"
+    conflicts: list[InvoiceField] = Field(default_factory=list)
     items: list[InvoiceItem] = Field(default_factory=list)
     needs_review: bool = False
     item_note: str | None = None
@@ -67,6 +71,12 @@ class Finding(BaseModel):
     reasons: list[str]
     reply: str
     writer: str = "Local template"
+
+
+class TestResult(BaseModel):
+    invoice: Invoice
+    photo: Photo
+    finding: Finding
 
 
 class Action(BaseModel):

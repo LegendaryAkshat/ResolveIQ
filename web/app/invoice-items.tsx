@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { api, type Invoice } from "./data";
 
 export function InvoiceItems({ invoice }: { invoice: Invoice }) {
@@ -39,14 +39,71 @@ export function InvoiceItems({ invoice }: { invoice: Invoice }) {
   );
 }
 
+type ClaimDetails = { order: string; product: string; reported: string };
+
+export function InvoiceComparison({
+  invoice,
+  order,
+  product,
+  reported,
+}: ClaimDetails & { invoice: Invoice }) {
+  const fields = [
+    { key: "order", name: "Order ID", expected: order.trim().toUpperCase() },
+    { key: "product", name: "Product SKU", expected: product },
+    { key: "purchased", name: "Purchase date", expected: reported },
+  ] as const;
+  return (
+    <section className="invoice-comparison" aria-label="Invoice details">
+      <div className="line">
+        <strong>Invoice details</strong>
+        <small>{invoice.method}</small>
+      </div>
+      <dl>
+        {fields.map(({ key, name, expected }) => {
+          const value = invoice[key];
+          const isDate = key === "purchased";
+          let warning = "";
+          if (invoice.conflicts?.includes(key)) warning = "Conflicting values";
+          else if (!value) warning = "Missing or unreadable";
+          else if (!expected) warning = "Enter order ID";
+          else if (isDate && value > expected) warning = "After report date";
+          else if (!isDate && value !== expected)
+            warning = "Expected " + expected;
+          return (
+            <div key={key}>
+              <dt>{name}</dt>
+              <dd>{value || "—"}</dd>
+              <dd className={warning ? "warn" : "success"}>
+                {warning ? (
+                  <>
+                    <TriangleAlert />
+                    {warning}
+                  </>
+                ) : (
+                  <>
+                    <Check />
+                    {isDate ? "On or before report" : "Matches"}
+                  </>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
 type Preview = { file: File; invoice: Invoice } | { file: File; error: string };
 
-export function InvoicePreview({ file }: { file: File }) {
+export function InvoicePreview({
+  file,
+  ...claim
+}: { file: File } & ClaimDetails) {
   const [result, setResult] = useState<Preview | null>(null);
-  const textOnly = /\.txt$/i.test(file.name);
   const validSize = file.size > 0 && file.size <= 4 * 1024 * 1024;
   useEffect(() => {
-    if (textOnly || !validSize) return;
+    if (!validSize) return;
     const controller = new AbortController();
     const form = new FormData();
     form.set("invoice", file);
@@ -62,24 +119,22 @@ export function InvoicePreview({ file }: { file: File }) {
         if (!controller.signal.aborted) setResult({ file, error: err.message });
       });
     return () => controller.abort();
-  }, [file, textOnly, validSize]);
+  }, [file, validSize]);
 
   if (!validSize)
     return <p role="alert">Choose a non-empty invoice up to 4 MB.</p>;
-  if (textOnly)
-    return (
-      <p className="helper">
-        This file will be checked for order details. Choose a PDF or invoice
-        image to extract items.
-      </p>
-    );
   if (result?.file !== file)
     return (
       <div className="line helper" role="status">
-        Reading invoice items locally. Scans may take longer…{" "}
+        Reading invoice locally. Scans may take longer…{" "}
         <LoaderCircle className="spin" />
       </div>
     );
   if ("error" in result) return <p role="alert">{result.error}</p>;
-  return <InvoiceItems invoice={result.invoice} />;
+  return (
+    <>
+      <InvoiceComparison {...claim} invoice={result.invoice} />
+      <InvoiceItems invoice={result.invoice} />
+    </>
+  );
 }

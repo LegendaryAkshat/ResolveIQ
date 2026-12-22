@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 
@@ -10,8 +11,9 @@ from pydantic import ValidationError
 
 from . import store, vision
 from .catalog import POLICIES, PRODUCTS
+from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
-from .models import Action, Claim, Invoice
+from .models import Action, Claim, Invoice, TestResult
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
@@ -52,6 +54,33 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             return bill
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/lab/run")
+    def run_test(
+        response: Response,
+        order: Annotated[str, Form()],
+        product: Annotated[str, Form()],
+        complaint: Annotated[str, Form()],
+        reported: Annotated[date, Form()],
+        invoice: UploadFile | None = None,
+        photo: UploadFile | None = None,
+    ) -> TestResult:
+        """Run the real checks with catalogue stock, no writes and no external draft calls."""
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            claim = Claim(customer="Alex", order=order, product=product, complaint=complaint)
+            bill = Invoice()
+            if invoice:
+                bill, _, _ = read_invoice(read_upload(invoice), invoice.filename or "")
+            image = clean_image(read_upload(photo)) if photo else None
+        except ValidationError as exc:
+            raise HTTPException(422, "Check the order ID, product and complaint.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        evidence = vision.inspect_photo(image)
+        stock = {part.sku: part.initial_stock for p in PRODUCTS for part in p.parts}
+        finding = investigate(claim, bill, evidence, reported, stock, local_only=True)
+        return TestResult(invoice=bill, photo=evidence, finding=finding)
 
     @app.post("/api/cases", status_code=201)
     def create(

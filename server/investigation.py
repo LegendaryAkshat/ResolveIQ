@@ -33,6 +33,8 @@ class State(TypedDict, total=False):
     photo: Photo
     today: date
     inventory: dict[str, int]
+    local_only: bool
+    invoice_conflicts: list[str]
     issue: str
     part: Part | None
     component: Check
@@ -76,24 +78,28 @@ def identify(state: State) -> dict:
 
 def validate_invoice(state: State) -> dict:
     claim, bill = state["claim"], state["invoice"]
-    valid = (
-        bill.order == claim.order
-        and bill.product == claim.product
-        and bill.purchased is not None
-        and bill.purchased <= state["today"]
-    )
+    labels = {"order": "order ID", "product": "product SKU", "purchased": "purchase date"}
+    conflicts = [f"The invoice lists more than one {labels[key]}." for key in bill.conflicts]
+    if bill.order and bill.order != claim.order:
+        conflicts.append(f"Invoice order {bill.order} differs from claim {claim.order}.")
+    if bill.product and bill.product != claim.product:
+        conflicts.append(f"Invoice SKU {bill.product} differs from claim {claim.product}.")
+    if bill.purchased and bill.purchased > state["today"]:
+        conflicts.append("The purchase date is after the report date.")
+    valid = not conflicts and all((bill.order, bill.product, bill.purchased))
     fields = (
         f"{bill.order or 'No order'} · {bill.product or 'No SKU'} · {bill.purchased or 'No date'}"
     )
     return {
+        "invoice_conflicts": conflicts,
         "receipt": Check(
             summary=bill.order or "",
             title="Invoice matched" if valid else "Invoice needs verification",
-            detail=fields,
+            detail=" ".join(conflicts) or fields,
             passed=valid,
             source=f"Warranty {PROOF.ref} · {bill.method}",
             evidence=PROOF.text,
-        )
+        ),
     }
 
 
@@ -145,18 +151,14 @@ def plan(state: State) -> dict:
     claim, part, issue = state["claim"], state["part"], state["issue"]
     receipt, component = state["receipt"], state["component"]
     coverage, stock = state["coverage"], state["stock"]
-    photo, bill = state["photo"], state["invoice"]
+    photo = state["photo"]
     checks = [receipt, component]
     refer, request = [], []
     if not component.passed:
         refer.append("A specialist needs to confirm the issue, part and quantity.")
     if not receipt.passed:
-        if (
-            (bill.order and bill.order != claim.order)
-            or (bill.product and bill.product != claim.product)
-            or (bill.purchased and bill.purchased > state["today"])
-        ):
-            refer.append("The invoice conflicts with this claim.")
+        if state["invoice_conflicts"]:
+            refer.extend(state["invoice_conflicts"])
         else:
             request.append("an invoice showing the order ID, SKU and purchase date")
     if issue == "Damage":
@@ -215,6 +217,8 @@ def plan(state: State) -> dict:
 
 def draft(state: State) -> dict:
     """Opt-in generation sees only selected sources and the permitted offer."""
+    if state.get("local_only"):
+        return {}
     model = os.getenv("RESOLVEIQ_DRAFT_MODEL")
     if not model or not os.getenv("OPENAI_API_KEY"):
         return {}
@@ -268,9 +272,22 @@ workflow = build_graph()
 
 
 def investigate(
-    claim: Claim, invoice: Invoice, photo: Photo, today: date, inventory: dict[str, int]
+    claim: Claim,
+    invoice: Invoice,
+    photo: Photo,
+    today: date,
+    inventory: dict[str, int],
+    *,
+    local_only: bool = False,
 ) -> Finding:
     result = workflow.invoke(
-        {"claim": claim, "invoice": invoice, "photo": photo, "today": today, "inventory": inventory}
+        {
+            "claim": claim,
+            "invoice": invoice,
+            "photo": photo,
+            "today": today,
+            "inventory": inventory,
+            "local_only": local_only,
+        }
     )
     return result["finding"]

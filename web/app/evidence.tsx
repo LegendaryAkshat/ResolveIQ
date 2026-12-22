@@ -129,7 +129,11 @@ export function Complaint({
   );
 }
 
-export function Investigation({ item }: { item: Case }) {
+export function Investigation({
+  item,
+}: {
+  item: Pick<Case, "finding" | "photo">;
+}) {
   const checks = item.finding.checks;
   const passed = checks.filter((c) => c.passed).length;
   return (
