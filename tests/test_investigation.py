@@ -52,7 +52,8 @@ def test_replacement_explains_each_source():
 )
 def test_reporting_window(complaint, days, expected):
     proof = PROOF.model_copy(update={"purchased": TODAY - timedelta(days=days)})
-    assert run(complaint, proof).outcome == expected
+    photo = Photo() if complaint.startswith("Missing") else DAMAGE
+    assert run(complaint, proof, photo).outcome == expected
 
 
 @pytest.mark.parametrize(
@@ -99,3 +100,14 @@ def test_semantic_match_is_only_a_hint():
     assert result.part is None and result.outcome == "refer"
     assert any("LYN-DR-02" in check.detail for check in result.checks)
     assert retrieval.suggest_part("LYN-02", "Where is my delivery?") is None
+
+
+def test_conflicting_evidence_overrides_eligible_claim():
+    assert run("Missing hardware kit", photo=DAMAGE).outcome == "refer"
+    photo = Photo(result="damage", signal="scratch", comparison="similar", score=0.95)
+    assert run(photo=photo).outcome == "refer"
+    assert run("The front leg is scratched", photo=photo).outcome == "replace"
+    photo.comparison = "mismatch"
+    assert run("The front leg is scratched", photo=photo).outcome == "refer"
+    assert run("The front leg is dented", photo=Photo()).outcome == "request"
+    assert run("The front leg is not scratched", photo=photo).outcome == "refer"

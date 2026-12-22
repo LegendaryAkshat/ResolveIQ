@@ -1,22 +1,43 @@
-"""Zero-shot image triage. These similarities are signals, not proof of a defect."""
+"""Local CLIP triage. Only reference vectors are cached, never customer uploads."""
 
 import logging
-from functools import cache
+from functools import cache, lru_cache
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps
 
+from .catalog import CATALOG
 from .download import MODEL_DIR
 from .models import Photo
+from .product_index import catalog
 
 WEIGHTS = MODEL_DIR / "model_quantized.onnx"
 TOKENIZER = MODEL_DIR / "tokenizer.json"
-PROMPTS = (
-    "a close up photo of a broken piece of furniture with a crack or split",
-    "a photo of undamaged furniture in good condition",
-    "a photo of an unrelated object, paper, a person or landscape",
-)
+PUBLIC = Path(__file__).resolve().parents[1] / "web/public"
+# Separate the kind of evidence from the product category. A close-up of
+# hardware should not have to look like a full chair to be useful.
+EVIDENCE = {
+    "crack": "a close up photo of a broken piece of furniture with a crack or split",
+    "snapped": "a photograph showing a snapped off piece of broken furniture lying on the floor, splinters",
+    "scratch": "a close up photo of scratches and scuff marks on wooden furniture",
+    "dent": "a close up photo of a dent or impact indentation in wooden furniture",
+    "empty": "a photo of an empty clear plastic bag for missing screws",
+    "hardware": "a photo of metal bolts, screws and washers for assembly",
+    "intact": "a photo of undamaged furniture in good condition",
+    "unrelated": "a photo of an unrelated object such as clothing, shoes, a person, paper or landscape",
+}
+CATEGORIES = {
+    "chair": "a dining chair",
+    "desk": "a writing desk",
+    "sofa": "a sofa",
+    "shelf": "a bookshelf",
+    "cabinet": "a sideboard cabinet",
+    "lounge": "an armchair",
+    "table": "a dining table",
+}
+PROMPTS = (*EVIDENCE.values(), *CATEGORIES.values())
 
 
 def ready() -> bool:
@@ -39,10 +60,9 @@ def load_model():
     return session, ids, mask
 
 
-def score_damage(raw: bytes) -> float:
+def encode(image: Image.Image) -> tuple[dict[str, float], np.ndarray]:
     session, ids, mask = load_model()
-    with Image.open(BytesIO(raw)) as image:
-        crop = ImageOps.fit(image.convert("RGB"), (224, 224), Image.Resampling.BICUBIC)
+    crop = ImageOps.fit(image.convert("RGB"), (224, 224), Image.Resampling.BICUBIC)
     pixels = np.array(crop, dtype=np.float32) / 255
     pixels = (pixels - [0.48145466, 0.4578275, 0.40821073]) / [0.26862954, 0.26130258, 0.27577711]
     inputs = {
@@ -50,28 +70,168 @@ def score_damage(raw: bytes) -> float:
         "attention_mask": mask,
         "pixel_values": pixels.transpose(2, 0, 1)[None].astype("float32"),
     }
-    logits = session.run(["logits_per_image"], inputs)[0][0]
-    weights = np.exp(logits - logits.max())
-    return float(weights[0] / weights.sum())
+    logits, vectors = session.run(["logits_per_image", "image_embeds"], inputs)
+    return dict(zip((*EVIDENCE, *CATEGORIES), logits[0].tolist(), strict=True)), vectors[0]
 
 
-def inspect_photo(raw: bytes | None) -> Photo:
+@lru_cache(maxsize=256)
+def reference_vector(path: Path) -> np.ndarray:
+    with Image.open(path) as image:
+        return encode(image)[1]
+
+
+def compare(vector: np.ndarray, sku: str | None, photo: Photo, logits: dict[str, float]) -> None:
+    demo = CATALOG.get(sku) if sku else None
+    if demo:
+        category = demo.image
+        name = demo.image + ".webp"
+        references = [("/products/" + name, PUBLIC / "products" / name)]
+    elif sku and (product := catalog().products.get(sku)):
+        category = next((key for key in CATEGORIES if key in product.name.lower().split()), None)
+        references = [
+            ("/api/catalog/images/" + key, catalog().photos[key]) for key in product.images
+        ]
+    else:
+        category = None
+        references = []
+
+    for url, path in references:
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            similarity = float(vector @ reference_vector(path))
+        except OSError:
+            logging.warning("Skipping unreadable catalog view %s", path.name)
+            continue
+        photo.compared += 1
+        if photo.similarity is None or similarity > photo.similarity:
+            photo.similarity, photo.reference = similarity, url
+
+    if photo.similarity is not None:
+        photo.similarity = round(min(photo.similarity, 1.0), 4)
+    if photo.signal == "unrelated":
+        photo.comparison = "mismatch"
+    elif photo.similarity is not None:
+        # Isolated fasteners and tightly framed details often have low similarity.
+        photo.comparison = "uncertain"
+        if photo.signal not in ("hardware", "missing_hardware"):
+            if photo.similarity >= 0.72:
+                photo.comparison = "similar"
+            if photo.signal == "intact" and photo.similarity < 0.60:
+                photo.comparison = "mismatch"
+                photo.detail = "The photo has little in common with the available catalog views. Confirm the model."
+            if category and photo.similarity < 0.95:
+                best = max(CATEGORIES, key=logits.get)
+                if logits[best] >= 27 and logits[best] - logits[category] >= 3:
+                    photo.comparison = "mismatch"
+                    damage = (
+                        photo.detail + " " if photo.signal in ("break", "scratch", "dent") else ""
+                    )
+                    photo.detail = damage + (
+                        f"The photo looks more like {CATEGORIES[best]} than {CATEGORIES[category]}. "
+                        "Check the model and ask for a full product view."
+                    )
+
+
+def empty_bay(image: Image.Image) -> bool:
+    """Look for one light, low-contrast gap alongside three dark bolts in a four-bay tray."""
+    gray = np.asarray(image.convert("L").resize((160, 160)))[45:120]
+    slots = [slot[:, 5:-5] for slot in np.split(gray, 4, axis=1)]
+    occupied = sum(slot.std() > 32 for slot in slots)
+    empty = sum(slot.std() < 28 and slot.mean() > 160 for slot in slots)
+    return occupied == 3 and empty == 1
+
+
+def resemblance(vector: np.ndarray, *names: str) -> float:
+    return max(
+        float(vector @ reference_vector(PUBLIC / "inspection" / (name + ".webp"))) for name in names
+    )
+
+
+def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -> Photo:
+    values = {key: logits[key] for key in EVIDENCE}
+    values["break"] = max(values.pop("crack"), values.pop("snapped"))
+    # The two close-up prompts also fire on intact wood grain. Apply offsets
+    # chosen on the development images, then group defects before softmax.
+    values["dent"] -= 1.5
+    values["scratch"] -= 0.8
+    defects = {k: values.pop(k) for k in ("break", "dent", "scratch")}
+    subtype = max(defects, key=defects.get)
+    values[subtype] = defects[subtype]
+    winner = max(values, key=values.get)
+    weights = np.exp(np.array(list(values.values())) - values[winner])
+    score = round(float(1 / weights.sum()), 4)
+    photo = Photo(
+        result="unclear",
+        signal="missing_hardware" if winner == "empty" else winner,
+        score=score,
+        detail="The photo is inconclusive.",
+    )
+    if score < 0.50:
+        photo.signal = "uncertain"
+    elif winner in ("empty", "hardware"):
+        if winner == "empty" or empty_bay(image):
+            photo.signal = "missing_hardware"
+            photo.detail = "Possible empty packet or vacant bolt slot. Verify the contents against the parts list."
+        else:
+            photo.detail = "Hardware is visible. Verify the part count against the assembly guide."
+    elif winner in ("scratch", "dent", "break"):
+        if winner in ("scratch", "dent"):
+            # Similar prompt scores are common for surface marks. Compare with
+            # labeled examples for the subtype only, never to raise confidence.
+            delta = resemblance(vector, "dent", "impact") - resemblance(
+                vector, "scratches", "scuffs"
+            )
+            if abs(delta) > 0.01:
+                photo.signal = "dent" if delta > 0 else "scratch"
+        label = {
+            "break": "crack or broken component",
+            "scratch": "scratch or scuff",
+            "dent": "dent or indentation",
+        }[photo.signal]
+        photo.detail = f"Possible {label}. Verify the location and cause."
+        margin = defects[subtype] - sorted(defects.values())[-2]
+        if score >= 0.75 and margin >= 0.5 and subtype == photo.signal:
+            photo.result = "damage"
+    elif winner == "unrelated":
+        photo.detail = "The image appears unrelated to furniture."
+    elif score < 0.75 and resemblance(vector, "snapped", "shelf") >= 0.87:
+        photo.signal = "break"
+        photo.detail = (
+            "Resembles a broken component, but the image signals disagree. Verify manually."
+        )
+    elif max(logits[key] for key in CATEGORIES) < 23:
+        photo.signal = "unrelated"
+        photo.detail = "No clear furniture category. Ask for a wider view of the product."
+    else:
+        photo.detail = "No clear defect visible. A close-up may help."
+    return photo
+
+
+def inspect_photo(raw: bytes | None, sku: str | None = None) -> Photo:
     if not raw:
         return Photo()
     if ready():
         try:
-            score = score_damage(raw)
-            likely = score >= 0.75
-            return Photo(
-                result="damage" if likely else "unclear",
-                detail=(
-                    "CLIP favors visible damage."
-                    if likely
-                    else "CLIP could not confirm visible damage."
-                )
-                + " Compare the photo with the reported part before deciding.",
-                score=round(score, 4),
-            )
+            with Image.open(BytesIO(raw)) as image:
+                if np.asarray(image.convert("L").resize((64, 64))).std() < 5:
+                    return Photo(
+                        result="unclear",
+                        signal="uncertain",
+                        detail="Too little contrast. Request a clearer photo.",
+                    )
+                logits, vector = encode(image)
+                photo = classify(image, vector, logits)
+            compare(vector, sku, photo, logits)
+            if sku and photo.comparison != "similar":
+                photo.result = "unclear"
+                if photo.comparison == "uncertain":
+                    photo.detail += " The view cannot confirm the product."
+                elif photo.comparison == "unavailable":
+                    photo.detail += " No catalog view available."
+            elif photo.result == "unclear" and photo.signal in ("break", "scratch", "dent"):
+                photo.detail += " Weak or conflicting visual signals."
+            return photo
         except Exception:
             logging.exception("Photo inference failed")
     return Photo(

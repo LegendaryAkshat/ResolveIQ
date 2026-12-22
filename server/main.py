@@ -14,7 +14,7 @@ from . import store, vision
 from .catalog import POLICIES, PRODUCTS
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
-from .models import Action, Claim, Invoice, TestResult
+from .models import Action, Claim, Invoice, Photo, TestResult
 from .product_index import catalog
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
@@ -65,6 +65,20 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    @app.post("/api/lab/photo")
+    def compare_upload(
+        response: Response, product: Annotated[str, Form()], photo: UploadFile
+    ) -> Photo:
+        """Compare a photo with one scanned merchant SKU without opening a case."""
+        response.headers["Cache-Control"] = "no-store"
+        if product not in catalog().products:
+            raise HTTPException(422, "Choose a merchant product from the invoice.")
+        try:
+            image = clean_image(read_upload(photo))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return vision.inspect_photo(image, product)
+
     @app.post("/api/lab/run")
     def run_test(
         response: Response,
@@ -87,7 +101,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             raise HTTPException(422, "Check the order ID, product and complaint.") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        evidence = vision.inspect_photo(image)
+        evidence = vision.inspect_photo(image, claim.product)
         stock = {part.sku: part.initial_stock for p in PRODUCTS for part in p.parts}
         finding = investigate(claim, bill, evidence, reported, stock, local_only=True)
         return TestResult(invoice=bill, photo=evidence, finding=finding)

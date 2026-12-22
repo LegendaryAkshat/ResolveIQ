@@ -12,7 +12,8 @@ import {
   RotateCcw,
   ScanSearch,
 } from "lucide-react";
-import { money, type Workspace } from "./data";
+import { money, productImage, type Invoice, type Workspace } from "./data";
+import { MerchantComparison, PhotoComparison } from "./photo-comparison";
 import { Investigation } from "./evidence";
 import {
   InvoiceComparison,
@@ -23,6 +24,7 @@ import { Attachment } from "./new-case";
 import { Dialog } from "./shared";
 import {
   matches,
+  photoExamples,
   runTest,
   scenarios,
   type Scenario,
@@ -62,6 +64,8 @@ function downloadReport(results: Results) {
 }
 
 function InvoiceScanner({ size, close }: { size: number; close: () => void }) {
+  const [bill, setBill] = useState<Invoice>();
+  const matches = bill?.catalog_matches ?? [];
   const [file, setFile] = useState<File | null>(null);
   return (
     <Dialog title="Scan invoice" close={close}>
@@ -72,15 +76,19 @@ function InvoiceScanner({ size, close }: { size: number; close: () => void }) {
       <Attachment
         name="invoice"
         label="Choose invoice"
-        onSelect={setFile}
+        onSelect={(upload) => {
+          setBill(undefined);
+          setFile(upload);
+        }}
         accept=".pdf,.txt,image/png,image/jpeg,image/webp"
         description="PDF, TXT or image · Up to 4 MB"
       />
       {file && (
         <div aria-live="polite">
-          <InvoicePreview file={file} />
+          <InvoicePreview file={file} onRead={setBill} />
         </div>
       )}
+      {matches.length > 0 && <MerchantComparison matches={matches} />}
     </Dialog>
   );
 }
@@ -101,9 +109,9 @@ export function TestLab({ data }: { data: Workspace }) {
     (s) => results[s.name] && matches(s, results[s.name]),
   ).length;
 
-  function select(example: Scenario) {
+  function select(example: Scenario, values = example.input) {
     setSelected(example);
-    setInput(example.input);
+    setInput(values);
     setRevision((n) => n + 1);
     setCustom(undefined);
     setError("");
@@ -118,8 +126,9 @@ export function TestLab({ data }: { data: Workspace }) {
   async function run(all: boolean) {
     setError("");
     if (all) setResults({});
-    else if (edited) setCustom(undefined);
-    else
+    else if (edited) {
+      setCustom(undefined);
+    } else
       setResults((previous) => {
         const next = { ...previous };
         delete next[selected.name];
@@ -204,7 +213,7 @@ export function TestLab({ data }: { data: Workspace }) {
                 <button
                   key={example.name}
                   disabled={!!running}
-                  aria-pressed={example === selected}
+                  aria-pressed={example === selected && !edited}
                   onClick={() => select(example)}
                 >
                   {running === example.name ? (
@@ -220,6 +229,27 @@ export function TestLab({ data }: { data: Workspace }) {
                 </button>
               );
             })}
+          </div>
+          <div className="lab-photos presets">
+            <strong>Photo examples</strong>
+            <div className="pair">
+              {photoExamples.map(({ label, image, claim }) => {
+                const path = "/inspection/" + image + ".webp";
+                return (
+                  <button
+                    key={image}
+                    disabled={!!running}
+                    aria-pressed={input.samplePhoto === path}
+                    onClick={() => {
+                      select(selected, { ...claim, samplePhoto: path });
+                    }}
+                  >
+                    <Image src={path} width={72} height={56} alt="" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="lab-downloads">
             <strong>Sample files</strong>
@@ -403,33 +433,40 @@ function ClaimFields({
           }
         />
       </div>
-      {selected.tryPhotos && !input.photo && (
-        <div className="lab-photos">
-          <strong>Try a sample photo</strong>
-          <div className="pair">
-            {(["split", "chair"] as const).map((name) => (
-              <button
-                type="button"
-                key={name}
-                aria-pressed={name === input.samplePhoto}
-                onClick={() =>
-                  change({
-                    samplePhoto: name === input.samplePhoto ? undefined : name,
-                  })
-                }
-              >
-                <Image
-                  src={"/products/" + name + ".webp"}
-                  width={42}
-                  height={40}
-                  alt=""
-                />
-                {name === "split" ? "Cracked leg" : "Whole chair"}
-              </button>
-            ))}
+      {selected.tryPhotos &&
+        !input.photo &&
+        !input.samplePhoto?.startsWith("/inspection/") && (
+          <div className="lab-photos">
+            <strong>Try a sample photo</strong>
+            <div className="pair">
+              {(["split", "chair"] as const).map((name) => (
+                <button
+                  type="button"
+                  key={name}
+                  aria-pressed={
+                    "/products/" + name + ".webp" === input.samplePhoto
+                  }
+                  onClick={() =>
+                    change({
+                      samplePhoto:
+                        "/products/" + name + ".webp" === input.samplePhoto
+                          ? undefined
+                          : "/products/" + name + ".webp",
+                    })
+                  }
+                >
+                  <Image
+                    src={"/products/" + name + ".webp"}
+                    width={42}
+                    height={40}
+                    alt=""
+                  />
+                  {name === "split" ? "Cracked leg" : "Whole chair"}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
       <small>
         Use fictional data only. Files up to 4 MB each.{" "}
         {data.vision
@@ -452,6 +489,10 @@ function LabResult({
   result: TestResult;
 }) {
   const edited = input !== selected.input;
+  const upload = input.samplePhoto || input.photo;
+  const product = data.products.find((p) => p.sku === input.product);
+  const reference =
+    result.photo.reference || (product && productImage(product));
   return (
     <>
       <section
@@ -470,9 +511,11 @@ function LabResult({
             ))}
         </div>
         <h2>{outcome[result.finding.outcome]}</h2>
-        {result.finding.reasons.map((reason) => (
-          <p key={reason}>{reason}</p>
-        ))}
+        {result.finding.reasons
+          .filter((reason) => !upload || reason !== result.photo.detail)
+          .map((reason) => (
+            <p key={reason}>{reason}</p>
+          ))}
         {result.finding.outcome === "replace" && (
           <PartCost
             data={data}
@@ -481,6 +524,14 @@ function LabResult({
           />
         )}
       </section>
+      {upload && (
+        <PhotoComparison
+          source={upload}
+          photo={result.photo}
+          sku={input.product}
+          fallback={reference}
+        />
+      )}
       <section className="panel lab-invoice">
         <InvoiceComparison
           invoice={result.invoice}

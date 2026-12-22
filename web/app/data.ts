@@ -49,7 +49,16 @@ export type Case = {
   sample: boolean;
   document: string | null;
   invoice: Invoice;
-  photo: { result: string; detail: string; score: number | null };
+  photo: {
+    result: string;
+    detail: string;
+    score: number | null;
+    signal?: string | null;
+    comparison?: "similar" | "uncertain" | "mismatch" | "unavailable";
+    reference?: string | null;
+    similarity?: number | null;
+    compared?: number;
+  };
   finding: {
     title: string;
     issue: string;

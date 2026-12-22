@@ -122,3 +122,33 @@ test("compare two sample photos and reset the damage claim", async ({
     page.getByRole("heading", { name: "Request evidence" }),
   ).toBeVisible();
 });
+
+test("photo presets show the selected reference and escalate conflicting evidence", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#test-lab");
+  await expect(
+    page.getByRole("button", { name: "Wrong product", exact: true }),
+  ).toBeVisible();
+  const online = await page.getByText(/Local photo analysis is on/).isVisible();
+  for (const [label, expected] of [
+    ["Wrong product", "Possible wrong product"],
+    ["Missing bolt", "Possible empty packet"],
+    ["Dented drawer", "Possible dent"],
+  ]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await page.getByRole("button", { name: "Run test" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Specialist review" }),
+    ).toBeVisible();
+    const panel = page.locator(".inspection");
+    await expect(panel.getByRole("img")).toHaveCount(2);
+    await expect(panel).toContainText(
+      online ? expected : "Local model unavailable",
+    );
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+  }
+});

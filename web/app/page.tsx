@@ -333,7 +333,7 @@ export default function Home() {
             Choose New case and load an example, or enter your own. Expand a
             check to see the source.{" "}
             {data.vision
-              ? "Local CLIP compares photos with three descriptions. A high score still needs visual review."
+              ? "Local CLIP compares photos with catalog views and checks for damage or missing hardware. Verify the part before approval."
               : "Install the local photo model to analyze new uploads. The sample split is annotated."}
           </p>
           <h3>Review the decision</h3>

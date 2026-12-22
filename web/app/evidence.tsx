@@ -26,7 +26,7 @@ export function Complaint({
 }) {
   const [view, setView] = useState("");
   const photo = "/api/cases/" + item.id + "/files/photo";
-  const reference = productImage(product);
+  const reference = item.photo.reference || productImage(product);
   const bill = item.invoice;
   return (
     <section className="panel">
@@ -82,6 +82,7 @@ export function Complaint({
         <b>·</b>
         {product.sku}
       </div>
+      {item.photo.signal && <PhotoSummary photo={item.photo} />}
       {(item.status === "Needs info" || item.status === "Waiting") && (
         <button className="secondary wide" onClick={addEvidence}>
           Add evidence
@@ -136,6 +137,37 @@ export function Complaint({
   );
 }
 
+const comparisonLabels = {
+  similar: "Visually similar",
+  uncertain: "Product uncertain",
+  mismatch: "Possible wrong product",
+  unavailable: "No comparison",
+};
+
+export function PhotoSummary({ photo }: { photo: Case["photo"] }) {
+  const comparison = photo.comparison ?? "unavailable";
+  return (
+    <div className="photo-summary">
+      <strong className={comparison === "similar" ? "success" : "warn"}>
+        {comparisonLabels[comparison]}
+      </strong>
+      <p>{photo.detail}</p>
+      {photo.similarity != null && (
+        <small>
+          Catalog similarity {photo.similarity.toFixed(2)} · {photo.compared}{" "}
+          {photo.compared === 1 ? "view" : "views"} checked
+        </small>
+      )}
+      {photo.score != null && (
+        <small>
+          Prompt score {photo.score.toFixed(2)} · Relative strength of the
+          leading description, not a probability of damage or a SKU match.
+        </small>
+      )}
+    </div>
+  );
+}
+
 export function Investigation({
   item,
 }: {
@@ -172,13 +204,15 @@ export function Investigation({
           </summary>
           <div className="source">
             <p>{check.detail}</p>
-            {check.source === "Photo evidence" && item.photo.score != null && (
-              <p>
-                CLIP damage score {(item.photo.score * 100).toFixed(1)}%
-                relative to three candidate descriptions. This score does not
-                establish the cause.
-              </p>
-            )}
+            {check.source === "Photo evidence" &&
+              !item.photo.signal &&
+              item.photo.score != null && (
+                <p>
+                  CLIP damage score {(item.photo.score * 100).toFixed(1)}%
+                  relative to three candidate descriptions. This score does not
+                  establish the cause.
+                </p>
+              )}
             <strong>{check.source}</strong>
             <p>{check.evidence}</p>
           </div>

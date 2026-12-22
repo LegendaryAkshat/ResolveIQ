@@ -74,7 +74,7 @@ def create_case(
 ) -> dict:
     created = sample_time or now()
     bill, document, kind = read_invoice(*invoice) if invoice else (Invoice(), None, None)
-    photo = inspect_photo(image)
+    photo = inspect_photo(image, claim.product)
     if sample_time and image and photo.result == "unavailable":
         photo = Photo(
             result="damage", detail="Sample annotation · split in the wood below the seat."
@@ -122,7 +122,7 @@ def add_evidence(
         bill, document, kind = read_invoice(*invoice)
     else:
         bill, document, kind = Invoice(**record["invoice"]), None, record["document"]
-    photo = inspect_photo(image) if image else Photo(**record["photo"])
+    photo = inspect_photo(image, claim.product) if image else Photo(**record["photo"])
     reported = datetime.fromisoformat(record["created"]).date()
     finding = investigate(claim, bill, photo, reported, inventory(db))
 

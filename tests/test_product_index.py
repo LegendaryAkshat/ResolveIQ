@@ -1,11 +1,12 @@
 import json
 from io import BytesIO
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from server import invoice_items, invoice_ocr
+from server import invoice_items, invoice_ocr, vision
 from server.import_catalog import import_catalog
 from server.invoice import read_invoice
 from server.main import create_app
@@ -163,3 +164,44 @@ def test_preview_case_and_lab_resolve_same_product_without_approving(index, tmp_
         conflicting = {"invoice": ("other.txt", PROOF.replace(SKU, "LYN-02\nModel " + SKU))}
         case = client.post("/api/cases", data=dict(form, product="LYN-02"), files=conflicting)
         assert case.json()["status"] == "Escalated"
+
+
+def test_merchant_photo_uses_best_view_and_stays_in_review(index, tmp_path, monkeypatch):
+    second = "a" * 64
+    index.photos[second] = tmp_path / "alternate.jpg"
+    index.photos[second].write_bytes(index.photos[PHOTO].read_bytes())
+    index.products[SKU].images.append(second)
+    logits = dict.fromkeys([*vision.EVIDENCE, *vision.CATEGORIES], 0.0)
+    logits["crack"] = 31
+    monkeypatch.setattr(vision, "ready", lambda: True)
+    monkeypatch.setattr(vision, "encode", lambda image: (logits, np.array([1.0, 0.0])))
+    monkeypatch.setattr(
+        vision,
+        "reference_vector",
+        lambda path: np.array([1.0, 0.0]) if path == index.photos[second] else np.array([0.0, 1.0]),
+    )
+    raw = (vision.PUBLIC / "inspection/shelf.webp").read_bytes()
+    form = dict(customer="Demo User", order="ORD-309", product=SKU, complaint="Broken shelf panel")
+    files = {"invoice": ("receipt.txt", PROOF), "photo": ("claim.webp", raw)}
+    with TestClient(create_app(tmp_path / "test.db", seed=False)) as client:
+        case = client.post("/api/cases", data=form, files=files).json()
+        assert case["photo"]["reference"] == "/api/catalog/images/" + second
+        assert case["photo"]["compared"] == 2
+        preview = client.post(
+            "/api/lab/photo", data={"product": SKU}, files={"photo": files["photo"]}
+        )
+        assert preview.headers["cache-control"] == "no-store"
+        assert preview.json() == case["photo"]
+        for sku, data in [(SKU, b"broken"), ("UNKNOWN", raw)]:
+            assert (
+                client.post(
+                    "/api/lab/photo", data={"product": sku}, files={"photo": ("attachment", data)}
+                ).status_code
+                == 422
+            )
+        assert len(client.get("/api/workspace").json()["cases"]) == 1
+        assert case["finding"]["outcome"] == "refer"
+        assert case["finding"]["checks"][-1]["source"] == "Photo evidence"
+        assert client.get("/api/workspace").json()["cases"][0]["photo"] == case["photo"]
+    absent = vision.inspect_photo(raw, "SHELF-404")
+    assert absent.comparison == "unavailable" and absent.result == "unclear"

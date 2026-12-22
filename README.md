@@ -40,6 +40,14 @@ Edit any example and choose **Run test** to try your own fictional complaint, in
 
 The lab sends each claim to `POST /api/lab/run`. It uses the same invoice reader, photo analysis and investigation graph as a saved case, with the selected reporting date, initial catalogue stock and a local reply template. It never saves a case or reserves a part. These eight synthetic scenarios are regression checks and cannot establish production accuracy.
 
+## Compare a claim photo with the catalog
+
+In **Test lab**, choose a **Photo example** and press **Run test**. Try **Wrong product** to see why a sofa photo triggers review on a chair claim. Compare **Missing bolt** with **Full tray**. The six photo examples are separate from the eight fixed claim tests.
+
+For an imported catalog, choose **Scan invoice**, upload a sample invoice, pick a matched SKU and select **Customer photo → Compare photo**. The lab sends the SKU and image to the local `POST /api/lab/photo` endpoint. This preview does not create a case or reserve stock. Saved cases also show the closest available catalog view. Merchant warranty and stock decisions still require specialist review.
+
+See the [photo evaluation and limits](docs/vision.md) and [comparison screenshot](docs/photo-comparison.png).
+
 ## Try three paths
 
 1. Open **Cracked front leg**. Inspect the customer photo beside the catalogue photo. Expand **Within warranty** and **Component identified** to read the source. Approve and open History. One unit of AAR-FL-01 is reserved.
@@ -96,7 +104,7 @@ For training, [the training script](training/train_invoice_items.py) expects a d
 - [The LangGraph workflow](server/investigation.py) identifies the issue and checks invoice fields in parallel. Coverage uses the selected clause and purchase date. Stock lookup uses the catalogue part number. Planning waits for both checks.
 - [The catalogue](server/catalog.py) holds the sample prices, reporting windows, exclusions and guide text. A compatible part and the applicable checks must agree before the reviewer can approve. Unknowns, mismatches and out-of-stock parts take another path.
 - [RapidOCR and PDF extraction](server/invoice.py) read supplied documents. Matching the order and SKU checks consistency. It cannot prove an invoice is authentic.
-- [CLIP](server/vision.py) compares a photo with three candidate descriptions. The score is relative to those descriptions. A reviewer must check the actual defect and part. Without the model, new damage photos need manual review and the example split uses a labeled fixture.
+- [Local CLIP](server/vision.py) ranks evidence descriptions and compares the image with the selected SKU’s reference views. Weak evidence and conflicting photos go to a specialist. A reviewer checks the actual part and cause. Without the model, new uploads need manual review and the seed split uses a labeled fixture.
 - [MiniLM](server/retrieval.py) searches the selected product’s assembly steps when a part name is missing. A semantic suggestion is a lead for a specialist. It cannot authorize a reservation.
 - [The case store](server/store.py) checks the case version, prevents duplicate reservations for an order and part, and decrements stock atomically. History records the decision, notes and draft edits.
 
@@ -115,7 +123,7 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Browser tests use a separate database. Two Python inference tests skip if the corresponding model files are missing. The [debugging walkthrough](docs/debugging.md) explains where to set breakpoints and how to reproduce uncertain cases.
+Browser tests use a separate database. Model-dependent Python tests skip if the corresponding model files are missing. The [debugging walkthrough](docs/debugging.md) explains where to set breakpoints and how to reproduce uncertain cases.
 
 ## Scope
 

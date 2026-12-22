@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const proof = {
@@ -20,8 +21,12 @@ test("scan multiple products on mobile without creating a case", async ({
     ...proof,
     buffer: Buffer.from("Model: BENCH-482-OAK\nUPC: 012345678902"),
   });
-  await expect(dialog.getByText("Sample bench in oak")).toBeVisible();
-  await expect(dialog.getByText("Sample bench in white")).toBeVisible();
+  await expect(
+    dialog.getByText("Sample bench in oak", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Sample bench in white", { exact: true }),
+  ).toBeVisible();
   await expect(dialog.getByText("No photo", { exact: true })).toHaveCount(2);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
@@ -31,7 +36,9 @@ test("scan multiple products on mobile without creating a case", async ({
     buffer: Buffer.from("SKU: BENCH-482-BLUE"),
   });
   await expect(dialog.getByText(/No catalog match/)).toBeVisible();
-  await expect(dialog.getByText("Sample bench in oak")).toHaveCount(0);
+  await expect(
+    dialog.getByText("Sample bench in oak", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("select a scanned product and reopen the saved evidence", async ({
@@ -68,6 +75,31 @@ test("select a scanned product and reopen the saved evidence", async ({
     main.getByRole("heading", { name: "Specialist review" }),
   ).toBeVisible();
   await main.getByRole("button", { name: "View invoice" }).click();
-  await expect(dialog.getByText("Sample bench in oak")).toBeVisible();
-  await expect(dialog.getByText("Sample bench in white")).toBeVisible();
+  await expect(
+    dialog.getByText("Sample bench in oak", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Sample bench in white", { exact: true }),
+  ).toBeVisible();
+});
+
+test("scan and compare merchant evidence without a stored reference", async ({
+  page,
+}) => {
+  await page.goto("/#test-lab");
+  await page.getByRole("button", { name: "Scan invoice" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Choose invoice").setInputFiles(proof);
+  await dialog
+    .getByLabel("Customer photo")
+    .setInputFiles(path.resolve("public/inspection/short.webp"));
+  await dialog.getByRole("button", { name: "Compare photo" }).click();
+  await expect(
+    dialog.getByText("No comparison", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("img", { name: "Submitted photo" }),
+  ).toHaveJSProperty("complete", true);
+  await dialog.getByRole("button", { name: "Remove customer photo" }).click();
+  await expect(dialog.getByText("Photo comparison")).toHaveCount(0);
 });

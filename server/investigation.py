@@ -16,14 +16,14 @@ from .catalog import CATALOG, DAMAGE, MISSING, PROOF, REVIEW, STOCK, Part
 from .models import Check, Claim, Finding, Invoice, Photo
 from .retrieval import suggest_part
 
-DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dented|wobbly|bent|shattered|ripped)\b"
+DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s)?|wobbly|bent|shattered|ripped)\b"
 MISSING_WORDS = (
     r"\b(missing|not included|without|not in the box|didn['’]t (come|receive)|short of|left out)\b"
 )
 REVIEW_WORDS = (
     r"\b(accident\w*|dropped|misuse|spilled|injur\w*|hurt|collapsed|unsafe|fire|burn\w*|"
     r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t|"
-    r"not (?:damaged|broken|cracked|missing)|no (?:damage|crack))\b"
+    r"not (?:damaged|broken|cracked|missing)|no (?:damage|crack|scratch|dent|scuff)|not (?:scratched|dented|scuffed))\b"
 )
 
 
@@ -151,6 +151,38 @@ def check_stock(state: State) -> dict:
     }
 
 
+def photo_check(photo: Photo, issue: str, complaint: str) -> Check:
+    """Only a consistent damage signal can support a part recommendation."""
+    detail = photo.detail
+    passed = issue == "Damage" and photo.result == "damage"
+    if photo.signal:
+        expected = {
+            "break": r"\b(crack\w*|split|broke[n]?|snapped)\b",
+            "scratch": r"\b(scratch\w*|scuff\w*)\b",
+            "dent": r"\bdent\w*\b",
+        }
+        conflicts = any(
+            label != photo.signal and re.search(pattern, complaint, re.I)
+            for label, pattern in expected.items()
+        )
+        if photo.comparison != "similar" or conflicts or (photo.score or 0) < 0.75:
+            passed = False
+        if conflicts and photo.result == "damage":
+            detail += " The visible damage differs from the complaint."
+    return Check(
+        summary="Visual signal" if photo.signal else "Sample",
+        title="Damage indicated" if passed else "Photo needs review",
+        detail=detail,
+        passed=passed,
+        source="Photo evidence",
+        evidence=(
+            "Confirm the product, defect and component against the merchant’s own documentation."
+            if issue == "Merchant product"
+            else {"Damage": DAMAGE, "Missing part": MISSING}.get(issue, REVIEW).text
+        ),
+    )
+
+
 def plan(state: State) -> dict:
     claim, part, issue = state["claim"], state["part"], state["issue"]
     receipt, component = state["receipt"], state["component"]
@@ -165,21 +197,13 @@ def plan(state: State) -> dict:
             refer.extend(state["invoice_conflicts"])
         else:
             request.append("an invoice showing the order ID, SKU and purchase date")
-    if issue == "Damage":
-        checks.append(
-            Check(
-                summary=f"CLIP {photo.score:.1%}" if photo.score is not None else "Sample",
-                title="Damage indicated" if photo.result == "damage" else "Photo needs review",
-                detail=photo.detail,
-                passed=photo.result == "damage",
-                source="Photo evidence",
-                evidence=DAMAGE.text,
-            )
-        )
+    if issue == "Damage" or photo.result != "missing":
+        check = photo_check(photo, issue, claim.complaint)
+        checks.append(check)
         if photo.result == "missing":
             request.append("a clear close-up of the damaged area")
-        elif photo.result != "damage":
-            refer.append("The photograph needs a manual check.")
+        elif not check.passed:
+            refer.append(check.detail)
     if receipt.passed and issue != "Unclear" and not coverage.passed:
         refer.append("The claim falls outside the standard reporting window.")
     if part and not stock.passed:
@@ -275,7 +299,7 @@ def build_graph():
 workflow = build_graph()
 
 
-def review_merchant_product(claim: Claim, bill: Invoice, today: date) -> Finding:
+def review_merchant_product(claim: Claim, bill: Invoice, today: date, photo: Photo) -> Finding:
     """A catalog entry establishes identity only. Demo policies and parts do not apply."""
     match = next((m for m in bill.catalog_matches if m.sku == claim.product), None)
     if not match:
@@ -295,11 +319,16 @@ def review_merchant_product(claim: Claim, bill: Invoice, today: date) -> Finding
         source="Local product catalog",
         evidence=f"{match.via} · {match.code} · {bill.method}",
     )
+    checks = [product, review["receipt"]]
+    if photo.result != "missing":
+        check = photo_check(photo, "Merchant product", claim.complaint)
+        checks.append(check)
+        reasons.append(check.detail)
     return Finding(
         title=match.name,
         issue="Merchant product",
         part=None,
-        checks=[product, review["receipt"]],
+        checks=checks,
         outcome="refer",
         reasons=reasons,
         reply=(
@@ -319,7 +348,7 @@ def investigate(
     local_only: bool = False,
 ) -> Finding:
     if claim.product not in CATALOG:
-        return review_merchant_product(claim, invoice, today)
+        return review_merchant_product(claim, invoice, today, photo)
     result = workflow.invoke(
         {
             "claim": claim,

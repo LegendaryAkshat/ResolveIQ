@@ -53,6 +53,23 @@ class Photo(BaseModel):
     result: Literal["missing", "damage", "unclear", "unavailable"] = "missing"
     detail: str = "No photo supplied."
     score: float | None = None
+    signal: (
+        Literal[
+            "break",
+            "scratch",
+            "dent",
+            "missing_hardware",
+            "hardware",
+            "intact",
+            "unrelated",
+            "uncertain",
+        ]
+        | None
+    ) = None
+    comparison: Literal["similar", "uncertain", "mismatch", "unavailable"] = "unavailable"
+    similarity: float | None = None
+    reference: str | None = None
+    compared: int = 0
 
 
 class Check(BaseModel):

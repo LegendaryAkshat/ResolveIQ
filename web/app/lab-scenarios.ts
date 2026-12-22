@@ -9,7 +9,7 @@ export type TestInput = {
   samplePdf?: boolean;
   invoice?: File;
   photo?: File;
-  samplePhoto?: "split" | "chair";
+  samplePhoto?: string;
 };
 
 export type TestResult = Pick<Case, "invoice" | "photo"> & {
@@ -41,6 +41,37 @@ const chair: TestInput = {
   reported: desk.reported,
   text: "Order ID: ORD-48291\nSKU: AAR-01\nDate: 2026-12-13",
 };
+
+export const photoExamples = [
+  { label: "Broken leg", image: "snapped", claim: chair },
+  {
+    label: "Scratched drawer",
+    image: "scratches",
+    claim: { ...desk, complaint: "The drawer is scratched across the front." },
+  },
+  {
+    label: "Dented drawer",
+    image: "dent",
+    claim: { ...desk, complaint: "There is a dent on the drawer." },
+  },
+  {
+    label: "Missing bolt",
+    image: "short",
+    claim: {
+      ...chair,
+      complaint: "The hardware kit is missing one of the bolts.",
+    },
+  },
+  {
+    label: "Full tray",
+    image: "full",
+    claim: {
+      ...chair,
+      complaint: "The hardware kit is missing one of the bolts.",
+    },
+  },
+  { label: "Wrong product", image: "sofa", claim: chair },
+];
 
 export const scenarios: Scenario[] = [
   {
@@ -141,8 +172,7 @@ export async function runTest(input: TestInput) {
   form.set("reported", input.reported);
   if (input.photo) form.set("photo", input.photo);
   else if (input.samplePhoto) {
-    const name = input.samplePhoto + ".webp";
-    form.set("photo", await sample("/products/" + name), name);
+    form.set("photo", await sample(input.samplePhoto), "sample.webp");
   }
   if (input.invoice) {
     form.set("invoice", input.invoice);
