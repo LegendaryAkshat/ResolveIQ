@@ -174,6 +174,7 @@ def test_merchant_photo_uses_best_view_and_stays_in_review(index, tmp_path, monk
     logits = dict.fromkeys([*vision.EVIDENCE, *vision.CATEGORIES], 0.0)
     logits["crack"] = 31
     monkeypatch.setattr(vision, "ready", lambda: True)
+    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("break", 0.6))
     monkeypatch.setattr(vision, "encode", lambda image: (logits, np.array([1.0, 0.0])))
     monkeypatch.setattr(
         vision,

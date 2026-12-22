@@ -53,6 +53,8 @@ class Photo(BaseModel):
     result: Literal["missing", "damage", "unclear", "unavailable"] = "missing"
     detail: str = "No photo supplied."
     score: float | None = None
+    prompt_signal: Literal["break", "dent", "scratch", "intact"] | None = None
+    class_margin: float | None = None
     signal: (
         Literal[
             "break",

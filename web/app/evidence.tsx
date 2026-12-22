@@ -158,10 +158,18 @@ export function PhotoSummary({ photo }: { photo: Case["photo"] }) {
           {photo.compared === 1 ? "view" : "views"} checked
         </small>
       )}
+      {photo.class_margin != null && (
+        <small>
+          Classifier margin {photo.class_margin.toFixed(2)} · Gaps below 0.20
+          between the top two labels require review.
+        </small>
+      )}
       {photo.score != null && (
         <small>
-          Prompt score {photo.score.toFixed(2)} · Relative strength of the
-          leading description, not a probability of damage or a SKU match.
+          Prompt score {photo.score.toFixed(2)}
+          {photo.prompt_signal && " for “" + photo.prompt_signal + "”"}. This
+          measures the leading text description. It cannot confirm damage or a
+          SKU match.
         </small>
       )}
     </div>

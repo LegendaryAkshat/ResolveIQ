@@ -1,6 +1,8 @@
 """Run the synthetic photo benchmark without saving claims or sending images."""
 
+import argparse
 import csv
+from collections import Counter
 from pathlib import Path
 
 from server import vision
@@ -11,6 +13,7 @@ FOLDERS = {
     "development": vision.PUBLIC / "inspection",
     "validation": FIXTURES,
     "evaluation": FIXTURES,
+    "fresh": FIXTURES,
 }
 
 
@@ -22,6 +25,7 @@ def examples(split: str):
 
 
 def evaluate(split: str):
+    correct, counts = Counter(), Counter()
     hits = wrong_product = flagged = false_alarms = supported = total = 0
     print(f"\n{split}: image | expected | predicted | prompt score | cosine | comparison | result")
     for path, row in examples(split):
@@ -31,7 +35,10 @@ def evaluate(split: str):
         mismatch = row["mismatch"] == "1"
         alarm = photo.comparison == "mismatch"
         total += 1
-        hits += photo.signal == row["signal"]
+        label = row["signal"]
+        counts[label] += 1
+        correct[label] += photo.signal == label
+        hits += photo.signal == label
         wrong_product += mismatch
         flagged += alarm and mismatch
         false_alarms += alarm and not mismatch
@@ -46,6 +53,7 @@ def evaluate(split: str):
             photo.result,
             sep=" | ",
         )
+    print(", ".join(f"{key} {correct[key]}/{counts[key]}" for key in sorted(counts)))
     print(
         f"Exact signal {hits}/{total}, mismatches detected {flagged}/{wrong_product}, "
         f"false mismatch flags {false_alarms}/{total - wrong_product}, "
@@ -54,7 +62,10 @@ def evaluate(split: str):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--split", choices=FOLDERS, help="Evaluate just one image set")
+    args = parser.parse_args()
     if not vision.ready():
         raise SystemExit("Install local models with python -m server.download first.")
-    for split in FOLDERS:
+    for split in [args.split] if args.split else FOLDERS:
         evaluate(split)

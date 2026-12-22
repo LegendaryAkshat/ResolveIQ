@@ -14,6 +14,8 @@ from .models import Photo
 from .product_index import catalog
 
 WEIGHTS = MODEL_DIR / "model_quantized.onnx"
+DEFECT_MODEL = Path(__file__).parent / "assets" / "defects.npz"
+CLASSES = ("break", "dent", "scratch", "intact")
 TOKENIZER = MODEL_DIR / "tokenizer.json"
 PUBLIC = Path(__file__).resolve().parents[1] / "web/public"
 # Separate the kind of evidence from the product category. A close-up of
@@ -142,10 +144,27 @@ def empty_bay(image: Image.Image) -> bool:
     return occupied == 3 and empty == 1
 
 
-def resemblance(vector: np.ndarray, *names: str) -> float:
-    return max(
-        float(vector @ reference_vector(PUBLIC / "inspection" / (name + ".webp"))) for name in names
-    )
+def defect_features(image: Image.Image, vector: np.ndarray) -> np.ndarray:
+    """Retain the whole-scene context while magnifying surface marks."""
+    x, y = image.width // 5, image.height // 5
+    detail = image.crop((x, y, image.width - x, image.height - y))
+    _, close_up = encode(detail)
+    return (vector + close_up) / 2
+
+
+@cache
+def load_defect_model() -> tuple[np.ndarray, np.ndarray]:
+    with np.load(DEFECT_MODEL, allow_pickle=False) as model:
+        if tuple(model["classes"]) != CLASSES:
+            raise ValueError("Unexpected defect model classes")
+        return model["weights"], model["bias"]
+
+
+def predict_defect(image: Image.Image, vector: np.ndarray) -> tuple[str, float]:
+    weights, bias = load_defect_model()
+    scores = defect_features(image, vector) @ weights + bias
+    second, first = np.argsort(scores)[-2:]
+    return CLASSES[first], float(scores[first] - scores[second])
 
 
 def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -> Photo:
@@ -167,44 +186,48 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
         score=score,
         detail="The photo is inconclusive.",
     )
-    if score < 0.50:
-        photo.signal = "uncertain"
-    elif winner in ("empty", "hardware"):
-        if winner == "empty" or empty_bay(image):
+    if winner in ("empty", "hardware", "unrelated"):
+        if score < 0.50:
+            photo.signal = "uncertain"
+        elif winner == "unrelated":
+            photo.detail = "The image appears unrelated to furniture."
+        elif winner == "empty" or empty_bay(image):
             photo.signal = "missing_hardware"
             photo.detail = "Possible empty packet or vacant bolt slot. Verify the contents against the parts list."
         else:
             photo.detail = "Hardware is visible. Verify the part count against the assembly guide."
-    elif winner in ("scratch", "dent", "break"):
-        if winner in ("scratch", "dent"):
-            # Similar prompt scores are common for surface marks. Compare with
-            # labeled examples for the subtype only, never to raise confidence.
-            delta = resemblance(vector, "dent", "impact") - resemblance(
-                vector, "scratches", "scuffs"
-            )
-            if abs(delta) > 0.01:
-                photo.signal = "dent" if delta > 0 else "scratch"
+        return photo
+
+    if winner == "intact" and max(logits[key] for key in CATEGORIES) < 23:
+        photo.signal = "unrelated"
+        photo.detail = "No clear furniture category. Ask for a wider view of the product."
+        return photo
+
+    # The fitted classifier can suggest a different label, but never promote
+    # a disagreement to strong evidence for a replacement.
+    signal, margin = predict_defect(image, vector)
+    photo.prompt_signal = winner
+    photo.class_margin = round(margin, 4)
+    if margin < 0.05:
+        photo.signal = "uncertain"
+        photo.detail = "Two visual labels are nearly tied. Request another angle."
+        return photo
+
+    photo.signal = signal
+    if signal == "intact":
+        photo.detail = "No clear defect visible. A close-up may help."
+    else:
         label = {
             "break": "crack or broken component",
             "scratch": "scratch or scuff",
             "dent": "dent or indentation",
-        }[photo.signal]
+        }[signal]
         photo.detail = f"Possible {label}. Verify the location and cause."
-        margin = defects[subtype] - sorted(defects.values())[-2]
-        if score >= 0.75 and margin >= 0.5 and subtype == photo.signal:
+        prompt_gap = defects[subtype] - sorted(defects.values())[-2]
+        if signal == winner and score >= 0.75 and prompt_gap >= 0.5 and margin >= 0.20:
             photo.result = "damage"
-    elif winner == "unrelated":
-        photo.detail = "The image appears unrelated to furniture."
-    elif score < 0.75 and resemblance(vector, "snapped", "shelf") >= 0.87:
-        photo.signal = "break"
-        photo.detail = (
-            "Resembles a broken component, but the image signals disagree. Verify manually."
-        )
-    elif max(logits[key] for key in CATEGORIES) < 23:
-        photo.signal = "unrelated"
-        photo.detail = "No clear furniture category. Ask for a wider view of the product."
-    else:
-        photo.detail = "No clear defect visible. A close-up may help."
+    if signal != winner:
+        photo.detail += " The image classifier and text prompts disagree."
     return photo
 
 

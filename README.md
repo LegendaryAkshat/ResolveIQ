@@ -46,7 +46,7 @@ In **Test lab**, choose a **Photo example** and press **Run test**. Try **Wrong 
 
 For an imported catalog, choose **Scan invoice**, upload a sample invoice, pick a matched SKU and select **Customer photo → Compare photo**. The lab sends the SKU and image to the local `POST /api/lab/photo` endpoint. This preview does not create a case or reserve stock. Saved cases also show the closest available catalog view. Merchant warranty and stock decisions still require specialist review.
 
-See the [photo evaluation and limits](docs/vision.md) and [comparison screenshot](docs/photo-comparison.png).
+The local defect classifier compares a wider view with a central crop to distinguish breaks, scratches, dents and intact furniture. If it disagrees with the text prompts, the claim goes to a reviewer. See the [photo evaluation and limits](docs/vision.md) and [comparison screenshot](docs/photo-comparison.png).
 
 ## Try three paths
 

@@ -53,6 +53,8 @@ export type Case = {
     result: string;
     detail: string;
     score: number | null;
+    prompt_signal?: "break" | "dent" | "scratch" | "intact" | null;
+    class_margin?: number | null;
     signal?: string | null;
     comparison?: "similar" | "uncertain" | "mismatch" | "unavailable";
     reference?: string | null;
