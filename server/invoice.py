@@ -27,16 +27,33 @@ def clean_image(raw: bytes) -> bytes:
         raise ValueError("Use a readable JPEG, PNG or WebP image.") from exc
 
 
+def _invoice_date(value: str) -> date | None:
+    first, middle, last = value.replace("/", "-").split("-")
+    try:
+        if len(first) == 4:
+            return date(int(first), int(middle), int(last))
+        a, b = int(first), int(middle)
+        # Without a locale, either order could be correct for 03/04.
+        if a != b and max(a, b) <= 12:
+            return None
+        return date(int(last), min(a, b), max(a, b))
+    except ValueError:
+        return None
+
+
 def parse_invoice(text: str, method: str = "Text") -> Invoice:
     # Allow a value on the next line, but never match a prefix of an unreadable ID.
     lines = text.upper().replace("\r\n", "\n")
 
     conflicts: list[InvoiceField] = []
 
-    def unique(field: InvoiceField, label: str, value: str) -> str | None:
+    def values(label: str, value: str) -> set[str]:
         separator = r"(?=[ \t:#\n-])[ \t:#-]*(?:\n[ \t]*)?"
         pattern = rf"^[ \t]*{label}{separator}({value})[ \t]*$"
-        matches = set(re.findall(pattern, lines, flags=re.MULTILINE))
+        return set(re.findall(pattern, lines, flags=re.MULTILINE))
+
+    def unique(field: InvoiceField, label: str, value: str) -> str | None:
+        matches = values(label, value)
         if len(matches) > 1:
             conflicts.append(field)
         return matches.pop() if len(matches) == 1 else None
@@ -47,11 +64,14 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
         r"(?!(?:NUMBER|DATE)\b)[A-Z0-9][A-Z0-9-]{2,31}",
     )
     product = unique("product", r"(?:PRODUCT[ \t]*)?SKU", r"[A-Z0-9][A-Z0-9-]{1,31}")
-    value = unique("purchased", r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE", r"\d{4}-\d{2}-\d{2}")
-    try:
-        purchased = date.fromisoformat(value) if value else None
-    except ValueError:
-        purchased = None
+    raw_dates = values(
+        r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE",
+        r"\d{4}-\d{2}-\d{2}|\d{4}/\d{2}/\d{2}|\d{2}/\d{2}/\d{4}|\d{2}-\d{2}-\d{4}",
+    )
+    dates = {_invoice_date(value) for value in raw_dates}
+    if len(dates) > 1 or (None in dates and len(raw_dates) > 1):
+        conflicts.append("purchased")
+    purchased = dates.pop() if len(dates) == 1 else None
     return Invoice(
         order=order,
         product=product,

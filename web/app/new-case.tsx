@@ -268,8 +268,8 @@ export function CaseForm({
           Up to 4 MB per file.{" "}
           {!invoice &&
             "Upload a PDF (1–3 pages) or a clear image to extract model numbers and descriptions. Scans use local OCR. "}
-          Verification uses separate lines for Order ID, SKU and Date
-          (YYYY-MM-DD).{" "}
+          Use separate lines for Order ID, SKU and Date. Use YYYY-MM-DD to avoid
+          ambiguity. Dates like 03/04/2026 need review.{" "}
           {data.vision
             ? "Photos are analyzed locally."
             : "Photo analysis is offline. Damage photos will need human review."}
