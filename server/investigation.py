@@ -22,9 +22,24 @@ MISSING_WORDS = (
 )
 REVIEW_WORDS = (
     r"\b(accident\w*|dropped|misuse|spilled|injur\w*|hurt|collapsed|unsafe|fire|burn\w*|"
-    r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t|"
-    r"not (?:damaged|broken|cracked|missing)|no (?:damage|crack|scratch|dent|scuff)|not (?:scratched|dented|scuffed))\b"
+    r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
 )
+NEGATED_ISSUE = (
+    r"\b(?:intact|undamaged|(?:is|looks|seems|was) fine|(?:not|never) missing)\b|"
+    rf"\b(?:no|not|never|without)\s+(?:(?:visible|obvious|any|signs? of)\s+)*{DAMAGE_WORDS}"
+)
+
+# A catalog term can name the parent of the failed part or a different product.
+# In these cases don't attach a SKU or offer a semantic fallback.
+PART_CONFLICTS = {
+    "AAR-01": r"(?:rear|back) (?:left |right )?leg|leg (?:cap|glide)",
+    "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?",
+    "NOL-03": r"(?:back|throw|decorative) cushion|cushion (?:cover|zipper)|my (?:foot|leg)",
+    "ELM-04": r"(?:fixed|top|bottom|rear|back) (?:shelf|board|panel)",
+    "VED-05": r"screws?|bolts?|pins?",
+    "RIV-06": r"right arm ?rest",
+    "SOL-07": r"chair|sofa|desk|my leg",
+}
 
 
 class State(TypedDict, total=False):
@@ -55,11 +70,20 @@ def identify(state: State) -> dict:
         for part in product.parts
         if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
     ]
-    part = matches[0] if len(matches) == 1 else None
+    exclusions = PART_CONFLICTS.get(claim.product)
+    conflict = (exclusions and re.search(rf"\b(?:{exclusions})\b", text)) or re.search(
+        r"\b(?:screw|bolt|pin|peg) holes?\b", text
+    )
+    negated = re.search(NEGATED_ISSUE, text)
+    part = matches[0] if len(matches) == 1 and not (conflict or negated) else None
     clear = bool(part and issue != "Unclear" and not re.search(REVIEW_WORDS, text))
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     guide = part.step if part else "Confirm the component and quantity against the parts list."
-    if not matches and (suggestion := suggest_part(claim.product, claim.complaint)):
+    if conflict:
+        detail = "The description may refer to a different product or subcomponent. Check the assembly guide."
+    elif negated:
+        detail = "The complaint may deny the reported issue. Confirm what needs replacing."
+    elif not matches and (suggestion := suggest_part(claim.product, claim.complaint)):
         detail = f"MiniLM suggests {suggestion.name.lower()} ({suggestion.sku}). Verify before proceeding."
         guide = suggestion.step
     return {

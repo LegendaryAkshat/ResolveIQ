@@ -1,0 +1,66 @@
+kind,product,input,expected,baseline,current,baseline_hint_or_comparison,current_evidence
+text,AAR-01,The left front leg split near the floor.,AAR-FL-01,AAR-FL-01,AAR-FL-01,,
+text,AAR-01,There is a crack in the right-front leg.,AAR-FL-01,AAR-FL-01,AAR-FL-01,,
+text,AAR-01,A single M6 bolt is missing from the bag.,AAR-HW-02,review,AAR-HW-02,MiniLM suggests hardware kit (AAR-HW-02). Verify before proceeding.,
+text,AAR-01,One washer was missing when I unpacked it.,AAR-HW-02,review,AAR-HW-02,,
+text,LYN-02,The box came without the hardware packet.,LYN-HW-01,review,LYN-HW-01,,
+text,LYN-02,One assembly screw is missing from the pouch.,LYN-HW-01,review,LYN-HW-01,MiniLM suggests hardware kit (LYN-HW-01). Verify before proceeding.,
+text,LYN-02,The desk drawer cracked down the centre.,LYN-DR-02,LYN-DR-02,LYN-DR-02,,
+text,NOL-03,The removable seat pad was torn on arrival.,NOL-SC-01,NOL-SC-01,NOL-SC-01,,
+text,NOL-03,The sofa foot snapped while unpacking.,NOL-FT-02,NOL-FT-02,NOL-FT-02,,
+text,ELM-04,The adjustable middle shelf is chipped along one edge.,ELM-PN-01,ELM-PN-01,ELM-PN-01,,
+text,ELM-04,One shelf peg is missing from my parcel.,ELM-HW-02,review,ELM-HW-02,,
+text,ELM-04,The carton arrived without a shelf pin.,ELM-HW-02,review,ELM-HW-02,,
+text,VED-05,A door hinge is bent at the joint.,VED-HG-01,VED-HG-01,VED-HG-01,,
+text,RIV-06,The left arm-rest was scratched under the wrapping.,RIV-AR-01,RIV-AR-01,RIV-AR-01,,
+text,SOL-07,A table leg has a dent in the wood.,SOL-LG-01,SOL-LG-01,SOL-LG-01,,
+text,AAR-01,The back leg is cracked near the joint.,review,review,review,,
+text,AAR-01,The front leg is fine but the rear leg is cracked.,review,AAR-FL-01,review,,
+text,AAR-01,The front leg has no visible cracks.,review,AAR-FL-01,review,,
+text,AAR-01,The front leg cracked and the screws are missing.,review,review,review,,
+text,LYN-02,Only the drawer handle snapped off.,review,LYN-DR-02,review,,
+text,LYN-02,The drawer is intact but the desk top is scratched.,review,LYN-DR-02,review,,
+text,NOL-03,The back cushion is torn along the seam.,review,NOL-SC-01,review,,
+text,NOL-03,My foot was hurt when the frame broke.,review,review,review,,
+text,ELM-04,The fixed top board is chipped.,review,ELM-PN-01,review,,
+text,ELM-04,The rear board was damaged during delivery.,review,ELM-PN-01,review,,
+text,VED-05,The door hinge screw is missing.,review,VED-HG-01,review,,
+text,RIV-06,The right armrest is cracked on the inside.,review,review,review,,
+text,SOL-07,The leg of my chair is broken.,review,SOL-LG-01,review,,
+text,SOL-07,There is no visible damage to the table leg.,review,SOL-LG-01,review,,
+text,AAR-01,The delivery box arrived torn at the corners.,review,review,review,,
+holdout,AAR-01,The little bag is missing an M6 washer.,AAR-HW-02,,AAR-HW-02,,
+holdout,AAR-01,One of the wooden supports at the front has snapped.,AAR-FL-01,,review,,
+holdout,LYN-02,My desk arrived without a fastener.,LYN-HW-01,,LYN-HW-01,,
+holdout,LYN-02,The sliding storage compartment under the desktop is cracked.,LYN-DR-02,,review,,
+holdout,NOL-03,A foot on the sofa split down the grain.,NOL-FT-02,,NOL-FT-02,,
+holdout,ELM-04,One shelf-pin was missing when the parcel arrived.,ELM-HW-02,,ELM-HW-02,,
+holdout,VED-05,The hinge on the left door is bent.,VED-HG-01,,VED-HG-01,,
+holdout,RIV-06,The left arm rest has a deep scratch near its tip.,RIV-AR-01,,RIV-AR-01,,
+holdout,SOL-07,One leg on this dining table is chipped at the base.,SOL-LG-01,,SOL-LG-01,,
+holdout,AAR-01,The bolt hole in the seat is damaged.,review,,review,,
+holdout,LYN-02,The runner under the drawer is bent.,review,,review,,
+holdout,NOL-03,My cushion cover was ripped during shipping.,review,,review,,
+holdout,ELM-04,The shelf panel at the bottom is fixed and the back panel is cracked.,review,,review,,
+holdout,VED-05,A pin on the hinge is missing.,review,,review,,
+holdout,RIV-06,The left armrest has no signs of damage.,review,,review,,
+holdout,SOL-07,The leg on a desk next to the table is cracked.,review,,review,,
+photo,AAR-01,snapped.webp,replace,refer,refer,similar,similar / break / unclear
+photo,LYN-02,drawer.webp,replace,replace,replace,similar,similar / break / damage
+photo,ELM-04,shelf.webp,replace,refer,refer,similar,similar / break / unclear
+photo,AAR-01,sofa.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,AAR-01,shoe.webp,refer,refer,refer,mismatch,mismatch / unrelated / unclear
+photo,AAR-01,15.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,AAR-01,16.webp,refer,refer,refer,mismatch,mismatch / unrelated / unclear
+photo,AAR-01,31.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,AAR-01,32.webp,refer,refer,refer,mismatch,mismatch / unrelated / unclear
+photo,AAR-01,45.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,LYN-02,60.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,AAR-01,67.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,ELM-04,78.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,NOL-03,82.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,LYN-02,89.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,NOL-03,99.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,AAR-01,105.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,LYN-02,115.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
+photo,ELM-04,121.webp,refer,refer,refer,mismatch,mismatch / intact / unclear
