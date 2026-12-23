@@ -7,7 +7,9 @@ from server.models import Invoice, Photo
 from training.evaluate_components import TODAY, claim_for, descriptions, evaluate
 
 
-@pytest.mark.parametrize("row", list(descriptions("components.csv")))
+@pytest.mark.parametrize(
+    "row", [*descriptions("components.csv"), *descriptions("component_holdout.csv")]
+)
 def test_component_decision(row):
     claim = claim_for(row["product"], row["complaint"])
     check = identify({"claim": claim})["component"]
@@ -23,6 +25,10 @@ def test_component_decision(row):
         ("ELM-04", "The board is cracked.", None),
         ("VED-05", "The hinge pin is missing.", None),
         ("AAR-01", "One washer is missing from the packet.", "AAR-HW-02"),
+        ("AAR-01", "The wooden supports at the front have snapped.", None),
+        ("AAR-01", "The hardware kit is missing its instructions.", None),
+        ("AAR-01", "The box is missing the hardware kit assembly guide.", None),
+        ("AAR-01", "The manual says a single M6 bolt is missing.", "AAR-HW-02"),
     ],
 )
 def test_part_selection_and_routing(sku, text, expected):
@@ -36,8 +42,12 @@ def test_part_selection_and_routing(sku, text, expected):
 
 
 @pytest.mark.skipif(not vision.ready(), reason="Install the local vision model")
-def test_wrong_photos_cannot_support_replacement():
-    negatives = [row for row in evaluate() if row[0] == "photo" and row[3] == "refer"]
-    assert len(negatives) == 16
-    for _, _, image, _, outcome, evidence in negatives:
-        assert outcome == "refer" and evidence.startswith("mismatch"), image
+def test_photo_recommendations_require_matching_evidence():
+    photos = [row for row in evaluate() if row[0] == "photo"]
+    assert len(photos) == 21
+    for _, _, image, expected, outcome, evidence in photos:
+        assert outcome == expected, image
+        if expected == "refer":
+            assert evidence.startswith("mismatch"), image
+        else:
+            assert evidence == "similar / break / damage", image

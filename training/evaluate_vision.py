@@ -16,6 +16,7 @@ FOLDERS = {
     "fresh": FIXTURES,
     "surface": FIXTURES,
     "holdout": FIXTURES,
+    "audit": FIXTURES,
 }
 
 

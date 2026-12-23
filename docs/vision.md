@@ -8,12 +8,20 @@ From the repository root after installing the Python dependencies, run the follo
 
 ```sh
 uv run python -m server.download
-uv run python -m training.evaluate_vision --split holdout
+uv run python -m training.evaluate_vision --split audit
 ```
 
 The [runner](../training/evaluate_vision.py) uses the same image normalization, local CLIP model, and reference selection as the application. It prints the expected and predicted signal, prompt score, closest cosine similarity, product comparison and damage gate for each file. It needs no merchant data or external API keys. The offline tests exercise the decision rules separately when the weights are absent.
 
-## Product alerts and surface defects
+## Latest check
+
+The `audit` split contains [16 new synthetic images](../tests/fixtures/vision/labels.csv) labeled before inference, four each for breaks, dents, scratches and intact furniture. The model labeled 16/16 correctly and flagged both wrong products. Of the 14 matching products, seven were similar and seven were uncertain. Only the [broken shelf](../tests/fixtures/vision/136.webp) met all the requirements for strong damage evidence.
+
+The earlier 144 images now serve as regression tests. All 144 labels matched, including the desk dent, table edge impact, snapped chair leg and shelf scratch missed previously. All 16 incorrect products or unrelated images were flagged. There were no false mismatch alerts. The development examples overlap training, and errors on earlier sets guided the new training examples. Only the new 16 were held out for this check. Results from one generator cannot estimate accuracy on real claims.
+
+The classifier now sees a wider range of surface marks, damaged joints and intact controls. For chairs and shelves, the prompt check compares a broken and an intact view of the same kind of furniture. Both views compete in the score when the broken view adds evidence. A weak hardware cue from a drawer pull can leave a possible surface defect visible to a reviewer. It cannot qualify a claim for replacement.
+
+## Earlier comparison at [f4641ce](https://github.com/LegendaryAkshat/ResolveIQ/tree/f4641ce)
 
 The [manifest](../tests/fixtures/vision/labels.csv) records the expected label, claimed SKU and mismatch flag. The SKU represents a product category in these synthetic images. A matching category cannot prove the exact model or finish.
 
@@ -39,9 +47,9 @@ Of the 28 matching products, eight were marked similar and 20 uncertain, compare
 
 ## Training and regression sets
 
-The [training script](../training/train_vision.py) fits a four-class ridge classifier on 82 images. These include [64 training images](../training/vision), 11 development examples and seven intact demo products. It gives the full CLIP view 65% of the weight and the central 60% crop 35%, so an off-center mark can still contribute when a handle dominates the crop. The script never reads customer cases. Refit with `uv run python -m training.train_vision` and restart the API to load the new [weights](../server/assets/defects.npz).
+The [training script](../training/train_vision.py) fits a four-class ridge classifier on 130 images. These include [112 training images](../training/vision), 11 development examples and seven intact demo products. It weights the original CLIP view and the central 60% crop equally. The script never reads customer cases. Refit with `uv run python -m training.train_vision` and restart the API to load the new [weights](../server/assets/defects.npz).
 
-Omit `--split holdout` to run all 144 benchmark images. The original development, validation and evaluation sets each returned 16/16 locally. These include hardware and unrelated-object checks. Tests check for duplicate files across training and evaluation images, with the 11 development examples intentionally shared.
+Omit `--split audit` to run all 160 benchmark images. Tests check for duplicate files across training and evaluation images, with the 11 development examples intentionally shared.
 
 ## Decision rules
 

@@ -40,7 +40,7 @@ def test_four_bay_tray(name, expected):
 @pytest.fixture
 def model(monkeypatch):
     # Exercise the real scoring, comparison and safety gates even without ONNX in CI.
-    logits = dict.fromkeys([*vision.EVIDENCE, *vision.CATEGORIES], 0.0)
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
     logits.update(crack=30, chair=29)
     monkeypatch.setattr(vision, "ready", lambda: True)
     monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("break", 0.6))
@@ -71,6 +71,25 @@ def test_unusable_images_do_not_support_damage(model, monkeypatch):
     assert photo.comparison == "uncertain" and photo.result == "unclear"
 
 
+def test_wide_view_needs_evidence_beyond_the_product_shape(model):
+    raw = (SAMPLES / "snapped.webp").read_bytes()
+    model.update(crack=24, intact=28, broken_chair=32, intact_chair=32.5)
+    assert vision.inspect_photo(raw, "AAR-01").result == "unclear"
+    model["intact_chair"] = 30
+    assert vision.inspect_photo(raw, "AAR-01").result == "damage"
+    assert vision.inspect_photo(raw, "NOL-03").result == "unclear"
+
+
+def test_weak_hardware_prompt_cannot_confirm_damage(model, monkeypatch):
+    model.update(crack=24, empty=27, hardware=26.8, intact=26.7, cabinet=29)
+    raw = (SAMPLES / "dent.webp").read_bytes()
+    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("dent", 0.5))
+    photo = vision.inspect_photo(raw, "VED-05")
+    assert photo.signal == "dent" and photo.result == "unclear"
+    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("dent", 0.1))
+    assert vision.inspect_photo(raw, "VED-05").signal == "uncertain"
+
+
 @pytest.mark.skipif(not vision.ready(), reason="Install CLIP for the photo smoke test")
 @pytest.mark.parametrize(
     "name,signal",
@@ -95,7 +114,7 @@ def test_photo_examples_with_local_model(name, signal):
 def test_training_images_are_disjoint_from_held_out_images():
     images = list(training_images())
     training = {path.read_bytes() for path, _ in images}
-    assert len(training) == len(images) == 82
+    assert len(training) == len(images) == 130
     assert {label for _, label in images} == set(vision.CLASSES)
     for split in FOLDERS.keys() - {"development"}:
         for path, _ in examples(split):
@@ -109,6 +128,9 @@ def test_training_images_are_disjoint_from_held_out_images():
         }
     assert Counter(row["signal"] for _, row in examples("fresh")) == dict.fromkeys(
         vision.CLASSES, 8
+    )
+    assert Counter(row["signal"] for _, row in examples("audit")) == dict.fromkeys(
+        vision.CLASSES, 4
     )
 
 
@@ -189,7 +211,8 @@ def test_small_category_advantage_is_inconclusive(model):
     "split, image_ids",
     [
         ("fresh", {"39", "45", "50", "51", "52", "56", "60", "63"}),
-        ("surface", {"65", "66", "67", "71", "85", "89", "90"}),
+        ("surface", {"65", "66", "67", "71", "72", "75", "85", "87", "89", "90"}),
+        ("holdout", {"98", "101", "113", "122"}),
     ],
 )
 def test_previous_false_alerts_and_surface_errors(split, image_ids):

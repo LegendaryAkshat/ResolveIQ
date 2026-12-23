@@ -1,5 +1,15 @@
 # Day 4: component matching and photo review
 
+## Follow-up checks
+
+The current matcher links missing-item wording to the named component and refers denials, recovered items and missing manuals. It recognizes the guide descriptions for a single front support and the sliding compartment under the desktop. All 46 previously checked descriptions now match their expected decisions. These examples are regression cases.
+
+The updated photo benchmark includes two additional wrong products. All 18 wrong or unrelated photos went to review. The three matching examples now support a replacement recommendation. [The photo report](vision.md) explains the classification and evidence thresholds.
+
+The [approval tests](../tests/test_api.py) also check that a conflicting invoice or ambiguous claim cannot reserve stock, including when a reviewer opens an older recommendation. Run `python -m pytest -q tests/test_api.py tests/test_components.py` to verify both paths.
+
+## Original results at f4641ce
+
 Compared with commit 8711539. These are synthetic checks on seven demo products. A text match requires the exact part number **and** a passed component check. A MiniLM suggestion is only a reviewer hint. Photo cases check the full local investigation with a matching invoice, one available unit and a complaint about a cracked component. No stock is reserved.
 
 | Check | Before | After |

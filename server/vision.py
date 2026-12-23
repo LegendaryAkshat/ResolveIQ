@@ -39,7 +39,22 @@ CATEGORIES = {
     "lounge": "an armchair",
     "table": "a dining table",
 }
-PROMPTS = (*EVIDENCE.values(), *CATEGORIES.values())
+COMPONENT_VIEWS = {
+    "chair": (
+        "a photo of a wooden chair with a snapped off leg lying on the floor",
+        "a photo of a wooden chair with its legs on the floor",
+    ),
+    "shelf": (
+        "a bookshelf with a broken shelf split into two jagged pieces",
+        "a bookshelf with intact shelves",
+    ),
+}
+PROMPTS = {
+    **EVIDENCE,
+    **CATEGORIES,
+    **{f"broken_{key}": pair[0] for key, pair in COMPONENT_VIEWS.items()},
+    **{f"intact_{key}": pair[1] for key, pair in COMPONENT_VIEWS.items()},
+}
 
 
 def ready() -> bool:
@@ -56,7 +71,7 @@ def load_model():
     session = ort.InferenceSession(str(WEIGHTS), options, providers=["CPUExecutionProvider"])
     tokenizer = Tokenizer.from_file(str(TOKENIZER))
     tokenizer.enable_padding(pad_id=49407)
-    entries = tokenizer.encode_batch(list(PROMPTS))
+    entries = tokenizer.encode_batch(list(PROMPTS.values()))
     ids = np.array([item.ids for item in entries], dtype=np.int64)
     mask = np.array([item.attention_mask for item in entries], dtype=np.int64)
     return session, ids, mask
@@ -73,7 +88,7 @@ def encode(image: Image.Image) -> tuple[dict[str, float], np.ndarray]:
         "pixel_values": pixels.transpose(2, 0, 1)[None].astype("float32"),
     }
     logits, vectors = session.run(["logits_per_image", "image_embeds"], inputs)
-    return dict(zip((*EVIDENCE, *CATEGORIES), logits[0].tolist(), strict=True)), vectors[0]
+    return dict(zip(PROMPTS, logits[0].tolist(), strict=True)), vectors[0]
 
 
 @lru_cache(maxsize=256)
@@ -162,8 +177,7 @@ def defect_features(image: Image.Image, vector: np.ndarray) -> np.ndarray:
     x, y = image.width // 5, image.height // 5
     detail = image.crop((x, y, image.width - x, image.height - y))
     _, close_up = encode(detail)
-    # Keep scratches outside the crop visible when a handle dominates the center.
-    return 0.65 * vector + 0.35 * close_up
+    return (vector + close_up) / 2
 
 
 @cache
@@ -184,6 +198,15 @@ def predict_defect(image: Image.Image, vector: np.ndarray) -> tuple[str, float]:
 def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -> Photo:
     values = {key: logits[key] for key in EVIDENCE}
     values["break"] = max(values.pop("crack"), values.pop("snapped"))
+    # A wide view can hide a break from the close-up prompts. Compare both
+    # conditions of the same furniture so its shape alone cannot imply damage.
+    category = max(CATEGORIES, key=logits.get)
+    if category in COMPONENT_VIEWS and logits[category] >= 27:
+        broken = logits[f"broken_{category}"]
+        intact = logits[f"intact_{category}"]
+        if broken > values["break"] and broken > intact:
+            values["break"] = broken
+            values["intact"] = max(values["intact"], intact)
     # The two close-up prompts also fire on intact wood grain. Apply offsets
     # chosen on the development images, then group defects before softmax.
     values["dent"] -= 1.5
@@ -200,7 +223,12 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
         score=score,
         detail="The photo is inconclusive.",
     )
-    if winner in ("empty", "hardware", "unrelated"):
+    # Drawer pulls sometimes trigger a weak hardware prompt. Allow a surface
+    # label for review when the furniture is clearer than the hardware.
+    weak_hardware = (
+        winner in ("empty", "hardware") and score < 0.50 and logits[category] > values[winner]
+    )
+    if winner in ("empty", "hardware", "unrelated") and not weak_hardware:
         if score < 0.50:
             photo.signal = "uncertain"
         elif winner == "unrelated":
@@ -220,8 +248,11 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
     # The fitted classifier can suggest a different label, but never promote
     # a disagreement to strong evidence for a replacement.
     signal, margin = predict_defect(image, vector)
-    photo.prompt_signal = winner
+    photo.prompt_signal = None if weak_hardware else winner
     photo.class_margin = round(margin, 4)
+    if weak_hardware and (signal == "intact" or margin < 0.20):
+        photo.signal = "uncertain"
+        return photo
     if margin < 0.05:
         photo.signal = "uncertain"
         photo.detail = "Two visual labels are nearly tied. Request another angle."
