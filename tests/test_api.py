@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
-from server import invoice_items, vision
+from server import invoice_items, store, vision
 from server.invoice import clean_image
 from server.main import create_app
 
@@ -117,6 +117,67 @@ def test_approve_once_per_order(client):
     assert act(client, case, "approve").status_code == 409
     assert act(client, create(client), "approve").status_code == 409
     assert remaining(client) == before - 1
+
+
+@pytest.mark.parametrize(
+    "complaint,second_date,eligible",
+    [
+        ("A bolt is missing.", "", True),
+        ("The bolts are not missing.", "", False),
+        ("No bolts are missing.", "", False),
+        ("There are no missing screws.", "", False),
+        ("I thought the bolts were missing but I found them.", "", False),
+        ("The bolts are here but the user manual is missing.", "", False),
+        ("I received all the screws. Nothing is missing.", "", False),
+        ("The box came without instructions. All bolts were included.", "", False),
+        ("A bolt is missing.", "2020-01-01", False),
+        ("A bolt is missing.", "1/1/2020", False),
+        ("A bolt is missing.", "01 Jan 2020", False),
+        ("A bolt is missing.", "unreadable", False),
+    ],
+)
+def test_hardware_approval_requires_clear_claim_and_proof(client, complaint, second_date, eligible):
+    def units():
+        return client.get("/api/workspace").json()["inventory"]["AAR-HW-02"]
+
+    initial = units()
+    invoice = f"Order: ORD-4876\nSKU: AAR-01\nDate: {datetime.now(UTC).date()}"
+    if second_date:
+        invoice += f"\nDate: {second_date}"
+    response = client.post(
+        "/api/cases",
+        data={**FORM, "order": "ORD-4876", "product": "AAR-01", "complaint": complaint},
+        files={"invoice": ("proof.txt", invoice)},
+    )
+    assert response.status_code == 201
+    case = response.json()
+    assert case["finding"]["outcome"] == ("replace" if eligible else "refer")
+    assert units() == initial
+    assert act(client, case, "approve").status_code == (200 if eligible else 409)
+    assert units() == initial - int(eligible)
+
+
+@pytest.mark.parametrize("change", ["none", "complaint", "date"])
+def test_approval_rechecks_older_recommendations(tmp_path, monkeypatch, change):
+    monkeypatch.delenv("RESOLVEIQ_DRAFT_MODEL", raising=False)
+    path = tmp_path / "previous.db"
+    with TestClient(create_app(path, seed=False)) as client:
+        case = create(client)
+        with store.connection(path) as db:
+            record = store.get_case(db, case["id"])
+            del record["checks_version"]
+            if change == "complaint":
+                record["complaint"] = "No screws are missing."
+            if change == "date":
+                proof = (
+                    f"Order: ORD-042\nSKU: LYN-02\nDate: {record['created'][:10]}\nDate: 1/1/2020"
+                )
+                db.execute("UPDATE cases SET invoice=? WHERE id=?", (proof.encode(), case["id"]))
+            store.save_case(db, case["id"], record)
+        before = remaining(client)
+        result = act(client, case, "approve")
+        assert result.status_code == (200 if change == "none" else 409)
+        assert remaining(client) == before - int(change == "none")
 
 
 def test_last_part_is_reserved_only_once(client):

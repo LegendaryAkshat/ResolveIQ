@@ -2,7 +2,7 @@
 
 import logging
 import re
-from datetime import date
+from datetime import date, datetime
 from io import BytesIO
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -28,10 +28,21 @@ def clean_image(raw: bytes) -> bytes:
 
 
 def _invoice_date(value: str) -> date | None:
-    first, middle, last = value.replace("/", "-").split("-")
+    numeric = re.fullmatch(r"(\d{1,4})([-/])(\d{1,2})\2(\d{1,4})", value)
+    if not numeric:
+        for pattern in ("%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y"):
+            try:
+                return datetime.strptime(value, pattern).date()
+            except ValueError:
+                continue
+        return None
+
+    first, _, middle, last = numeric.groups()
     try:
-        if len(first) == 4:
+        if len(first) == 4 and len(last) <= 2:
             return date(int(first), int(middle), int(last))
+        if len(first) > 2 or len(last) != 4:
+            return None
         a, b = int(first), int(middle)
         # Without a locale, either order could be correct for 03/04.
         if a != b and max(a, b) <= 12:
@@ -64,10 +75,9 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
         r"(?!(?:NUMBER|DATE)\b)[A-Z0-9][A-Z0-9-]{2,31}",
     )
     product = unique("product", r"(?:PRODUCT[ \t]*)?SKU", r"[A-Z0-9][A-Z0-9-]{1,31}")
-    raw_dates = values(
-        r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE",
-        r"\d{4}-\d{2}-\d{2}|\d{4}/\d{2}/\d{2}|\d{2}/\d{2}/\d{4}|\d{2}-\d{2}-\d{4}",
-    )
+    # Collect every labeled value before parsing. An unreadable second date
+    # must not silently leave the first one verified.
+    raw_dates = values(r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE", r"\S[^\n]*?")
     dates = {_invoice_date(value) for value in raw_dates}
     if len(dates) > 1 or (None in dates and len(raw_dates) > 1):
         conflicts.append("purchased")

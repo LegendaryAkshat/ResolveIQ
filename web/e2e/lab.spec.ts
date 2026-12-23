@@ -51,6 +51,39 @@ test("a custom report on day 15 changes the decision without changing the exampl
   await expect(page.getByLabel("Report date")).toHaveValue("2026-12-22");
 });
 
+test("only a clear missing part with consistent dates qualifies", async ({
+  page,
+}) => {
+  await page.goto("/#test-lab");
+  const complaint = page.getByLabel("Customer complaint");
+  const invoice = page.getByRole("textbox", { name: "Invoice text" });
+  const run = page.getByRole("button", { name: "Run test" });
+  const review = page.getByRole("heading", { name: "Specialist review" });
+  for (const text of [
+    "No bolts are missing.",
+    "The bolts are here but the manual is missing.",
+  ]) {
+    await complaint.fill(text);
+    await run.click();
+    await expect(review).toBeVisible();
+  }
+  await complaint.fill("One bolt is missing.");
+  const original = await invoice.inputValue();
+  await invoice.fill(original + "\nInvoice Date: 01 Jan 2020");
+  await run.click();
+  await expect(review).toBeVisible();
+  await expect(
+    page
+      .getByRole("paragraph")
+      .filter({ hasText: "more than one purchase date" }),
+  ).toBeVisible();
+  await invoice.fill(original);
+  await run.click();
+  await expect(
+    page.getByRole("heading", { name: "Recommend replacement" }),
+  ).toBeVisible();
+});
+
 test("test an invoice upload, handle an invalid file and retry on mobile", async ({
   page,
 }) => {

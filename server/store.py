@@ -15,6 +15,7 @@ from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUS = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}
+CHECKS_VERSION = 2  # Earlier snapshots could omit a second invoice date.
 
 
 class Conflict(Exception):
@@ -85,6 +86,7 @@ def create_case(
         **claim.model_dump(),
         "created": created.isoformat(),
         "version": 1,
+        "checks_version": CHECKS_VERSION,
         "status": status,
         "sample": bool(sample_time) or example,
         "invoice": bill.model_dump(mode="json"),
@@ -104,6 +106,19 @@ def create_case(
     return dict(id=cursor.lastrowid, **record)
 
 
+def stored_invoice(db: sqlite3.Connection, case_id: int, record: dict) -> Invoice:
+    """Recover fields the previous parser could have discarded."""
+    if record.get("checks_version") == CHECKS_VERSION or not record["document"]:
+        return Invoice(**record["invoice"])
+    raw = db.execute("SELECT invoice FROM cases WHERE id=?", (case_id,)).fetchone()["invoice"]
+    if not raw:
+        raise Conflict("The original invoice is missing. Escalate for verification.")
+    try:
+        return read_invoice(raw, f"invoice.{record['document']}")[0]
+    except ValueError as exc:
+        raise Conflict("Cannot verify the original invoice. Escalate for review.") from exc
+
+
 def add_evidence(
     db: sqlite3.Connection,
     case_id: int,
@@ -121,7 +136,7 @@ def add_evidence(
     if invoice:
         bill, document, kind = read_invoice(*invoice)
     else:
-        bill, document, kind = Invoice(**record["invoice"]), None, record["document"]
+        bill, document, kind = stored_invoice(db, case_id, record), None, record["document"]
     photo = inspect_photo(image, claim.product) if image else Photo(**record["photo"])
     reported = datetime.fromisoformat(record["created"]).date()
     finding = investigate(claim, bill, photo, reported, inventory(db))
@@ -140,6 +155,7 @@ def add_evidence(
     record["events"].append(event("Evidence reviewed", detail, now()))
     record.update(
         version=version + 1,
+        checks_version=CHECKS_VERSION,
         status=status,
         document=kind,
         invoice=bill.model_dump(mode="json"),
@@ -153,6 +169,26 @@ def add_evidence(
 def review(
     db: sqlite3.Connection, case_id: int, action: Action, *, at: datetime | None = None
 ) -> dict:
+    # Recheck pending decisions from older releases before taking the write
+    # lock. The version check below still protects against concurrent edits.
+    if action.action == "approve":
+        pending = get_case(db, case_id)
+        if (
+            pending["version"] == action.version
+            and pending["status"] == "In review"
+            and pending.get("checks_version") != CHECKS_VERSION
+        ):
+            current = investigate(
+                Claim(**{key: pending[key] for key in Claim.model_fields}),
+                stored_invoice(db, case_id, pending),
+                Photo(**pending["photo"]),
+                datetime.fromisoformat(pending["created"]).date(),
+                inventory(db),
+                local_only=True,
+            )
+            if current.outcome != "replace" or current.part != pending["finding"]["part"]:
+                raise Conflict("The saved recommendation no longer passes. Escalate for review.")
+
     # Serialize the version check, stock decrement and decision in one transaction.
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")

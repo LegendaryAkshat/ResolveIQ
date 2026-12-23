@@ -1,5 +1,11 @@
 # Invoice verification, 23 December 2026
 
+## Follow-up checks
+
+The current parser collects all labeled date values before choosing a date. It accepts single-digit months and days, as well as named months such as `01 Jan 2020`. Equivalent dates agree. An ambiguous date alone stays unset. If a second labeled date conflicts or cannot be parsed, the claim goes to specialist review. The [date cases](../tests/test_invoice_dates.py) and [approval checks](../tests/test_api.py) cover these paths.
+
+## Original comparison
+
 The same 20 checks ran on baseline 6614517 and the updated parser. Counts are passing checks, not independent customer invoices.
 
 | Check | Before | After |

@@ -106,7 +106,7 @@ For training, [the training script](training/train_invoice_items.py) expects a d
 - [RapidOCR and PDF extraction](server/invoice.py) read supplied documents. Matching the order and SKU checks consistency. It cannot prove an invoice is authentic.
 - [Local CLIP](server/vision.py) ranks evidence descriptions and compares the image with the selected SKU’s reference views. Weak evidence and conflicting photos go to a specialist. A reviewer checks the actual part and cause. Without the model, new uploads need manual review and the seed split uses a labeled fixture.
 - [MiniLM](server/retrieval.py) searches the selected product’s assembly steps when a part name is missing. A semantic suggestion is a lead for a specialist. It cannot authorize a reservation.
-- [The case store](server/store.py) checks the case version, prevents duplicate reservations for an order and part, and decrements stock atomically. History records the decision, notes and draft edits.
+- [The case store](server/store.py) checks the case version, prevents duplicate reservations for an order and part, and decrements stock atomically. Before approving an older pending recommendation, it rechecks the complaint and original invoice using the original reporting date. An invalid recommendation must be escalated. History records the decision, notes and draft edits.
 
 The default response writer is a local template. To opt into generated wording, set both `OPENAI_API_KEY` and `RESOLVEIQ_DRAFT_MODEL` in the server environment. The writer sends selected reference excerpts and a draft body to the OpenAI Responses API. This can incur charges. Its output is editable and has no inventory permissions. A timeout leaves the template in place.
 

@@ -32,7 +32,14 @@ PRODUCTS = (
             Part(
                 "AAR-FL-01",
                 "Front leg",
-                ("front leg", "front left leg", "front right leg", "front chair leg"),
+                (
+                    "front leg",
+                    "front left leg",
+                    "front right leg",
+                    "front chair leg",
+                    "wooden support at the front",
+                    "one of the wooden supports at the front",
+                ),
                 650,
                 12,
                 "Step 3 · The two front legs are the wooden supports below the seat. Both use the same threaded fitting. Rear legs belong to the back frame.",
@@ -84,7 +91,11 @@ PRODUCTS = (
             Part(
                 "LYN-DR-02",
                 "Drawer",
-                ("drawer",),
+                (
+                    "drawer",
+                    "sliding storage compartment under the desktop",
+                    "sliding storage compartment under the desk top",
+                ),
                 1790,
                 3,
                 "Step 6 · The drawer is a sliding storage compartment under the desk top. Pull the box out as one unit.",

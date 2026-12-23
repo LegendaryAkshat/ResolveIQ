@@ -20,6 +20,10 @@ DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped
 MISSING_WORDS = (
     r"\b(missing|not included|without|not in the box|didn['’]t (come|receive)|short of|left out)\b"
 )
+MISSING_DISPUTED = (
+    r"\b(?:no|none|nothing|never|found|located|recovered|turned up|"
+    r"already received|all present|weren['’]t)\b"
+)
 REVIEW_WORDS = (
     r"\b(accident\w*|dropped|misuse|spilled|injur\w*|hurt|collapsed|unsafe|fire|burn\w*|"
     r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
@@ -59,6 +63,27 @@ class State(TypedDict, total=False):
     finding: Finding
 
 
+def reported_missing(text: str, part: Part) -> bool:
+    """Require the missing-item phrase to refer to the selected part."""
+    names = "|".join(re.escape(alias) for alias in part.aliases)
+    name = rf"\b(?:{names})\b"
+    # "Missing one of the bolts" or "arrived without the hardware kit".
+    before = (
+        r"\b(?:missing|without|didn['’]t receive|short of|left out) "
+        r"(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf )?"
+    )
+    # "A washer was missing from the bag". Avoid matching a different
+    # subject after the part, e.g. "the bolts arrived but the manual is missing".
+    after = (
+        r" (?:(?:is|are|was|were|seems|appears) )?"
+        r"(?:missing|not included|not in the box|didn['’]t come|left out)\b"
+        r"(?=$|[.,!?;:]| (?:from|in|on|with|when|at|and|for|today|please)\b)"
+    )
+    if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
+        return False
+    return bool(re.search(before + name, text) or re.search(name + after, text))
+
+
 def identify(state: State) -> dict:
     claim = state["claim"]
     product = CATALOG[claim.product]
@@ -74,15 +99,20 @@ def identify(state: State) -> dict:
     conflict = (exclusions and re.search(rf"\b(?:{exclusions})\b", text)) or re.search(
         r"\b(?:screw|bolt|pin|peg) holes?\b", text
     )
-    negated = re.search(NEGATED_ISSUE, text)
+    negated = re.search(NEGATED_ISSUE, text) or (missing and re.search(MISSING_DISPUTED, text))
     part = matches[0] if len(matches) == 1 and not (conflict or negated) else None
+    unclear_missing = missing and part is not None and not reported_missing(text, part)
+    if unclear_missing:
+        part = None
     clear = bool(part and issue != "Unclear" and not re.search(REVIEW_WORDS, text))
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     guide = part.step if part else "Confirm the component and quantity against the parts list."
-    if conflict:
-        detail = "The description may refer to a different product or subcomponent. Check the assembly guide."
-    elif negated:
+    if negated:
         detail = "The complaint may deny the reported issue. Confirm what needs replacing."
+    elif unclear_missing:
+        detail = "The complaint names a component but does not clearly say it is missing."
+    elif conflict:
+        detail = "The description may refer to a different product or subcomponent. Check the assembly guide."
     elif not matches and (suggestion := suggest_part(claim.product, claim.complaint)):
         detail = f"MiniLM suggests {suggestion.name.lower()} ({suggestion.sku}). Verify before proceeding."
         guide = suggestion.step
