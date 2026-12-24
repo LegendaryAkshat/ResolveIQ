@@ -156,6 +156,21 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
 
+    @app.get("/api/cases/{case_id}/photos/{version}")
+    def previous_photo(case_id: int, version: int):
+        with store.connection(path) as db:
+            row = db.execute(
+                "SELECT photo FROM previous_photos WHERE case_id=? AND version=?",
+                (case_id, version),
+            ).fetchone()
+        if not row:
+            raise HTTPException(404, "Previous photo not found.")
+        return Response(
+            row["photo"],
+            media_type="image/jpeg",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
     @app.get("/api/cases/{case_id}/files/{kind}")
     def attachment(case_id: int, kind: str):
         if kind not in {"photo", "invoice"}:

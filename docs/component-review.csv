@@ -1,0 +1,23 @@
+product,complaint,expected,before,after
+AAR-01,I unwrapped the chair and the front right leg has split near the seat.,AAR-FL-01,AAR-FL-01,AAR-FL-01
+AAR-01,An M6 washer was left out of my box.,AAR-HW-02,review,AAR-HW-02
+LYN-02,My desk drawer has a dent near the left corner.,LYN-DR-02,LYN-DR-02,LYN-DR-02
+LYN-02,I opened the package and the assembly kit was not included.,LYN-HW-01,LYN-HW-01,LYN-HW-01
+NOL-03,One wooden foot on the couch arrived cracked.,NOL-FT-02,NOL-FT-02,NOL-FT-02
+NOL-03,The fabric on the seat cushion is torn.,NOL-SC-01,NOL-SC-01,NOL-SC-01
+ELM-04,The middle shelf split down the centre during delivery.,ELM-PN-01,ELM-PN-01,ELM-PN-01
+ELM-04,I am missing one of the shelf pegs.,ELM-HW-02,ELM-HW-02,ELM-HW-02
+RIV-06,The left armrest arrived with a scuff below the padding.,RIV-AR-01,RIV-AR-01,RIV-AR-01
+VED-05,A door hinge is bent and will not sit flush.,VED-HG-01,VED-HG-01,VED-HG-01
+SOL-07,One table leg is cracked by the mounting plate.,SOL-LG-01,SOL-LG-01,SOL-LG-01
+AAR-01,The bolt is here. The paper instructions are missing.,review,review,review
+AAR-01,The front leg isn't cracked. It's the rear support that broke.,review,review,review
+LYN-02,The drawer is fine. A screw hole has split in the frame.,review,review,review
+LYN-02,I thought the fasteners were missing until I found the inner pouch.,review,review,review
+NOL-03,The zipper on the seat cushion snapped.,review,NOL-SC-01,review
+NOL-03,The leg is intact but the leg bracket is bent.,review,review,review
+ELM-04,The fixed bottom shelf has split near a screw.,review,review,review
+ELM-04,I have all the pegs. The instructions are missing.,review,review,review
+RIV-06,My left armrest is fine. The right armrest is dented.,review,review,review
+VED-05,The hinge is here but the hinge screws are missing.,review,review,review
+SOL-07,The plastic cap on the table leg has cracked.,review,SOL-LG-01,review

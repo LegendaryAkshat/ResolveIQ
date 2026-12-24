@@ -38,11 +38,11 @@ NEGATED_ISSUE = (
 PART_CONFLICTS = {
     "AAR-01": r"(?:rear|back) (?:left |right )?leg|leg (?:cap|glide)",
     "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?",
-    "NOL-03": r"(?:back|throw|decorative) cushion|cushion (?:cover|zipper)|my (?:foot|leg)",
+    "NOL-03": r"(?:back|throw|decorative) cushion|covers?|zippers?|my (?:foot|leg)",
     "ELM-04": r"(?:fixed|top|bottom|rear|back) (?:shelf|board|panel)",
     "VED-05": r"screws?|bolts?|pins?",
     "RIV-06": r"right arm ?rest",
-    "SOL-07": r"chair|sofa|desk|my leg",
+    "SOL-07": r"chair|sofa|desk|my leg|caps?|glides?|feet|pads?|brackets?",
 }
 
 
@@ -77,7 +77,7 @@ def reported_missing(text: str, part: Part) -> bool:
     after = (
         r" (?:(?:is|are|was|were|seems|appears) )?"
         r"(?:missing|not included|not in the box|didn['’]t come|left out)\b"
-        r"(?=$|[.,!?;:]| (?:from|in|on|with|when|at|and|for|today|please)\b)"
+        r"(?=$|[.,!?;:]| (?:from|of|in|on|with|when|at|and|for|today|please)\b)"
     )
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
         return False
@@ -237,12 +237,28 @@ def photo_check(photo: Photo, issue: str, complaint: str) -> Check:
     )
 
 
+def photo_follow_up(claim: Claim, part: Part, photo: Photo) -> str:
+    product = CATALOG[claim.product].name
+    reason = (
+        f"we couldn’t match the photo to your {product}."
+        if photo.comparison in ("mismatch", "uncertain")
+        else f"we couldn’t verify the damage to your {product}."
+    )
+    return (
+        f"Hi {claim.customer.split()[0]}, {reason} "
+        f"Could you send a new photo of the {part.name.lower()} for order {claim.order}? "
+        "Please show the damage and where the part fits in the same frame. "
+        "Use good lighting and avoid moving or using the damaged item."
+    )
+
+
 def plan(state: State) -> dict:
     claim, part, issue = state["claim"], state["part"], state["issue"]
     receipt, component = state["receipt"], state["component"]
     coverage, stock = state["coverage"], state["stock"]
     photo = state["photo"]
     checks = [receipt, component]
+    photo_request = None
     refer, request = [], []
     if not component.passed:
         refer.append("A specialist needs to confirm the issue, part and quantity.")
@@ -258,6 +274,15 @@ def plan(state: State) -> dict:
             request.append("a clear close-up of the damaged area")
         elif not check.passed:
             refer.append(check.detail)
+            # Only a reviewer can reopen a photo referral. A different image
+            # cannot fix an ambiguous part, a policy exclusion or missing stock.
+            if (
+                issue == "Damage"
+                and part
+                and photo.result != "unavailable"
+                and all(c.passed for c in (receipt, component, coverage, stock))
+            ):
+                photo_request = photo_follow_up(claim, part, photo)
     if receipt.passed and issue != "Unclear" and not coverage.passed:
         refer.append("The claim falls outside the standard reporting window.")
     if part and not stock.passed:
@@ -293,6 +318,7 @@ def plan(state: State) -> dict:
             outcome=outcome,
             reasons=refer + [f"Request {item}." for item in request],
             reply=f"{intro} {message}",
+            photo_request=photo_request,
         )
     }
 

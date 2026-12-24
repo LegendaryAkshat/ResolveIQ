@@ -48,7 +48,19 @@ For an imported catalog, choose **Scan invoice**, upload a sample invoice, pick 
 
 The local defect classifier compares a wider view with a central crop to distinguish breaks, scratches, dents and intact furniture. If it disagrees with the text prompts, the claim goes to a reviewer. See the [photo evaluation and limits](docs/vision.md) and [comparison screenshot](docs/photo-comparison.png).
 
-## Try three paths
+## Walk through a photo mix-up
+
+With the local photo model installed, choose **New case → Photo mix-up → Investigate case**. Nina reports a split chair leg but attaches a photo of a sofa. The matching invoice alone cannot authorize a replacement.
+
+1. Choose **Request new photo** and confirm the draft. The case moves to Waiting. No message goes out.
+2. Choose **Add new photo → Use sample chair photo → Recheck photo**. ResolveIQ checks the new upload against the chair and reruns the investigation using the original invoice and report date.
+3. Open either photo to inspect its result. Verify the damaged part and check **History**. Only **Approve replacement** reserves a leg.
+
+![The original sofa photo and corrected chair photo on the same case](docs/photo-follow-up.png)
+
+If a second issue blocks the claim, such as a conflicting invoice or expired coverage, it stays with a specialist. See the [component evaluation and photo checks](docs/component-matching.md).
+
+## Try three more paths
 
 1. Open **Cracked front leg**. Inspect the customer photo beside the catalogue photo. Expand **Within warranty** and **Component identified** to read the source. Approve and open History. One unit of AAR-FL-01 is reserved.
 2. Select **New case → Load example → Investigate case**. The hardware kit is missing, so a photo is optional. Try escalating with a note. The stock count stays unchanged.

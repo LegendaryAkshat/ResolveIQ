@@ -5,6 +5,7 @@ import {
   Box,
   Check,
   CheckCircle2,
+  Camera,
   ClipboardCheck,
   Mail,
   MessageCircleMore,
@@ -47,6 +48,7 @@ const labels: Record<Action, string> = {
   approve: "Approve replacement",
   escalate: "Escalate case",
   request: "Prepare request",
+  request_photo: "Request new photo",
   close: "Close case",
   save_reply: "Save reply",
 };
@@ -76,6 +78,7 @@ function ActionDialog({
       setBusy(false);
     }
   }
+  const request = action === "request" || action === "request_photo";
   return (
     <Dialog
       title={action === "save_reply" ? "Edit customer reply" : labels[action]}
@@ -89,10 +92,15 @@ function ActionDialog({
           This records the approval and reduces stock by one. Shipping and
           customer contact are handled separately.
         </p>
-      ) : action === "request" ? (
+      ) : request ? (
         <>
-          <p>{item.reply}</p>
+          <p>
+            {action === "request_photo"
+              ? item.finding.photo_request
+              : item.reply}
+          </p>
           <p className="helper">
+            {action === "request_photo" && "This replaces the current draft. "}
             Mark this case as waiting for information. You can copy the reply
             into your support channel. No message will be sent.
           </p>
@@ -119,10 +127,7 @@ function ActionDialog({
         </button>
         <button
           className="primary"
-          disabled={
-            busy ||
-            (!note.trim() && action !== "approve" && action !== "request")
-          }
+          disabled={busy || (!note.trim() && action !== "approve" && !request)}
           onClick={confirm}
         >
           {busy ? "Saving…" : labels[action]}
@@ -136,10 +141,12 @@ export function Resolution({
   item,
   data,
   submit,
+  addPhoto,
 }: {
   item: Case;
   data: Workspace;
   submit: Review;
+  addPhoto: () => void;
 }) {
   const [action, setAction] = useState<Action>();
   const product = productFor(data, item);
@@ -148,15 +155,22 @@ export function Resolution({
   const available = part ? data.inventory[part.sku] : 0;
   const approved = status === "Approved";
   const eligible = status === "In review";
+  const canRequestPhoto =
+    status === "Escalated" && finding.photo_request && !item.photo_requested;
+  const awaitingPhoto = status === "Waiting" && item.photo_requested;
   const title = {
     Approved: "Replacement approved",
     "In review": "Replace " + part?.name.toLowerCase(),
     "Needs info": "Request more evidence",
-    Waiting: "Waiting for evidence",
-    Escalated: "Specialist review",
+    Waiting: awaitingPhoto ? "Waiting for a new photo" : "Waiting for evidence",
+    Escalated: canRequestPhoto
+      ? "Check the customer photo"
+      : "Specialist review",
     Closed: "Case closed",
   }[status];
-  const last = item.events.at(-1);
+  const reviewNote = item.events.findLast(
+    (e) => e.title === "Closed after review" || e.title.startsWith("Escalated"),
+  );
   return (
     <div className="stack">
       <section className="panel resolution">
@@ -172,17 +186,13 @@ export function Resolution({
               ? "One part has been reserved for this order."
               : "Covered by warranty. A single part can be replaced without a full product return."}
           </p>
-        ) : (
+        ) : awaitingPhoto ? (
           <p>
-            {status === "Closed" ||
-            (!finding.reasons.length && status === "Escalated")
-              ? item.events.findLast(
-                  (e) =>
-                    e.title === "Closed after review" ||
-                    e.title.startsWith("Escalated"),
-                )?.detail || last?.detail
-              : finding.reasons.join(" ")}
+            When the customer responds, add a different photo. The original
+            invoice and reporting date stay on this case.
           </p>
+        ) : (
+          <p>{reviewNote?.detail || finding.reasons.join(" ")}</p>
         )}
         {part && status !== "Closed" && (
           <div className="part">
@@ -241,6 +251,19 @@ export function Resolution({
             Prepare request
           </button>
         )}
+        {canRequestPhoto && (
+          <button
+            className="primary wide"
+            onClick={() => setAction("request_photo")}
+          >
+            <Camera /> Request new photo
+          </button>
+        )}
+        {awaitingPhoto && (
+          <button className="primary wide" onClick={addPhoto}>
+            <Camera /> Add new photo
+          </button>
+        )}
         {(eligible || status === "Needs info" || status === "Waiting") && (
           <button
             className="secondary wide"
@@ -289,9 +312,11 @@ export function Resolution({
         <p>{item.reply}</p>
         <small>
           Draft only ·{" "}
-          {item.events.some((e) => e.title === "Reply edited")
+          {item.events.at(-1)?.title === "Reply edited"
             ? "Edited by reviewer"
-            : item.finding.writer}
+            : awaitingPhoto
+              ? "Photo request"
+              : item.finding.writer}
         </small>
       </section>
       {action && (

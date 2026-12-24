@@ -34,6 +34,7 @@ import { Complaint, Investigation, Timeline } from "./evidence";
 import { Resolution } from "./resolution";
 import { Resources } from "./resources";
 import { TestLab } from "./test-lab";
+import { PhotoFollowUp } from "./photo-follow-up";
 import { Badge, Dialog } from "./shared";
 
 const pages = [
@@ -49,7 +50,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [page, setPage] = useState("Cases");
   const [dialog, setDialog] = useState<
-    "new" | "help" | "history" | "evidence"
+    "new" | "help" | "history" | "evidence" | "photo"
   >();
   const [selected, setSelected] = useState<number>();
   const [detail, setDetail] = useState(false);
@@ -281,7 +282,12 @@ export default function Home() {
                     />
                     <Investigation item={item} />
                   </div>
-                  <Resolution data={data} item={item} submit={review} />
+                  <Resolution
+                    data={data}
+                    item={item}
+                    submit={review}
+                    addPhoto={() => setDialog("photo")}
+                  />
                 </div>
               </div>
             </main>
@@ -317,6 +323,16 @@ export default function Home() {
         <Dialog title={caseNumber(item.id)} close={close}>
           <Timeline item={item} />
         </Dialog>
+      )}
+      {dialog === "photo" && item && (
+        <PhotoFollowUp
+          item={item}
+          close={close}
+          done={(changed) => {
+            updateCase(changed);
+            close();
+          }}
+        />
       )}
       {dialog === "help" && (
         <Dialog title="Workspace guide" close={close}>

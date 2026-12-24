@@ -1,4 +1,4 @@
-import { api, type Case } from "./data";
+import { api, loadSample, type Case } from "./data";
 
 export type TestInput = {
   product: string;
@@ -158,12 +158,6 @@ export function matches(scenario: Scenario, result: TestResult) {
   );
 }
 
-async function sample(path: string) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error("Could not load the sample attachment.");
-  return response.blob();
-}
-
 export async function runTest(input: TestInput) {
   const form = new FormData();
   form.set("product", input.product);
@@ -172,12 +166,12 @@ export async function runTest(input: TestInput) {
   form.set("reported", input.reported);
   if (input.photo) form.set("photo", input.photo);
   else if (input.samplePhoto) {
-    form.set("photo", await sample(input.samplePhoto), "sample.webp");
+    form.set("photo", await loadSample(input.samplePhoto), "sample.webp");
   }
   if (input.invoice) {
     form.set("invoice", input.invoice);
   } else if (input.samplePdf) {
-    form.set("invoice", await sample("/samples/chairs.pdf"), "chairs.pdf");
+    form.set("invoice", await loadSample("/samples/chairs.pdf"), "chairs.pdf");
   } else if (input.text.trim()) {
     form.set(
       "invoice",

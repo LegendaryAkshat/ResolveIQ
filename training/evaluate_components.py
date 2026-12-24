@@ -25,7 +25,11 @@ def descriptions(filename):
 
 
 def evaluate():
-    for split, filename in (("text", "components.csv"), ("holdout", "component_holdout.csv")):
+    for split, filename in (
+        ("text", "components.csv"),
+        ("holdout", "component_holdout.csv"),
+        ("review", "component_review.csv"),
+    ):
         for row in descriptions(filename):
             claim = claim_for(row["product"], row["complaint"])
             check = identify({"claim": claim})["component"]

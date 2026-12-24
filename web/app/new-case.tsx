@@ -1,6 +1,13 @@
 import { useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import { FileText, ImagePlus, LoaderCircle, ScanSearch, X } from "lucide-react";
-import { api, type Case, type Invoice, type Workspace } from "./data";
+import {
+  api,
+  loadSample,
+  type Case,
+  type Invoice,
+  type Workspace,
+} from "./data";
 import { InvoicePreview } from "./invoice-items";
 import { Dialog } from "./shared";
 
@@ -68,7 +75,8 @@ export function CaseForm({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sample, setSample] = useState(false);
+  const [sample, setSample] = useState<"invoice" | "mixup" | null>(null);
+  const [hasPhoto, setHasPhoto] = useState(false);
   const [order, setOrder] = useState("");
   const [choice, setChoice] = useState("");
   const [name, setName] = useState("");
@@ -87,23 +95,26 @@ export function CaseForm({
 
   function chooseProduct(value: string) {
     setChoice(value);
-    setSample(false);
+    setSample(null);
   }
 
   function attachInvoice(file: File | null) {
     if (matches.some((m) => m.sku === choice)) setChoice("");
     setInvoice(file);
     setBill(undefined);
-    setSample(false);
+    setSample(null);
   }
 
-  function example() {
-    setSample(true);
-    setName("Aman Shah");
+  function example(kind: "hardware" | "mixup") {
+    const mixup = kind === "mixup";
+    setSample(mixup ? "mixup" : "invoice");
+    setName(mixup ? "Nina Shah" : "Aman Shah");
     setOrder("ORD-" + Math.floor(100000 + Math.random() * 900000));
-    setChoice("LYN-02");
+    setChoice(mixup ? "AAR-01" : "LYN-02");
     setText(
-      "I unpacked the desk this morning and the hardware kit is missing. Can you send the bolts separately?",
+      mixup
+        ? "The front right leg split when I unpacked the chair. Can you send a replacement leg?"
+        : "I unpacked the desk this morning and the hardware kit is missing. Can you send the bolts separately?",
     );
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -127,6 +138,12 @@ export function CaseForm({
     setError("");
     setBusy(true);
     try {
+      if (sample === "mixup")
+        form.set(
+          "photo",
+          await loadSample("/inspection/sofa.webp"),
+          "sofa.webp",
+        );
       const path = existing ? "cases/" + existing.id + "/evidence" : "cases";
       done(await api<Case>(path, { method: "POST", body: form }));
     } catch (err) {
@@ -150,16 +167,28 @@ export function CaseForm({
           </p>
         ) : (
           <>
-            <div className="line helper">
+            <div className="line helper examples">
               Use fictional customer details.
-              <button
-                type="button"
-                className="link"
-                onClick={example}
-                disabled={!!invoice}
-              >
-                Load example
-              </button>
+              <div className="tools">
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => example("hardware")}
+                  disabled={!!invoice || hasPhoto}
+                >
+                  Load example
+                </button>
+                {data.vision && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => example("mixup")}
+                    disabled={!!invoice || hasPhoto}
+                  >
+                    Photo mix-up
+                  </button>
+                )}
+              </div>
             </div>
             <div className="pair">
               <label>
@@ -183,7 +212,7 @@ export function CaseForm({
                   value={order}
                   onChange={(e) => {
                     setOrder(e.target.value);
-                    setSample(false);
+                    setSample(null);
                   }}
                   placeholder="ORD-48291"
                 />
@@ -226,12 +255,33 @@ export function CaseForm({
           </>
         )}
         <div className="pair">
-          <Attachment
-            name="photo"
-            label="Product photo"
-            accept="image/png,image/jpeg,image/webp"
-            description="PNG, JPEG or WebP"
-          />
+          {sample === "mixup" ? (
+            <div className="sample-file upload-field">
+              <Image
+                src="/inspection/sofa.webp"
+                width={86}
+                height={58}
+                alt="Sofa"
+              />
+              <strong>Sample photo · Sofa</strong>
+              <button
+                type="button"
+                className="remove-file"
+                aria-label="Remove product photo"
+                onClick={() => setSample("invoice")}
+              >
+                <X />
+              </button>
+            </div>
+          ) : (
+            <Attachment
+              name="photo"
+              label="Product photo"
+              onSelect={(file) => setHasPhoto(!!file)}
+              accept="image/png,image/jpeg,image/webp"
+              description="PNG, JPEG or WebP"
+            />
+          )}
           <Attachment
             name="invoice"
             label="Invoice"

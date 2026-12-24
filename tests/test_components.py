@@ -8,7 +8,12 @@ from training.evaluate_components import TODAY, claim_for, descriptions, evaluat
 
 
 @pytest.mark.parametrize(
-    "row", [*descriptions("components.csv"), *descriptions("component_holdout.csv")]
+    "row",
+    [
+        *descriptions("components.csv"),
+        *descriptions("component_holdout.csv"),
+        *descriptions("component_review.csv"),
+    ],
 )
 def test_component_decision(row):
     claim = claim_for(row["product"], row["complaint"])
@@ -24,6 +29,9 @@ def test_component_decision(row):
         ("LYN-02", "The drawer is intact but the top is cracked.", None),
         ("ELM-04", "The board is cracked.", None),
         ("VED-05", "The hinge pin is missing.", None),
+        ("SOL-07", "The table leg glide is chipped.", None),
+        ("NOL-03", "Only the cover on the seat cushion is torn.", None),
+        ("AAR-01", "A washer was left out of the packet.", "AAR-HW-02"),
         ("AAR-01", "One washer is missing from the packet.", "AAR-HW-02"),
         ("AAR-01", "The wooden supports at the front have snapped.", None),
         ("AAR-01", "The hardware kit is missing its instructions.", None),
@@ -34,7 +42,8 @@ def test_component_decision(row):
 def test_part_selection_and_routing(sku, text, expected):
     claim = claim_for(sku, text)
     proof = Invoice(order=claim.order, product=sku, purchased=TODAY)
-    photo = Photo() if "missing" in text else Photo(result="damage", detail="Sample crack")
+    missing = "missing" in text or "left out" in text
+    photo = Photo() if missing else Photo(result="damage", detail="Sample crack")
     stock = {part.sku: 1 for part in CATALOG[sku].parts}
     finding = investigate(claim, proof, photo, TODAY, stock, local_only=True)
     assert finding.part == expected

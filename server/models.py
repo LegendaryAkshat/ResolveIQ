@@ -92,6 +92,7 @@ class Finding(BaseModel):
     reasons: list[str]
     reply: str
     writer: str = "Local template"
+    photo_request: str | None = None
 
 
 class TestResult(BaseModel):
@@ -103,6 +104,6 @@ class TestResult(BaseModel):
 class Action(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    action: Literal["approve", "request", "escalate", "close", "save_reply"]
+    action: Literal["approve", "request", "request_photo", "escalate", "close", "save_reply"]
     version: int = Field(ge=1)
     note: str = Field(default="", max_length=2000)

@@ -11,7 +11,13 @@ import {
   ScanSearch,
   TriangleAlert,
 } from "lucide-react";
-import { formattedDate, productImage, type Case, type Product } from "./data";
+import {
+  casePhoto,
+  formattedDate,
+  productImage,
+  type Case,
+  type Product,
+} from "./data";
 import { InvoiceItems } from "./invoice-items";
 import { Dialog } from "./shared";
 
@@ -25,7 +31,8 @@ export function Complaint({
   addEvidence: () => void;
 }) {
   const [view, setView] = useState("");
-  const photo = "/api/cases/" + item.id + "/files/photo";
+  const photo = casePhoto(item);
+  const hasHistory = !!item.previous_photos?.length;
   const reference = item.photo.reference || productImage(product);
   const bill = item.invoice;
   return (
@@ -35,59 +42,78 @@ export function Complaint({
         Customer complaint
       </h3>
       <p className="quote">{item.complaint}</p>
-      <div className="attachments">
-        {item.photo.result !== "missing" && (
-          <button onClick={() => setView("Customer photo")}>
-            <Image src={photo} fill alt="Customer photo" />
-            <span>
-              <ImageIcon />
-              Photo
-            </span>
-          </button>
-        )}
-        {reference && (
-          <button onClick={() => setView(product.name)}>
-            <Image
-              src={reference}
-              alt={product.name}
-              fill
-              style={product.merchant ? { objectFit: "contain" } : undefined}
-            />
-            <span>Product</span>
-          </button>
-        )}
-        {item.document && (
-          <button
-            onClick={() => setView("Invoice")}
-            className="invoice-tile"
-            aria-label="View invoice"
-          >
-            <div className="paper" aria-hidden="true">
-              <b>INVOICE</b>
-              <em>{item.order}</em>
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <span>
-              <FileText />
-              Invoice
-            </span>
-          </button>
-        )}
-      </div>
+      {hasHistory ? (
+        <>
+          <PhotoHistory key={item.id} item={item} />
+          <div className="line helper examples">
+            {reference && (
+              <button className="link" onClick={() => setView(product.name)}>
+                View catalog photo
+              </button>
+            )}
+            {item.document && (
+              <button className="link" onClick={() => setView("Invoice")}>
+                View invoice
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="attachments">
+          {item.photo.result !== "missing" && (
+            <button onClick={() => setView("Customer photo")}>
+              <Image src={photo} fill alt="Customer photo" />
+              <span>
+                <ImageIcon />
+                Photo
+              </span>
+            </button>
+          )}
+          {reference && (
+            <button onClick={() => setView(product.name)}>
+              <Image
+                src={reference}
+                alt={product.name}
+                fill
+                style={product.merchant ? { objectFit: "contain" } : undefined}
+              />
+              <span>Product</span>
+            </button>
+          )}
+          {item.document && (
+            <button
+              onClick={() => setView("Invoice")}
+              className="invoice-tile"
+              aria-label="View invoice"
+            >
+              <div className="paper" aria-hidden="true">
+                <b>INVOICE</b>
+                <em>{item.order}</em>
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
+              <span>
+                <FileText />
+                Invoice
+              </span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="product-line">
         <span>{product.name}</span>
         <b>·</b>
         {product.sku}
       </div>
-      {item.photo.signal && <PhotoSummary photo={item.photo} />}
-      {(item.status === "Needs info" || item.status === "Waiting") && (
-        <button className="secondary wide" onClick={addEvidence}>
-          Add evidence
-        </button>
-      )}
+      {!hasHistory && item.photo.signal && <PhotoSummary photo={item.photo} />}
+      {!item.photo_requested &&
+        (item.status === "Needs info" || item.status === "Waiting") && (
+          <button className="secondary wide" onClick={addEvidence}>
+            Add evidence
+          </button>
+        )}
       {view && (
         <Dialog title={view} close={() => setView("")}>
           {view === "Invoice" ? (
@@ -143,6 +169,84 @@ const comparisonLabels = {
   mismatch: "Possible wrong product",
   unavailable: "No comparison",
 };
+
+function PhotoHistory({ item }: { item: Case }) {
+  const history = item.previous_photos ?? [];
+  const [version, setVersion] = useState<number>();
+  const [view, setView] = useState<"previous" | "current">();
+  const previous = history.find((p) => p.version === version) ?? history.at(-1);
+  if (!previous) return null;
+  const photos = {
+    previous: {
+      name: previous === history[0] ? "Original photo" : "Previous photo",
+      src: `/api/cases/${item.id}/photos/${previous.version}`,
+      photo: previous.photo,
+    },
+    current: { name: "Current photo", src: casePhoto(item), photo: item.photo },
+  };
+  return (
+    <div className="photo-history">
+      {history.length > 1 && (
+        <label>
+          Compare current photo with
+          <select
+            value={previous.version}
+            onChange={(e) => setVersion(Number(e.target.value))}
+          >
+            {history.map((p, i) => (
+              <option key={p.version} value={p.version}>
+                Photo {i + 1} · replaced {formattedDate(p.replaced_at)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="photo-pair">
+        {(["previous", "current"] as const).map((key) => {
+          const { name, src, photo } = photos[key];
+          const comparison = photo.comparison ?? "unavailable";
+          return (
+            <button
+              className="photo-card"
+              key={key}
+              onClick={() => setView(key)}
+            >
+              <Image src={src} alt="" width={240} height={154} />
+              <strong>{name}</strong>
+              <small className={comparison === "similar" ? "success" : "warn"}>
+                {comparisonLabels[comparison]}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+      {view && (
+        <Dialog title={photos[view].name} close={() => setView(undefined)}>
+          <Image
+            className="preview"
+            src={photos[view].src}
+            alt={photos[view].name}
+            width={550}
+            height={550}
+          />
+          <PhotoSummary photo={photos[view].photo} />
+          {view === "previous" && (
+            <small>
+              Replaced {formattedDate(previous.replaced_at)} ·{" "}
+              {
+                {
+                  refer: "Escalated",
+                  request: "More evidence needed",
+                  replace: "Replacement recommended",
+                }[previous.outcome]
+              }
+            </small>
+          )}
+        </Dialog>
+      )}
+    </div>
+  );
+}
 
 export function PhotoSummary({ photo }: { photo: Case["photo"] }) {
   const comparison = photo.comparison ?? "unavailable";

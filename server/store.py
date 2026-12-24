@@ -15,7 +15,7 @@ from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUS = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}
-CHECKS_VERSION = 2  # Earlier snapshots could omit a second invoice date.
+CHECKS_VERSION = 3  # Recheck older component decisions before reserving stock.
 
 
 class Conflict(Exception):
@@ -132,6 +132,8 @@ def add_evidence(
     record = get_case(db, case_id)
     if record["version"] != version or record["status"] not in {"Needs info", "Waiting"}:
         raise Conflict("This case is no longer waiting for this evidence. Refresh to continue.")
+    if record.get("photo_requested") and (invoice or not image):
+        raise ValueError("Attach only the new photo. The verified invoice stays on file.")
     claim = Claim(**{key: record[key] for key in Claim.model_fields})
     if invoice:
         bill, document, kind = read_invoice(*invoice)
@@ -145,6 +147,31 @@ def add_evidence(
     db.execute("BEGIN IMMEDIATE")
     if get_case(db, case_id)["version"] != version:
         raise Conflict("Another reviewer updated this case. Refresh to continue.")
+    if record.get("photo_requested"):
+        duplicate = db.execute(
+            """SELECT 1 FROM cases WHERE id=? AND photo=?
+               UNION ALL SELECT 1 FROM previous_photos WHERE case_id=? AND photo=? LIMIT 1""",
+            (case_id, image, case_id, image),
+        ).fetchone()
+        if duplicate:
+            raise ValueError("This photo is already on file. Choose a different view.")
+    reviewed_at = now()
+    if image and record["photo"]["result"] != "missing":
+        # Archive the file and the decision it informed in the same transaction
+        # as the replacement. The version also identifies the archived photo.
+        db.execute(
+            """INSERT INTO previous_photos(case_id, version, photo)
+               SELECT id, ?, photo FROM cases WHERE id=?""",
+            (version, case_id),
+        )
+        record.setdefault("previous_photos", []).append(
+            {
+                "version": version,
+                "replaced_at": reviewed_at.isoformat(),
+                "photo": record["photo"],
+                "outcome": record["finding"]["outcome"],
+            }
+        )
     db.execute(
         "UPDATE cases SET invoice=COALESCE(?, invoice), photo=COALESCE(?, photo) WHERE id=?",
         (document, image, case_id),
@@ -152,7 +179,10 @@ def add_evidence(
     status = STATUS[finding.outcome]
     previous = record["finding"]
     detail = f"{record['status']} → {status}. Previous request: {' '.join(previous['reasons'])}"
-    record["events"].append(event("Evidence reviewed", detail, now()))
+    if record.pop("photo_requested", False):
+        detail = f"New photo checked against {claim.product}. {record['status']} → {status}. "
+        detail += "The original report date and invoice were retained."
+    record["events"].append(event("Evidence reviewed", detail, reviewed_at))
     record.update(
         version=version + 1,
         checks_version=CHECKS_VERSION,
@@ -216,6 +246,15 @@ def review(
         next_status, title = "Waiting", "Evidence request prepared"
         detail = record["reply"]
     elif (
+        action.action == "request_photo"
+        and status == "Escalated"
+        and finding.get("photo_request")
+        and not record.get("photo_requested")
+    ):
+        next_status, title = "Waiting", "Photo request prepared"
+        record["photo_requested"] = True
+        detail = record["reply"] = finding["photo_request"]
+    elif (
         action.action == "escalate"
         and status in {"In review", "Needs info", "Waiting"}
         and action.note
@@ -241,6 +280,12 @@ def initialize(path: Path, seed: bool) -> None:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS inventory (sku TEXT PRIMARY KEY, units INTEGER NOT NULL CHECK(units>=0));
             CREATE TABLE IF NOT EXISTS cases (id INTEGER PRIMARY KEY, record TEXT NOT NULL, photo BLOB, invoice BLOB);
+            CREATE TABLE IF NOT EXISTS previous_photos (
+                case_id INTEGER NOT NULL REFERENCES cases(id),
+                version INTEGER NOT NULL,
+                photo BLOB NOT NULL,
+                PRIMARY KEY(case_id, version)
+            );
             CREATE TABLE IF NOT EXISTS reservations (
                 order_id TEXT, sku TEXT, case_id INTEGER UNIQUE, PRIMARY KEY(order_id, sku)
             );

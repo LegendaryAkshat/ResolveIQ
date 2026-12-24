@@ -1,6 +1,24 @@
-# Day 4: component matching and photo review
+# Day 4 component matching and photo review
 
-## Follow-up checks
+## What the next 22 complaints caught
+
+A snapped cushion zipper and a cracked table leg cap both triggered suggestions to replace the larger component. The matcher also missed “An M6 washer was left out of my box.” It now refers the two smaller parts to a specialist and recognizes the missing washer.
+
+| Component check | Before, at a34494d | After |
+| --- | ---: | ---: |
+| Correct part selected | 10/11 | 11/11 |
+| Correctly left for review | 9/11 | 11/11 |
+| Total | 19/22 | 22/22 |
+
+The [recorded results](component-review.csv) use the same [22 descriptions](../tests/fixtures/component_review.csv) before and after the fixes. The first run used new wording. The second is a regression check. These developer-written examples cannot establish real customer accuracy. A component match alone never reserves a part.
+
+## What happens after a photo mismatch
+
+In the [photo mix-up example](photo-follow-up.png), the first upload shows a sofa. The invoice, chair leg, warranty and stock checks pass. A reviewer can ask for another photo because the image is the only unresolved check. A new view that shows the broken chair returns the case to review. The reviewer can reopen both photos and see why the decision changed.
+
+The [workflow tests](../tests/test_photo_followup.py) cover repeated mismatches, duplicate images, concurrent uploads, stock changes, expired coverage and a response received after the deadline. A request cannot change the invoice or reserve stock. The photo history stores normalized images and each image’s assessment. Exact duplicates are detected after normalization. A crop or re-encoded file can still pass the duplicate check and must be reviewed.
+
+## Earlier checks
 
 The current matcher links missing-item wording to the named component and refers denials, recovered items and missing manuals. It recognizes the guide descriptions for a single front support and the sliding compartment under the desktop. All 46 previously checked descriptions now match their expected decisions. These examples are regression cases.
 
@@ -24,7 +42,7 @@ The first 30 descriptions were used to refine the rules. Six missed matches incl
 
 **Example.** "The front leg is fine but the rear leg is cracked." The old matcher selected AAR-FL-01. The rear leg belongs to the back frame. The new check leaves the part unset and refers the claim. It also distinguishes a drawer handle from the drawer and a hinge screw from the hinge.
 
-## Fresh wording and remaining errors
+### Additional wording at f4641ce
 
 On 16 additional descriptions written after the initial fixes, 7 of 9 clear parts matched and all 7 negatives went to review. Two descriptions went to review without a hint: "wooden supports at the front" and "sliding storage compartment under the desktop". No wrong SKU passed on these 16. The final rerun after the browser regression fix gave the same results. This small developer-authored set is not an independent customer sample.
 
@@ -36,7 +54,7 @@ With the repository environment and local MiniLM and vision models installed, ru
 
 ~~~sh
 python -m training.evaluate_components
-python -m pytest -q tests/test_components.py
+python -m pytest -q tests/test_components.py tests/test_photo_followup.py
 ~~~
 
 [Recorded rows](component-results.csv) include the baseline and final decisions. Blank baseline entries mark the later wording set. To replay the baseline, copy the evaluator and both new description CSVs into a separate checkout of 8711539 with the same local models. Compare text and photo rows only. The original run recorded just the comparison for photos. The final evaluator also reports signal and result.

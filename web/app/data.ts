@@ -47,6 +47,13 @@ export type Case = {
   complaint: string;
   status: Status;
   sample: boolean;
+  photo_requested?: boolean;
+  previous_photos?: {
+    version: number;
+    replaced_at: string;
+    photo: Case["photo"];
+    outcome: Case["finding"]["outcome"];
+  }[];
   document: string | null;
   invoice: Invoice;
   photo: {
@@ -69,6 +76,7 @@ export type Case = {
     outcome: "replace" | "refer" | "request";
     reasons: string[];
     writer: string;
+    photo_request?: string | null;
   };
   reply: string;
   events: { title: string; detail: string; at: string }[];
@@ -83,8 +91,18 @@ export type Workspace = {
 };
 
 export type Action =
-  "approve" | "request" | "escalate" | "close" | "save_reply";
+  "approve" | "request" | "request_photo" | "escalate" | "close" | "save_reply";
 export type Review = (action: Action, note?: string) => Promise<void>;
+
+export function casePhoto(item: Case) {
+  return `/api/cases/${item.id}/files/photo?v=${item.version}`;
+}
+
+export async function loadSample(path: string) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("Could not load the sample attachment.");
+  return response.blob();
+}
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch("/api/" + path, {

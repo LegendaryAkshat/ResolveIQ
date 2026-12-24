@@ -1847,3 +1847,54 @@ progress::-webkit-progress-value {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Photo corrections */
+.examples {
+  flex-wrap: wrap;
+}
+.sample-file,
+.photo-card {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  font-size: 13px;
+  padding: 6px 6px 10px;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.photo-history {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.photo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.photo-pair .upload {
+  align-content: center;
+}
+.sample-file img,
+.photo-card img {
+  border-radius: 6px;
+  object-fit: contain;
+}
+.photo-card img {
+  background: #fff;
+  width: 100%;
+  height: clamp(110px, 16vh, 165px);
+  margin-bottom: 6px;
+}
+.photo-card .remove-file {
+  background: white;
+}
+button.photo-card:hover {
+  border-color: var(--accent);
+  cursor: zoom-in;
+}
