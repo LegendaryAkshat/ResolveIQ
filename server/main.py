@@ -1,20 +1,21 @@
+import hmac
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, Form, HTTPException, Response, UploadFile
+from fastapi import FastAPI, Form, Header, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import store, vision
-from .catalog import POLICIES, PRODUCTS
+from . import resolutions, store, vision
+from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
-from .models import Action, Claim, Invoice, Photo, TestResult
+from .models import Action, Claim, Invoice, Photo, PlanAction, TestResult
 from .product_index import catalog
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
@@ -50,6 +51,8 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
                 "cases": store.cases(db),
                 "inventory": store.inventory(db),
                 "products": [asdict(p) for p in PRODUCTS],
+                "substitutes": [asdict(alt) for alt in SUBSTITUTES],
+                "manager_enabled": bool(os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()),
                 "policies": [asdict(p) for p in POLICIES],
                 "vision": vision.ready(),
                 "catalog_size": len(catalog().products),
@@ -86,6 +89,9 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         product: Annotated[str, Form()],
         complaint: Annotated[str, Form()],
         reported: Annotated[date, Form()],
+        stock_mode: Annotated[
+            Literal["catalog", "restocked", "service", "unit", "empty"], Form()
+        ] = "catalog",
         invoice: UploadFile | None = None,
         photo: UploadFile | None = None,
     ) -> TestResult:
@@ -102,7 +108,15 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         evidence = vision.inspect_photo(image, claim.product)
-        stock = {part.sku: part.initial_stock for p in PRODUCTS for part in p.parts}
+        stock = service_stock()
+        if stock_mode != "catalog" and product in CATALOG:
+            for part in CATALOG[product].parts:
+                stock[part.sku] = int(stock_mode == "restocked")
+            if stock_mode in {"unit", "empty"}:
+                for alt in SUBSTITUTES:
+                    stock[alt.sku] = 0
+            if stock_mode == "empty":
+                stock[product] = 0
         finding = investigate(claim, bill, evidence, reported, stock, local_only=True)
         return TestResult(invoice=bill, photo=evidence, finding=finding)
 
@@ -151,6 +165,20 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         try:
             with store.connection(path) as db:
                 return store.review(db, case_id, action)
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/plan")
+    def decide(case_id: int, action: PlanAction, x_manager_code: Annotated[str, Header()] = ""):
+        if action.action in {"approve", "decline"}:
+            expected = os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()
+            if not expected or not hmac.compare_digest(x_manager_code.encode(), expected.encode()):
+                raise HTTPException(403, "A valid manager code is required.")
+        try:
+            with store.connection(path) as db:
+                return resolutions.decide(db, case_id, action)
         except KeyError as exc:
             raise HTTPException(404, "Case not found.") from exc
         except store.Conflict as exc:

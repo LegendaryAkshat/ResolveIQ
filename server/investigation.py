@@ -12,8 +12,21 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .catalog import CATALOG, DAMAGE, MISSING, PROOF, REVIEW, STOCK, Part
-from .models import Check, Claim, Finding, Invoice, Photo
+from .catalog import (
+    CATALOG,
+    COMPATIBLE,
+    DAMAGE,
+    EXCHANGE,
+    MISSING,
+    PROOF,
+    REVIEW,
+    SOURCING,
+    STOCK,
+    SUBSTITUTES,
+    Part,
+    Product,
+)
+from .models import Check, Claim, Finding, Invoice, Option, Photo
 from .retrieval import suggest_part
 
 DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s)?|wobbly|bent|shattered|ripped)\b"
@@ -252,6 +265,50 @@ def photo_follow_up(claim: Claim, part: Part, photo: Photo) -> str:
     )
 
 
+def replacement_options(product: Product, part: Part, stock: dict[str, int]) -> list[Option]:
+    """Return permitted routes in order of preference for an unavailable part."""
+    if stock.get(part.sku, 0) > 0:
+        return []
+    substitutes = [
+        Option(
+            kind="substitute",
+            sku=alt.sku,
+            name=alt.name,
+            cost=alt.cost,
+            savings=product.replacement_cost - alt.cost,
+            policy=COMPATIBLE.ref,
+            reason=alt.fit,
+        )
+        for alt in SUBSTITUTES
+        if alt.original == part.sku and stock.get(alt.sku, 0) > 0
+    ]
+    options = sorted(substitutes, key=lambda item: (item.cost, item.sku))
+    options.append(
+        Option(
+            kind="source",
+            sku=part.sku,
+            name=part.name,
+            cost=part.cost,
+            savings=product.replacement_cost - part.cost,
+            policy=SOURCING.ref,
+            reason="Request the original part from the supplier. Availability and timing are unconfirmed.",
+        )
+    )
+    if not substitutes and stock.get(product.sku, 0) > 0:
+        options.append(
+            Option(
+                kind="exchange",
+                sku=product.sku,
+                name=product.name,
+                cost=product.replacement_cost,
+                savings=0,
+                policy=EXCHANGE.ref,
+                reason="No compatible part is available. Document why the customer cannot wait for sourcing.",
+            )
+        )
+    return options
+
+
 def plan(state: State) -> dict:
     claim, part, issue = state["claim"], state["part"], state["issue"]
     receipt, component = state["receipt"], state["component"]
@@ -285,14 +342,22 @@ def plan(state: State) -> dict:
                 photo_request = photo_follow_up(claim, part, photo)
     if receipt.passed and issue != "Unclear" and not coverage.passed:
         refer.append("The claim falls outside the standard reporting window.")
+    product = CATALOG[claim.product]
+    options = []
     if part and not stock.passed:
+        if not refer and not request:
+            options = replacement_options(product, part, state["inventory"])
         refer.append("The compatible part is out of stock.")
     checks.extend([coverage, stock])
-    product = CATALOG[claim.product]
     intro = f"Hi {claim.customer.split()[0]}, thanks for reaching out about your {product.name}."
     if refer:
         outcome = "refer"
         message = "We need a specialist to review your case. We’ll follow up with the next steps."
+        if options:
+            message = (
+                f"The original {part.name.lower()} is out of stock. "
+                "We’re checking replacement options and will confirm the next step with you."
+            )
     elif request:
         outcome = "request"
         message = f"Could you send us {' and '.join(request)} so we can check your claim?"
@@ -319,6 +384,7 @@ def plan(state: State) -> dict:
             reasons=refer + [f"Request {item}." for item in request],
             reply=f"{intro} {message}",
             photo_request=photo_request,
+            options=options,
         )
     }
 

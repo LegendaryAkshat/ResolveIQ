@@ -9,12 +9,46 @@ export function Resources({ data, page }: { data: Workspace; page: string }) {
     value.toLowerCase().includes(query.toLowerCase().trim());
   if (page === "Insights") return <Insights data={data} />;
   const inventory = page === "Inventory";
+  const sku = query.trim().toUpperCase();
+  const exactPart =
+    inventory &&
+    Object.hasOwn(data.inventory, sku) &&
+    !data.products.some((p) => p.sku === sku);
   const parts = data.products
-    .flatMap((product) => product.parts.map((part) => ({ part, product })))
+    .flatMap((product) => {
+      const listed = product.parts.map((part) => ({ part, product }));
+      if (!inventory) return listed;
+      for (const alt of data.substitutes) {
+        if (product.parts.some((p) => p.sku === alt.original)) {
+          listed.push({
+            product,
+            part: {
+              ...alt,
+              step: alt.fit,
+              name: alt.name + " · fits " + alt.original,
+            },
+          });
+        }
+      }
+      listed.push({
+        product,
+        part: {
+          name: "Whole unit",
+          sku: product.sku,
+          cost: product.replacement_cost,
+          step: "",
+        },
+      });
+      return listed;
+    })
     .filter(({ part, product }) =>
-      match(
-        [product.name, product.sku, part.name, part.sku, part.step].join(" "),
-      ),
+      exactPart
+        ? part.sku === sku
+        : match(
+            [product.name, product.sku, part.name, part.sku, part.step].join(
+              " ",
+            ),
+          ),
     );
   const policies = data.policies.filter((p) => match(p.title + p.text + p.ref));
   return (
@@ -113,6 +147,7 @@ function Insights({ data }: { data: Workspace }) {
   }
   const approved = cases.filter((c) => c.status === "Approved");
   const savings = approved.reduce((sum, item) => {
+    if (item.fulfillment) return sum + item.fulfillment.savings;
     const product = productFor(data, item);
     return (
       sum +
@@ -159,8 +194,8 @@ function Insights({ data }: { data: Workspace }) {
       </section>
       <p>
         Estimated savings compare the catalogue costs of a full replacement and
-        an approved part, including delivery. They exclude labor and actual
-        returns.
+        the item actually reserved, including delivery. Whole product exchanges
+        count as zero savings. Estimates exclude labor and actual returns.
       </p>
     </main>
   );

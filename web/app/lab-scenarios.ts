@@ -5,6 +5,7 @@ export type TestInput = {
   order: string;
   complaint: string;
   reported: string;
+  stockMode?: string;
   text: string;
   samplePdf?: boolean;
   invoice?: File;
@@ -133,7 +134,7 @@ export const scenarios: Scenario[] = [
     },
     expected: "refer",
     part: "NOL-SC-01",
-    why: "The claim is covered, but there are no spare seat cushions in sample stock.",
+    why: "The original cushion is unavailable. Compare a compatible cushion with sourcing the original. Change simulated stock to test the fallback options.",
   },
   {
     name: "Missing shelf pins",
@@ -164,6 +165,7 @@ export async function runTest(input: TestInput) {
   form.set("order", input.order);
   form.set("complaint", input.complaint);
   form.set("reported", input.reported);
+  if (input.stockMode) form.set("stock_mode", input.stockMode);
   if (input.photo) form.set("photo", input.photo);
   else if (input.samplePhoto) {
     form.set("photo", await loadSample(input.samplePhoto), "sample.webp");

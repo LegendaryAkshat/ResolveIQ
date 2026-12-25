@@ -83,6 +83,16 @@ class Check(BaseModel):
     evidence: str
 
 
+class Option(BaseModel):
+    kind: Literal["substitute", "source", "exchange"]
+    sku: str
+    name: str
+    cost: int
+    savings: int
+    policy: str
+    reason: str
+
+
 class Finding(BaseModel):
     title: str
     issue: str
@@ -93,6 +103,7 @@ class Finding(BaseModel):
     reply: str
     writer: str = "Local template"
     photo_request: str | None = None
+    options: list[Option] = Field(default_factory=list)
 
 
 class TestResult(BaseModel):
@@ -107,3 +118,12 @@ class Action(BaseModel):
     action: Literal["approve", "request", "request_photo", "escalate", "close", "save_reply"]
     version: int = Field(ge=1)
     note: str = Field(default="", max_length=2000)
+
+
+class PlanAction(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    action: Literal["propose", "source", "refresh", "approve", "decline", "withdraw"]
+    version: int = Field(ge=1)
+    sku: str | None = Field(default=None, min_length=1, max_length=40)
+    note: str = Field(default="", max_length=1000)

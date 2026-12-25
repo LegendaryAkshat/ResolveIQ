@@ -37,6 +37,8 @@ type Filter = "All cases" | Status;
 const filters: Filter[] = [
   "All cases",
   "In review",
+  "Manager review",
+  "Sourcing",
   "Needs info",
   "Escalated",
   "Waiting",
@@ -61,6 +63,9 @@ export function Inbox({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("All cases");
   const [open, setOpen] = useState(false);
+  const pending = data.cases.filter(
+    (item) => item.status === "Manager review",
+  ).length;
   const shown = data.cases.filter((item) => {
     const haystack = [
       caseNumber(item.id),
@@ -147,6 +152,17 @@ export function Inbox({
             )}
           </div>
         </div>
+        {filter === "All cases" && pending > 0 && (
+          <button
+            className="chip"
+            onClick={() => {
+              setFilter("Manager review");
+              setSearch("");
+            }}
+          >
+            {pending} awaiting manager review
+          </button>
+        )}
         {filter !== "All cases" && (
           <button className="chip" onClick={() => setFilter("All cases")}>
             {filter}

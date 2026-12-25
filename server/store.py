@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from .catalog import CATALOG, PRODUCTS
+from .catalog import CATALOG, service_stock
 from .investigation import investigate
 from .invoice import read_invoice
 from .models import Action, Claim, Invoice, Photo
@@ -196,6 +196,29 @@ def add_evidence(
     return save_case(db, case_id, record)
 
 
+def reserve(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
+    """Charge the actual SKU, but prevent a second claim for the original part.
+
+    A whole-unit reservation also conflicts with every part of that product.
+    The caller holds the SQLite write lock through the case update.
+    """
+    product = CATALOG[record["product"]]
+    original = record["finding"]["part"]
+    existing = {
+        row["sku"]
+        for row in db.execute("SELECT sku FROM reservations WHERE order_id=?", (record["order"],))
+    }
+    if original in existing or product.sku in existing:
+        raise Conflict("This order already has a reservation for that part.")
+    if sku == product.sku and any(p.sku in existing for p in product.parts):
+        raise Conflict("This order already has a part reserved for this product.")
+    key = product.sku if sku == product.sku else original
+    db.execute("INSERT INTO reservations VALUES(?, ?, ?)", (record["order"], key, case_id))
+    updated = db.execute("UPDATE inventory SET units=units-1 WHERE sku=? AND units>0", (sku,))
+    if updated.rowcount != 1:
+        raise Conflict("Stock has changed. Refresh the case to check alternatives.")
+
+
 def review(
     db: sqlite3.Connection, case_id: int, action: Action, *, at: datetime | None = None
 ) -> dict:
@@ -233,14 +256,7 @@ def review(
         record["reply"] = action.note
     elif action.action == "approve" and status == "In review" and finding["outcome"] == "replace":
         sku = finding["part"]
-        db.execute(
-            "INSERT OR IGNORE INTO reservations VALUES(?, ?, ?)", (record["order"], sku, case_id)
-        )
-        if not db.execute("SELECT changes()").fetchone()[0]:
-            raise Conflict("This order already has a reservation for that part.")
-        updated = db.execute("UPDATE inventory SET units=units-1 WHERE sku=? AND units>0", (sku,))
-        if updated.rowcount != 1:
-            raise Conflict("Stock has changed. Escalate this case for sourcing.")
+        reserve(db, case_id, record, sku)
         next_status, title, detail = "Approved", "Replacement approved", f"Reserved 1 × {sku}"
     elif action.action == "request" and status == "Needs info":
         next_status, title = "Waiting", "Evidence request prepared"
@@ -291,13 +307,9 @@ def initialize(path: Path, seed: bool) -> None:
             );
         """)
         db.execute("BEGIN IMMEDIATE")
-        if db.execute("SELECT 1 FROM inventory").fetchone():
-            return
-        db.executemany(
-            "INSERT INTO inventory VALUES (?,?)",
-            [(p.sku, p.initial_stock) for product in PRODUCTS for p in product.parts],
-        )
-        if seed:
+        empty = not db.execute("SELECT 1 FROM inventory").fetchone()
+        db.executemany("INSERT OR IGNORE INTO inventory VALUES (?,?)", service_stock().items())
+        if empty and seed:
             seed_examples(db)
 
 

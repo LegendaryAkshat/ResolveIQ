@@ -283,9 +283,11 @@ export default function Home() {
                     <Investigation item={item} />
                   </div>
                   <Resolution
+                    key={item.id}
                     data={data}
                     item={item}
                     submit={review}
+                    update={updateCase}
                     addPhoto={() => setDialog("photo")}
                   />
                 </div>
@@ -354,8 +356,10 @@ export default function Home() {
           </p>
           <h3>Review the decision</h3>
           <p>
-            Approving reserves one part. Escalate uncertain claims with a note.
-            No emails, shipments or refunds are sent.
+            Approving reserves one item. Choose New case → Out of stock to try
+            sourcing or send a substitute for manager approval. Find pending
+            requests using the Manager review inbox filter. No emails, shipments
+            or refunds are sent.
           </p>
           <p>Use Ctrl + K to search your inbox and History to trace a case.</p>
         </Dialog>

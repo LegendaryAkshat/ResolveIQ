@@ -12,7 +12,6 @@ import {
   PencilLine,
   Sparkles,
   TrendingDown,
-  TriangleAlert,
 } from "lucide-react";
 import {
   money,
@@ -23,6 +22,7 @@ import {
   type Workspace,
 } from "./data";
 import { CopyButton, Dialog } from "./shared";
+import { PlanPanel } from "./plan";
 
 function Wave() {
   return (
@@ -142,11 +142,13 @@ export function Resolution({
   data,
   submit,
   addPhoto,
+  update,
 }: {
   item: Case;
   data: Workspace;
   submit: Review;
   addPhoto: () => void;
+  update: (changed: Case) => void;
 }) {
   const [action, setAction] = useState<Action>();
   const product = productFor(data, item);
@@ -158,8 +160,22 @@ export function Resolution({
   const canRequestPhoto =
     status === "Escalated" && finding.photo_request && !item.photo_requested;
   const awaitingPhoto = status === "Waiting" && item.photo_requested;
+  const shortage =
+    status === "Escalated" &&
+    (!!finding.options?.length ||
+      (!finding.options &&
+        finding.reasons.length === 1 &&
+        finding.reasons[0] === "The compatible part is out of stock."));
+  const showPlan =
+    shortage ||
+    (eligible && !available) ||
+    status === "Sourcing" ||
+    !!item.proposal ||
+    !!item.fulfillment;
   const title = {
     Approved: "Replacement approved",
+    Sourcing: "Sourcing requested",
+    "Manager review": "Manager review",
     "In review": "Replace " + part?.name.toLowerCase(),
     "Needs info": "Request more evidence",
     Waiting: awaitingPhoto ? "Waiting for a new photo" : "Waiting for evidence",
@@ -173,152 +189,174 @@ export function Resolution({
   );
   return (
     <div className="stack">
-      <section className="panel resolution">
-        <Wave />
-        <h3>
-          <Sparkles />
-          {approved || status === "Closed" ? "Resolution" : "Recommendation"}
-        </h3>
-        <h2>{title}</h2>
-        {approved || eligible ? (
-          <p>
-            {approved
-              ? "One part has been reserved for this order."
-              : "Covered by warranty. A single part can be replaced without a full product return."}
-          </p>
-        ) : awaitingPhoto ? (
-          <p>
-            When the customer responds, add a different photo. The original
-            invoice and reporting date stay on this case.
-          </p>
-        ) : (
-          <p>{reviewNote?.detail || finding.reasons.join(" ")}</p>
-        )}
-        {part && status !== "Closed" && (
-          <div className="part">
-            {part.sku === "AAR-FL-01" ? (
-              <Image
-                className="thumb"
-                src="/products/leg.webp"
-                alt="Replacement leg"
-                width={48}
-                height={48}
-              />
-            ) : (
-              <span className="part-icon">
-                <Box />
-              </span>
-            )}
-            <div>
-              <strong>{part.name}</strong>
-              <small>{part.sku}</small>
-            </div>
-            <span className={available ? "stock" : "warn"}>
-              {available ? available + " in stock" : "Out of stock"}
-            </span>
-          </div>
-        )}
-        {part && (approved || eligible) && (
-          <div className="costs">
-            <div className="line">
-              Full replacement<span>{money(product.replacement_cost)}</span>
-            </div>
-            <div className="line">
-              Part replacement<span>{money(part.cost)}</span>
-            </div>
-            <div className="line saving">
-              <span>
-                <TrendingDown />
-                Estimated savings
-              </span>
-              <strong>{money(product.replacement_cost - part.cost)}</strong>
-            </div>
-          </div>
-        )}
-        {eligible && (
-          <button
-            className="primary wide"
-            disabled={!available}
-            onClick={() => setAction("approve")}
-          >
-            <Check />
-            Approve replacement
-          </button>
-        )}
-        {status === "Needs info" && (
-          <button className="primary wide" onClick={() => setAction("request")}>
-            <MessageCircleMore />
-            Prepare request
-          </button>
-        )}
-        {canRequestPhoto && (
-          <button
-            className="primary wide"
-            onClick={() => setAction("request_photo")}
-          >
-            <Camera /> Request new photo
-          </button>
-        )}
-        {awaitingPhoto && (
-          <button className="primary wide" onClick={addPhoto}>
-            <Camera /> Add new photo
-          </button>
-        )}
-        {(eligible || status === "Needs info" || status === "Waiting") && (
-          <button
-            className="secondary wide"
-            onClick={() => setAction("escalate")}
-          >
-            <ArrowUpRight />
-            Escalate
-          </button>
-        )}
-        {status === "Escalated" && (
-          <button className="secondary wide" onClick={() => setAction("close")}>
-            <ClipboardCheck />
-            Close after review
-          </button>
-        )}
-        {approved && (
-          <div className="success stamp">
-            <CheckCircle2 />
-            Stock reserved
-          </div>
-        )}
-        {eligible && !available && (
-          <p className="warn">
-            <TriangleAlert /> Stock changed. Escalate for sourcing.
-          </p>
-        )}
-      </section>
-      <section className="panel reply">
-        <div className="line">
+      {showPlan && part ? (
+        <PlanPanel
+          key={item.version}
+          item={item}
+          part={part}
+          unitCost={product.replacement_cost}
+          data={data}
+          update={update}
+          closeCase={() => setAction("close")}
+        />
+      ) : (
+        <section className="panel resolution">
+          <Wave />
           <h3>
-            <Mail />
-            Customer reply
+            <Sparkles />
+            {approved || status === "Closed" ? "Resolution" : "Recommendation"}
           </h3>
-          <div className="tools">
+          <h2>{title}</h2>
+          {approved || eligible ? (
+            <p>
+              {approved
+                ? "One part has been reserved for this order."
+                : "Covered by warranty. A single part can be replaced without a full product return."}
+            </p>
+          ) : awaitingPhoto ? (
+            <p>
+              When the customer responds, add a different photo. The original
+              invoice and reporting date stay on this case.
+            </p>
+          ) : (
+            <p>{reviewNote?.detail || finding.reasons.join(" ")}</p>
+          )}
+          {part && status !== "Closed" && (
+            <div className="part">
+              {part.sku === "AAR-FL-01" ? (
+                <Image
+                  className="thumb"
+                  src="/products/leg.webp"
+                  alt="Replacement leg"
+                  width={48}
+                  height={48}
+                />
+              ) : (
+                <span className="part-icon">
+                  <Box />
+                </span>
+              )}
+              <div>
+                <strong>{part.name}</strong>
+                <small>{part.sku}</small>
+              </div>
+              <span className={available ? "stock" : "warn"}>
+                {available ? available + " in stock" : "Out of stock"}
+              </span>
+            </div>
+          )}
+          {part && (approved || eligible) && (
+            <div className="costs">
+              <div className="line">
+                Full replacement<span>{money(product.replacement_cost)}</span>
+              </div>
+              <div className="line">
+                Part replacement<span>{money(part.cost)}</span>
+              </div>
+              <div className="line saving">
+                <span>
+                  <TrendingDown />
+                  Estimated savings
+                </span>
+                <strong>{money(product.replacement_cost - part.cost)}</strong>
+              </div>
+            </div>
+          )}
+          {eligible && (
             <button
-              className="icon"
-              aria-label="Edit reply"
-              title="Edit reply"
-              onClick={() => setAction("save_reply")}
+              className="primary wide"
+              disabled={!available}
+              onClick={() => setAction("approve")}
             >
-              <PencilLine />
+              <Check />
+              Approve replacement
             </button>
-            <CopyButton text={item.reply} />
+          )}
+          {status === "Needs info" && (
+            <button
+              className="primary wide"
+              onClick={() => setAction("request")}
+            >
+              <MessageCircleMore />
+              Prepare request
+            </button>
+          )}
+          {canRequestPhoto && (
+            <button
+              className="primary wide"
+              onClick={() => setAction("request_photo")}
+            >
+              <Camera /> Request new photo
+            </button>
+          )}
+          {awaitingPhoto && (
+            <button className="primary wide" onClick={addPhoto}>
+              <Camera /> Add new photo
+            </button>
+          )}
+          {(eligible || status === "Needs info" || status === "Waiting") && (
+            <button
+              className="secondary wide"
+              onClick={() => setAction("escalate")}
+            >
+              <ArrowUpRight />
+              Escalate
+            </button>
+          )}
+          {status === "Escalated" && (
+            <button
+              className="secondary wide"
+              onClick={() => setAction("close")}
+            >
+              <ClipboardCheck />
+              Close after review
+            </button>
+          )}
+          {approved && (
+            <div className="success stamp">
+              <CheckCircle2 />
+              Stock reserved
+            </div>
+          )}
+        </section>
+      )}
+      {eligible && !available ? (
+        <section className="panel reply">
+          <h3>
+            <Mail /> Customer reply
+          </h3>
+          <p>Stock changed. Recheck the case before offering a replacement.</p>
+        </section>
+      ) : (
+        <section className="panel reply">
+          <div className="line">
+            <h3>
+              <Mail />
+              Customer reply
+            </h3>
+            <div className="tools">
+              <button
+                className="icon"
+                aria-label="Edit reply"
+                title="Edit reply"
+                onClick={() => setAction("save_reply")}
+              >
+                <PencilLine />
+              </button>
+              <CopyButton text={item.reply} />
+            </div>
           </div>
-        </div>
-        <p>{item.reply}</p>
-        <small>
-          Draft only ·{" "}
-          {item.events.at(-1)?.title === "Reply edited"
-            ? "Edited by reviewer"
-            : awaitingPhoto
-              ? "Photo request"
-              : item.finding.writer}
-        </small>
-      </section>
+          <p>{item.reply}</p>
+          <small>
+            Draft only ·{" "}
+            {item.events.at(-1)?.title === "Reply edited"
+              ? "Edited by reviewer"
+              : awaitingPhoto
+                ? "Photo request"
+                : item.finding.writer}
+          </small>
+        </section>
+      )}
       {action && (
         <ActionDialog
           action={action}

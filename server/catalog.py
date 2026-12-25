@@ -203,6 +203,70 @@ CATALOG = {product.sku: product for product in PRODUCTS}
 
 
 @dataclass(frozen=True)
+class Substitute:
+    original: str
+    sku: str
+    name: str
+    cost: int
+    initial_stock: int
+    fit: str
+
+
+# Merchant-approved service parts. Similar names or photos cannot establish fit.
+SUBSTITUTES = (
+    Substitute(
+        "NOL-SC-01",
+        "NOL-SC-02",
+        "Revised seat cushion",
+        2650,
+        3,
+        "Same seat dimensions, fabric and shade. Fits either seat on the Nola sofa.",
+    ),
+    Substitute(
+        "LYN-HW-01",
+        "LYN-HW-04",
+        "Hardware kit with spare washers",
+        320,
+        2,
+        "Includes the matched Lynx assembly kit and two extra washers.",
+    ),
+    Substitute(
+        "LYN-HW-01",
+        "LYN-HW-03",
+        "Service hardware kit",
+        295,
+        4,
+        "Same fastener sizes and quantities as the Lynx assembly kit.",
+    ),
+    Substitute(
+        "AAR-FL-01",
+        "AAR-FL-03",
+        "Service front leg",
+        760,
+        2,
+        "Same height, finish and threaded fitting. Front positions only.",
+    ),
+    Substitute(
+        "ELM-PN-01",
+        "ELM-PN-03",
+        "Revised shelf panel",
+        1290,
+        2,
+        "Fits the adjustable Elma shelf pins. Excludes fixed shelves.",
+    ),
+)
+
+
+def service_stock() -> dict[str, int]:
+    """Opening balances for the fictional warehouse, including whole units."""
+    return {
+        **{p.sku: 1 for p in PRODUCTS},
+        **{part.sku: part.initial_stock for p in PRODUCTS for part in p.parts},
+        **{alt.sku: alt.initial_stock for alt in SUBSTITUTES},
+    }
+
+
+@dataclass(frozen=True)
 class Clause:
     ref: str
     title: str
@@ -237,4 +301,19 @@ STOCK = Clause(
     "Replacement stock",
     "Reserve one compatible part on approval. If unavailable, refer for sourcing before considering a full return.",
 )
-POLICIES = (PROOF, DAMAGE, MISSING, REVIEW, STOCK)
+COMPATIBLE = Clause(
+    "§4.2",
+    "Compatible replacements",
+    "When the original is unavailable, prefer the lowest cost in-stock service part certified for that exact component. A manager must approve the substitution.",
+)
+SOURCING = Clause(
+    "§4.3",
+    "Source the original",
+    "A reviewer may open a sourcing request for the original part. Reserve nothing and promise no delivery date until stock is confirmed.",
+)
+EXCHANGE = Clause(
+    "§4.4",
+    "Whole product exception",
+    "Only consider a whole unit if no compatible part is available. Document why the customer cannot wait for sourcing. A manager must approve the exchange.",
+)
+POLICIES = (PROOF, DAMAGE, MISSING, REVIEW, STOCK, COMPATIBLE, SOURCING, EXCHANGE)

@@ -1,5 +1,21 @@
 export type Status =
-  "In review" | "Needs info" | "Waiting" | "Escalated" | "Approved" | "Closed";
+  | "In review"
+  | "Needs info"
+  | "Waiting"
+  | "Escalated"
+  | "Approved"
+  | "Closed"
+  | "Sourcing"
+  | "Manager review";
+export type PlanOption = {
+  kind: "source" | "substitute" | "exchange";
+  sku: string;
+  name: string;
+  cost: number;
+  savings: number;
+  reason: string;
+  policy: string;
+};
 export type Part = { sku: string; name: string; cost: number; step: string };
 export type Product = {
   sku: string;
@@ -47,6 +63,8 @@ export type Case = {
   complaint: string;
   status: Status;
   sample: boolean;
+  proposal?: { option: PlanOption; note: string };
+  fulfillment?: PlanOption;
   photo_requested?: boolean;
   previous_photos?: {
     version: number;
@@ -77,6 +95,7 @@ export type Case = {
     reasons: string[];
     writer: string;
     photo_request?: string | null;
+    options?: PlanOption[];
   };
   reply: string;
   events: { title: string; detail: string; at: string }[];
@@ -85,6 +104,14 @@ export type Workspace = {
   catalog_size: number;
   products: Product[];
   inventory: Record<string, number>;
+  substitutes: {
+    original: string;
+    sku: string;
+    name: string;
+    cost: number;
+    fit: string;
+  }[];
+  manager_enabled: boolean;
   policies: { ref: string; title: string; text: string }[];
   cases: Case[];
   vision: boolean;

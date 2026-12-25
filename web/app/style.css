@@ -551,6 +551,14 @@ kbd {
   background: #ffeded;
   color: #bc4449;
 }
+.badge[data-status="Manager review"] {
+  color: #6245dc;
+  background: #efeaff;
+}
+.badge[data-status="Sourcing"] {
+  color: #23607e;
+  background: #e4f6fb;
+}
 
 /* Review workspace */
 .desk {
@@ -1897,4 +1905,99 @@ progress::-webkit-progress-value {
 button.photo-card:hover {
   border-color: var(--accent);
   cursor: zoom-in;
+}
+
+/* Replacement planning */
+.examples .tools {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.plan > .link {
+  display: flex;
+  margin: 14px auto 0;
+  font-size: 12px;
+}
+.plan-choice {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  font-weight: 400;
+}
+.plan-choice input {
+  position: absolute;
+  top: 15px;
+  left: 14px;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.plan-option {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  padding: 14px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.modal-body .plan-option {
+  margin: 0;
+}
+.plan-option > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.plan-choice .plan-option {
+  padding-left: 40px;
+}
+.plan-option .line {
+  font-size: 14px;
+}
+.plan-choice:hover .plan-option,
+.plan-choice input:checked + .plan-option {
+  border-color: var(--accent);
+}
+.plan-choice input:checked + .plan-option {
+  box-shadow: 0 0 0 1px var(--accent);
+  background: #fbfaff;
+}
+.plan-option p,
+.plan .plan-note {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.plan-note {
+  font-size: 13px;
+  padding: 12px 14px;
+  background: var(--wash);
+  border-radius: 9px;
+  margin: 12px 0;
+}
+.plan-note strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.option-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.preferred {
+  background: var(--soft);
+  color: var(--accent);
+  padding: 4px 7px;
+  border-radius: 6px;
 }

@@ -105,17 +105,30 @@ export function CaseForm({
     setSample(null);
   }
 
-  function example(kind: "hardware" | "mixup") {
-    const mixup = kind === "mixup";
-    setSample(mixup ? "mixup" : "invoice");
-    setName(mixup ? "Nina Shah" : "Aman Shah");
+  function example(kind: "hardware" | "mixup" | "shortage") {
+    const examples = {
+      hardware: [
+        "Aman Shah",
+        "LYN-02",
+        "I unpacked the desk this morning and the hardware kit is missing. Can you send the bolts separately?",
+      ],
+      mixup: [
+        "Nina Shah",
+        "AAR-01",
+        "The front right leg split when I unpacked the chair. Can you send a replacement leg?",
+      ],
+      shortage: [
+        "Sara Mehta",
+        "NOL-03",
+        "One seat cushion is missing from the sofa. Can you send a matching cushion without collecting the whole sofa?",
+      ],
+    };
+    const [customer, product, message] = examples[kind];
+    setSample(kind === "mixup" ? "mixup" : "invoice");
+    setName(customer);
     setOrder("ORD-" + Math.floor(100000 + Math.random() * 900000));
-    setChoice(mixup ? "AAR-01" : "LYN-02");
-    setText(
-      mixup
-        ? "The front right leg split when I unpacked the chair. Can you send a replacement leg?"
-        : "I unpacked the desk this morning and the hardware kit is missing. Can you send the bolts separately?",
-    );
+    setChoice(product);
+    setText(message);
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -177,6 +190,14 @@ export function CaseForm({
                   disabled={!!invoice || hasPhoto}
                 >
                   Load example
+                </button>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => example("shortage")}
+                  disabled={!!invoice || hasPhoto}
+                >
+                  Out of stock
                 </button>
                 {data.vision && (
                   <button

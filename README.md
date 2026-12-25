@@ -34,6 +34,7 @@ Open the [Test lab](http://127.0.0.1:8099/#test-lab) and choose **Run all 8 exam
 | Wrong order | Change the claim order to ORD-61234 | The invoice matches and the desk hardware kit is recommended. |
 | Two-item PDF | Run with the attached invoice | Two descriptions are extracted. The missing order SKU prevents approval. |
 | Conflicting SKUs | Remove the last SKU line | The conflicting values clear and the remaining SKU matches the desk. |
+| Out of stock | Change **Simulated stock** to **Whole products only**, then **No stock available** | A manager can consider exchanging the sofa in the first run. Only sourcing remains in the second. |
 | No damage photo | Run without a photo, then select **Cracked leg** and **Whole chair** in turn | With CLIP installed, the results are a photo request, a part recommendation and specialist review, respectively. |
 
 Edit any example and choose **Run test** to try your own fictional complaint, invoice or photo. An uploaded invoice takes precedence over the text. **Reset** restores the selected example. Use **New case** in the inbox only when you want a record saved.
@@ -47,6 +48,20 @@ In **Test lab**, choose a **Photo example** and press **Run test**. Try **Wrong 
 For an imported catalog, choose **Scan invoice**, upload a sample invoice, pick a matched SKU and select **Customer photo → Compare photo**. The lab sends the SKU and image to the local `POST /api/lab/photo` endpoint. This preview does not create a case or reserve stock. Saved cases also show the closest available catalog view. Merchant warranty and stock decisions still require specialist review.
 
 The local defect classifier compares a wider view with a central crop to distinguish breaks, scratches, dents and intact furniture. If it disagrees with the text prompts, the claim goes to a reviewer. See the [photo evaluation and limits](docs/vision.md) and [comparison screenshot](docs/photo-comparison.png).
+
+## Resolve a shortage
+
+Choose **New case → Out of stock → Investigate case**. Sara received a sofa with one missing seat cushion. The original is unavailable. The revised cushion costs ₹2,650 and fits either seat. Replacing the sofa costs ₹28,990. The estimated difference is ₹26,340 for this fictional order.
+
+![Comparing a compatible cushion with sourcing the original](docs/resolution-plan.png)
+
+1. Choose **Compatible part** and **Request manager approval**. Record why the proposed SKU fits. The case enters the manager queue without holding stock.
+2. Open **Manager review** from the inbox filter. Check the proposal and enter a decision note and manager code. **Approve and reserve** takes one revised cushion from inventory. **Return for revision** keeps the claim open and reserves nothing.
+3. Open **History** for the reasons, SKU and policy reference. **Inventory** shows the remaining units. **Insights** uses the cost of the item actually reserved.
+
+To enable manager decisions, set `RESOLVEIQ_MANAGER_CODE` to a private, random ASCII value in the server environment before starting Uvicorn. The server rejects manager decisions when the setting is empty. This shared code is a local demo control. It does not identify individual people. See the [setup, approval rules and edge cases](docs/resolution-planning.md).
+
+For a repeatable demo without changing the inbox, use **Test lab → Out of stock**. Try the different stock settings and run the test again.
 
 ## Walk through a photo mix-up
 
@@ -118,7 +133,7 @@ For training, [the training script](training/train_invoice_items.py) expects a d
 - [RapidOCR and PDF extraction](server/invoice.py) read supplied documents. Matching the order and SKU checks consistency. It cannot prove an invoice is authentic.
 - [Local CLIP](server/vision.py) ranks evidence descriptions and compares the image with the selected SKU’s reference views. Weak evidence and conflicting photos go to a specialist. A reviewer checks the actual part and cause. Without the model, new uploads need manual review and the seed split uses a labeled fixture.
 - [MiniLM](server/retrieval.py) searches the selected product’s assembly steps when a part name is missing. A semantic suggestion is a lead for a specialist. It cannot authorize a reservation.
-- [The case store](server/store.py) checks the case version, prevents duplicate reservations for an order and part, and decrements stock atomically. Before approving an older pending recommendation, it rechecks the complaint and original invoice using the original reporting date. An invalid recommendation must be escalated. History records the decision, notes and draft edits.
+- [The resolution planner](server/resolutions.py) rechecks the evidence and stock against the proposal. The [case store](server/store.py) checks the case version, prevents duplicate reservations for an order and part, and decrements stock atomically. Before approving an older pending recommendation, it rechecks the complaint and original invoice using the original reporting date. An invalid recommendation must be escalated. History records the decision, notes and draft edits.
 
 The default response writer is a local template. To opt into generated wording, set both `OPENAI_API_KEY` and `RESOLVEIQ_DRAFT_MODEL` in the server environment. The writer sends selected reference excerpts and a draft body to the OpenAI Responses API. This can incur charges. Its output is editable and has no inventory permissions. A timeout leaves the template in place.
 

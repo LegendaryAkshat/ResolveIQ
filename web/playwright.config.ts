@@ -20,6 +20,7 @@ export default defineConfig({
       RESOLVEIQ_DB: "web/test-results/workspace.sqlite3",
       RESOLVEIQ_CATALOG: "tests/fixtures/catalog",
       RESOLVEIQ_DRAFT_MODEL: "",
+      RESOLVEIQ_MANAGER_CODE: "playwright-only",
     },
     url: "http://127.0.0.1:8107/api/workspace",
     timeout: 60_000,

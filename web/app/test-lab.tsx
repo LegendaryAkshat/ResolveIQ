@@ -15,6 +15,7 @@ import {
 import { money, productImage, type Invoice, type Workspace } from "./data";
 import { MerchantComparison, PhotoComparison } from "./photo-comparison";
 import { Investigation } from "./evidence";
+import { OptionCard } from "./plan";
 import {
   InvoiceComparison,
   InvoiceItems,
@@ -313,7 +314,13 @@ export function TestLab({ data }: { data: Workspace }) {
               <strong>
                 {edited ? "Ready to investigate" : "Expected result"}
               </strong>
-              <h2>{edited ? "Custom claim" : outcome[selected.expected]}</h2>
+              <h2>
+                {edited
+                  ? "Custom claim"
+                  : selected.name === "Out of stock"
+                    ? "Compare replacements"
+                    : outcome[selected.expected]}
+              </h2>
               <p>
                 {edited
                   ? "Run this test to check the invoice, policy and stock for your changes."
@@ -356,6 +363,19 @@ function ClaimFields({
               {p.name} · {p.sku}
             </option>
           ))}
+        </select>
+      </label>
+      <label>
+        Simulated stock
+        <select
+          value={input.stockMode ?? "catalog"}
+          onChange={(e) => change({ stockMode: e.target.value })}
+        >
+          <option value="catalog">Sample warehouse</option>
+          <option value="restocked">Original parts restocked</option>
+          <option value="service">Original parts unavailable</option>
+          <option value="unit">Whole products only</option>
+          <option value="empty">No stock available</option>
         </select>
       </label>
       <div className="pair">
@@ -510,12 +530,23 @@ function LabResult({
               </small>
             ))}
         </div>
-        <h2>{outcome[result.finding.outcome]}</h2>
+        <h2>
+          {result.finding.options?.length
+            ? "Compare replacements"
+            : outcome[result.finding.outcome]}
+        </h2>
         {result.finding.reasons
           .filter((reason) => !upload || reason !== result.photo.detail)
           .map((reason) => (
             <p key={reason}>{reason}</p>
           ))}
+        {result.finding.options?.map((option, index) => (
+          <OptionCard
+            key={option.sku}
+            option={option}
+            recommended={index === 0}
+          />
+        ))}
         {result.finding.outcome === "replace" && (
           <PartCost
             data={data}
