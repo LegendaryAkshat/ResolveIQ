@@ -127,3 +127,22 @@ class PlanAction(BaseModel):
     version: int = Field(ge=1)
     sku: str | None = Field(default=None, min_length=1, max_length=40)
     note: str = Field(default="", max_length=1000)
+
+
+class SupplierUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    version: int = Field(ge=1)
+    action: Literal["confirm", "delay", "follow_up", "unavailable", "cancel"]
+    note: str = Field(min_length=1, max_length=1000)
+    eta: date | None = None
+
+
+class StockReceipt(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    version: int = Field(ge=1)
+    action: Literal["receive"]
+    note: str = Field(min_length=1, max_length=1000)
+    reference: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9/-]{2,39}$")
+    quantity: int = Field(strict=True, ge=1, le=1000)

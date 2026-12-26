@@ -63,6 +63,17 @@ export type Case = {
   complaint: string;
   status: Status;
   sample: boolean;
+  supply?: {
+    reference: string;
+    supplier: string;
+    sku: string;
+    state: string;
+    requested_at: string;
+    eta: string | null;
+    follow_up_at: string | null;
+    last_note?: string;
+    delivery?: string;
+  };
   proposal?: { option: PlanOption; note: string };
   fulfillment?: PlanOption;
   photo_requested?: boolean;
@@ -100,7 +111,23 @@ export type Case = {
   reply: string;
   events: { title: string; detail: string; at: string }[];
 };
+export type Service = {
+  priority: "Normal" | "High" | "Urgent" | "Done";
+  target: string;
+  due?: string;
+  next?: string;
+  reason?: string;
+  overdue: boolean;
+  manager: boolean;
+  completed?: string;
+  duration?: number;
+  on_time?: boolean;
+  opened_day: string;
+  resolved_day?: string;
+  savings: number;
+};
 export type Workspace = {
+  operations: { as_of: string; today: string; cases: Record<number, Service> };
   catalog_size: number;
   products: Product[];
   inventory: Record<string, number>;

@@ -51,21 +51,27 @@ export function Dialog({
   );
 }
 
-export function CopyButton({ text }: { text: string }) {
-  const [state, setState] = useState("Copy reply");
+export function CopyButton({
+  text,
+  label = "Copy reply",
+}: {
+  text: string;
+  label?: string;
+}) {
+  const [state, setState] = useState(label);
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
       setState("Copied");
     } catch {
-      setState("Select the reply to copy it manually");
+      setState("Select the text to copy it manually");
     }
-    setTimeout(() => setState("Copy reply"), 2500);
+    setTimeout(() => setState(label), 2500);
   }
   return (
     <button className="icon" title={state} aria-label={state} onClick={copy}>
       {state === "Copied" ? <Check className="success" /> : <Copy />}
-      {state !== "Copy reply" && (
+      {state !== label && (
         <span className="tip" role="status">
           {state}
         </span>

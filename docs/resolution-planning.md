@@ -22,7 +22,7 @@ Open **New case → Out of stock → Investigate case**. The fictional order inc
 | The invoice, component, coverage or required photo needs review | Resolve the evidence issue or escalate | None |
 | The original part is in stock | Use ordinary approval under §4.1 | Reserve one original part |
 | A compatible part is available | Record the reason and send it for manager approval under §4.2 | Reserve one substitute only after approval |
-| The customer prefers the original | Start sourcing under §4.3, contact the supplier separately, then recheck stock | None until the original is available and approved |
+| The customer prefers the original | Start sourcing under §4.3, contact the supplier separately and track the reply. A manager records any delivery. | None until the original is available and approved |
 | No original or compatible part is available but a whole unit is in stock | Document why waiting is unsuitable. Request a manager exception under §4.4 | Reserve one whole unit only after approval |
 | The warehouse has no suitable stock | Start sourcing | None |
 
@@ -40,7 +40,7 @@ Open **Cases → Filter cases → Manager review**. The reviewer’s note and th
 
 The [decision endpoint](../server/resolutions.py) accepts only a case version, action, reason and, for a proposal, a SKU. For manager decisions it also requires the code in a request header. The [store](../server/store.py) checks the case version under a write lock. Reserving the proposed SKU and recording the decision happen together. A substitute uses the original part as the duplicate-claim key. A whole-unit reservation conflicts with every part of that product on the same order.
 
-The manager code is a shared local demo credential. It cannot establish who made a decision. Use fictional data on loopback. Supplier contact, stock receipts, delivery, customer messaging and external order verification remain outside this demo.
+The manager code is a shared local demo credential. It cannot establish who made a decision. Use fictional data on loopback. The [supplier tracker](operations.md) records replies and stock receipts manually. Supplier contact, shipping, customer messaging and external order verification remain outside this demo.
 
 ## Reproduce the checks
 

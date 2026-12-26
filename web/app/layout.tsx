@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./operations.css";
 
 export const metadata: Metadata = {
   title: "ResolveIQ · After-sales workspace",

@@ -11,14 +11,29 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import resolutions, store, vision
+from . import operations, resolutions, sourcing, store, vision
 from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
-from .models import Action, Claim, Invoice, Photo, PlanAction, TestResult
+from .models import (
+    Action,
+    Claim,
+    Invoice,
+    Photo,
+    PlanAction,
+    StockReceipt,
+    SupplierUpdate,
+    TestResult,
+)
 from .product_index import catalog
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
+
+
+def require_manager(code: str) -> None:
+    expected = os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()
+    if not expected or not hmac.compare_digest(code.encode(), expected.encode()):
+        raise HTTPException(403, "A valid manager code is required.")
 
 
 def read_upload(upload: UploadFile) -> bytes:
@@ -44,11 +59,12 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         return FileResponse(photo, media_type="image/jpeg", headers={"Cache-Control": "private"})
 
     @app.get("/api/workspace")
-    def workspace():
+    def workspace(include_operations: bool = False):
         with store.connection(path) as db:
             db.execute("BEGIN")
-            return {
-                "cases": store.cases(db),
+            cases = store.cases(db)
+            result = {
+                "cases": cases,
                 "inventory": store.inventory(db),
                 "products": [asdict(p) for p in PRODUCTS],
                 "substitutes": [asdict(alt) for alt in SUBSTITUTES],
@@ -57,6 +73,12 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
                 "vision": vision.ready(),
                 "catalog_size": len(catalog().products),
             }
+            if include_operations:
+                for case in cases:
+                    if case["status"] == "Sourcing":
+                        sourcing.active_request(case["id"], case)
+                result["operations"] = operations.snapshot(cases, store.now())
+            return result
 
     @app.post("/api/invoices/extract")
     def preview_invoice(invoice: UploadFile, response: Response) -> Invoice:
@@ -173,9 +195,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
     @app.post("/api/cases/{case_id}/plan")
     def decide(case_id: int, action: PlanAction, x_manager_code: Annotated[str, Header()] = ""):
         if action.action in {"approve", "decline"}:
-            expected = os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()
-            if not expected or not hmac.compare_digest(x_manager_code.encode(), expected.encode()):
-                raise HTTPException(403, "A valid manager code is required.")
+            require_manager(x_manager_code)
         try:
             with store.connection(path) as db:
                 return resolutions.decide(db, case_id, action)
@@ -183,6 +203,24 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             raise HTTPException(404, "Case not found.") from exc
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/supplier")
+    def supplier(
+        case_id: int,
+        action: SupplierUpdate | StockReceipt,
+        x_manager_code: Annotated[str, Header()] = "",
+    ):
+        if isinstance(action, StockReceipt):
+            require_manager(x_manager_code)
+        try:
+            with store.connection(path) as db:
+                return sourcing.update(db, case_id, action)
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.get("/api/cases/{case_id}/photos/{version}")
     def previous_photo(case_id: int, version: int):

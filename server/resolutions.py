@@ -3,7 +3,7 @@
 import sqlite3
 from datetime import datetime
 
-from . import store
+from . import sourcing, store
 from .catalog import CATALOG
 from .investigation import investigate
 from .models import Claim, Option, Photo, PlanAction
@@ -44,7 +44,9 @@ def check_action(record: dict, action: PlanAction) -> None:
         raise Conflict("Choose a replacement only when submitting a proposal.")
 
 
-def decide(db: sqlite3.Connection, case_id: int, action: PlanAction) -> dict:
+def decide(
+    db: sqlite3.Connection, case_id: int, action: PlanAction, *, at: datetime | None = None
+) -> dict:
     record = store.get_case(db, case_id)
     check_action(record, action)
     status, prior = record["status"], record["finding"]
@@ -66,18 +68,29 @@ def decide(db: sqlite3.Connection, case_id: int, action: PlanAction) -> dict:
     customer = claim.customer.split()[0]
     product = CATALOG[claim.product]
     detail = action.note
+    at = at or store.now()
     reply = finding.reply
     next_status = store.STATUS[finding.outcome]
     if action.action == "refresh":
         if status == "In review" and finding.outcome == "replace":
             raise Conflict("The original part is still available. Refresh the workspace.")
         title = "Stock rechecked"
+        if status == "Sourcing":
+            supply = sourcing.active_request(case_id, record)
+            if finding.options:
+                next_status = "Sourcing"
+                reply = record["reply"]
+            else:
+                supply.update(state="Rechecked", follow_up_at=None)
         detail = f"{finding.part} · {status} → {next_status}. {finding.checks[-1].detail}"
     elif action.action == "source":
         if not any(o.kind == "source" for o in finding.options):
             raise Conflict("Sourcing is no longer appropriate. Recheck stock.")
+        store.check_order(db, case_id, record, finding.part)
+        supply = sourcing.request(case_id, record, at)
+        record["supply"] = supply
         next_status, title = "Sourcing", "Sourcing requested"
-        detail = f"{finding.part} · {action.note}"
+        detail = f"{supply['reference']} · {supply['supplier']} · {finding.part} · {action.note}"
         reply = (
             f"Hi {customer}, we’re checking availability of the original part for order "
             f"{claim.order}. We’ll update you once we have a confirmed date."
@@ -119,7 +132,7 @@ def decide(db: sqlite3.Connection, case_id: int, action: PlanAction) -> dict:
                 "Manager declined proposal" if action.action == "decline" else "Proposal withdrawn"
             )
 
-    if finding.issue == "Damage" and reply != finding.reply:
+    if finding.issue == "Damage" and reply != finding.reply and action.action != "refresh":
         reply += " Please avoid using the item until the issue is resolved."
     record.update(
         status=next_status,
@@ -129,5 +142,5 @@ def decide(db: sqlite3.Connection, case_id: int, action: PlanAction) -> dict:
         checks_version=store.CHECKS_VERSION,
         reply=reply,
     )
-    record["events"].append(store.event(title, detail, store.now()))
+    record["events"].append(store.event(title, detail, at))
     return store.save_case(db, case_id, record)

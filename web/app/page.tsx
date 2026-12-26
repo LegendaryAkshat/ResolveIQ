@@ -33,6 +33,8 @@ import { CaseForm } from "./new-case";
 import { Complaint, Investigation, Timeline } from "./evidence";
 import { Resolution } from "./resolution";
 import { Resources } from "./resources";
+import { Insights } from "./insights";
+import { ServiceStatus } from "./service";
 import { TestLab } from "./test-lab";
 import { PhotoFollowUp } from "./photo-follow-up";
 import { Badge, Dialog } from "./shared";
@@ -66,11 +68,11 @@ export default function Home() {
   }, []);
   useEffect(() => {
     let active = true;
-    api<Workspace>("workspace")
+    api<Workspace>("workspace?include_operations=true")
       .then((result) => {
         if (active) {
           setData(result);
-          setNow(Date.now());
+          setNow(Date.parse(result.operations.as_of));
           setError("");
         }
       })
@@ -78,7 +80,10 @@ export default function Home() {
         if (active)
           setError("Couldn’t load your workspace. Check the API connection.");
       });
-    const timer = setInterval(() => setNow(Date.now()), 30000);
+    const timer = setInterval(() => {
+      if (!document.hidden && !document.querySelector("dialog[open]"))
+        setRefresh((n) => n + 1);
+    }, 30000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -121,6 +126,7 @@ export default function Home() {
       previous ? { ...previous, cases: [added, ...previous.cases] } : previous,
     );
     setNow(Date.now());
+    setRefresh((n) => n + 1);
     choose(added);
     close();
   }
@@ -273,6 +279,10 @@ export default function Home() {
                     {ago(item.created, now)}
                   </span>
                 </div>
+                <ServiceStatus
+                  service={data.operations.cases[item.id]}
+                  now={now}
+                />
                 <div className="columns">
                   <div className="stack">
                     <Complaint
@@ -304,6 +314,14 @@ export default function Home() {
         </div>
       ) : page === "Test lab" ? (
         <TestLab data={data} />
+      ) : page === "Insights" ? (
+        <Insights
+          data={data}
+          open={(target) => {
+            setPage("Cases");
+            choose(target);
+          }}
+        />
       ) : (
         <Resources key={page} page={page} data={data} />
       )}

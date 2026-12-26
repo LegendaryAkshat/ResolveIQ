@@ -1,13 +1,12 @@
 import Image from "next/image";
 import { useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
-import { money, productFor, type Workspace } from "./data";
+import { money, type Workspace } from "./data";
 
 export function Resources({ data, page }: { data: Workspace; page: string }) {
   const [query, setQuery] = useState("");
   const match = (value: string) =>
     value.toLowerCase().includes(query.toLowerCase().trim());
-  if (page === "Insights") return <Insights data={data} />;
   const inventory = page === "Inventory";
   const sku = query.trim().toUpperCase();
   const exactPart =
@@ -133,70 +132,6 @@ export function Resources({ data, page }: { data: Workspace; page: string }) {
           </section>
         </>
       )}
-    </main>
-  );
-}
-
-function Insights({ data }: { data: Workspace }) {
-  const [include, setInclude] = useState(true);
-  const cases = data.cases.filter((c) => include || !c.sample);
-  const products = new Map(data.products.map((p) => [p.sku, p]));
-  for (const item of cases) {
-    if (!products.has(item.product))
-      products.set(item.product, productFor(data, item));
-  }
-  const approved = cases.filter((c) => c.status === "Approved");
-  const savings = approved.reduce((sum, item) => {
-    if (item.fulfillment) return sum + item.fulfillment.savings;
-    const product = productFor(data, item);
-    return (
-      sum +
-      product.replacement_cost -
-      product.parts.find((p) => p.sku === item.finding.part)!.cost
-    );
-  }, 0);
-  return (
-    <main className="resource">
-      <div className="line">
-        <h1>Insights</h1>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={include}
-            onChange={(e) => setInclude(e.target.checked)}
-          />{" "}
-          Include sample cases
-        </label>
-      </div>
-      <div className="metrics">
-        <section className="panel">
-          Total cases<h1>{cases.length}</h1>
-        </section>
-        <section className="panel">
-          Approved replacements<h1>{approved.length}</h1>
-        </section>
-        <section className="panel">
-          Estimated savings<h1 className="success">{money(savings)}</h1>
-        </section>
-      </div>
-      <section className="panel">
-        <h2>Case volume by product</h2>
-        {Array.from(products.values()).map((p) => {
-          const count = cases.filter((c) => c.product === p.sku).length;
-          return (
-            <div className="volume" key={p.sku}>
-              <span>{p.name}</span>
-              <progress value={count} max={cases.length || 1} />
-              <strong>{count}</strong>
-            </div>
-          );
-        })}
-      </section>
-      <p>
-        Estimated savings compare the catalogue costs of a full replacement and
-        the item actually reserved, including delivery. Whole product exchanges
-        count as zero savings. Estimates exclude labor and actual returns.
-      </p>
     </main>
   );
 }

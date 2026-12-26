@@ -27,6 +27,7 @@ from .catalog import (
     Product,
 )
 from .models import Check, Claim, Finding, Invoice, Option, Photo
+from .operations import SAFETY
 from .retrieval import suggest_part
 
 DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s)?|wobbly|bent|shattered|ripped)\b"
@@ -38,7 +39,7 @@ MISSING_DISPUTED = (
     r"already received|all present|weren['’]t)\b"
 )
 REVIEW_WORDS = (
-    r"\b(accident\w*|dropped|misuse|spilled|injur\w*|hurt|collapsed|unsafe|fire|burn\w*|"
+    r"\b(accident\w*|dropped|misuse|spilled|"
     r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
 )
 NEGATED_ISSUE = (
@@ -117,7 +118,12 @@ def identify(state: State) -> dict:
     unclear_missing = missing and part is not None and not reported_missing(text, part)
     if unclear_missing:
         part = None
-    clear = bool(part and issue != "Unclear" and not re.search(REVIEW_WORDS, text))
+    clear = bool(
+        part
+        and issue != "Unclear"
+        and not SAFETY.search(text)
+        and not re.search(REVIEW_WORDS, text)
+    )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     guide = part.step if part else "Confirm the component and quantity against the parts list."
     if negated:

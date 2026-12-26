@@ -63,6 +63,14 @@ To enable manager decisions, set `RESOLVEIQ_MANAGER_CODE` to a private, random A
 
 For a repeatable demo without changing the inbox, use **Test lab → Out of stock**. Try the different stock settings and run the test again.
 
+## Follow a delayed part
+
+Choose **Source original → Start sourcing** to create a request for the missing cushion. Copy the supplier inquiry, record an expected date or delay, then use **Priority first** to see which customer needs a follow-up. A manager can record a delivery. The reviewer still checks the claim before reserving stock.
+
+Open **Insights** to see overdue work, approval requests, decision times and estimated savings. Select a day, damaged part or product to inspect the cases behind the count. The [operations walkthrough](docs/operations.md) includes a separate 25-case demo and the service targets used for prioritization.
+
+![Operations dashboard with case activity and the open queue](docs/operations.png)
+
 ## Walk through a photo mix-up
 
 With the local photo model installed, choose **New case → Photo mix-up → Investigate case**. Nina reports a split chair leg but attaches a photo of a sofa. The matching invoice alone cannot authorize a replacement.

@@ -12,6 +12,7 @@ import {
   type Workspace,
 } from "./data";
 import { Badge } from "./shared";
+import { byPriority } from "./service";
 
 function ProductThumbnail({ product }: { product: Product }) {
   const src = productImage(product);
@@ -33,9 +34,11 @@ function ProductThumbnail({ product }: { product: Product }) {
   );
 }
 
-type Filter = "All cases" | Status;
+type Filter = "All cases" | "Manager attention" | "Overdue" | Status;
 const filters: Filter[] = [
   "All cases",
+  "Manager attention",
+  "Overdue",
   "In review",
   "Manager review",
   "Sourcing",
@@ -63,6 +66,9 @@ export function Inbox({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("All cases");
   const [open, setOpen] = useState(false);
+  const [priorityFirst, setPriorityFirst] = useState(false);
+  const service = data.operations.cases;
+  const overdue = data.cases.filter((c) => service[c.id]?.overdue).length;
   const pending = data.cases.filter(
     (item) => item.status === "Manager review",
   ).length;
@@ -74,12 +80,21 @@ export function Inbox({
       item.finding.title,
       productFor(data, item).name,
       item.product,
+      item.supply?.supplier,
+      item.supply?.reference,
+      item.finding.part,
     ].join(" ");
     return (
-      (filter === "All cases" || item.status === filter) &&
+      (filter === "All cases" ||
+        item.status === filter ||
+        (filter === "Manager attention" && service[item.id]?.manager) ||
+        (filter === "Overdue" && service[item.id]?.overdue)) &&
       haystack.toLowerCase().includes(search.trim().toLowerCase())
     );
   });
+  if (priorityFirst || filter === "Manager attention" || filter === "Overdue") {
+    shown.sort(byPriority(service));
+  }
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
       if (
@@ -152,6 +167,26 @@ export function Inbox({
             )}
           </div>
         </div>
+        <div className="inbox-priority">
+          <button
+            className="priority-toggle"
+            aria-pressed={priorityFirst}
+            onClick={() => setPriorityFirst(!priorityFirst)}
+          >
+            Priority first
+          </button>
+          {overdue > 0 && (
+            <button
+              className="late-link"
+              onClick={() => {
+                setFilter("Overdue");
+                setSearch("");
+              }}
+            >
+              {overdue} overdue
+            </button>
+          )}
+        </div>
         {filter === "All cases" && pending > 0 && (
           <button
             className="chip"
@@ -187,7 +222,19 @@ export function Inbox({
               <span className="case-label">
                 {caseNumber(item.id)} <b>·</b> {item.customer}
               </span>
-              <Badge status={item.status} />
+              <span className="case-flags">
+                <Badge status={item.status} />
+                {service[item.id]?.due && (
+                  <span
+                    className="priority-label"
+                    data-level={service[item.id].priority}
+                  >
+                    {service[item.id].overdue
+                      ? "Overdue"
+                      : service[item.id].priority}
+                  </span>
+                )}
+              </span>
             </span>
           </button>
         ))}

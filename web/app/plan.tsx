@@ -18,6 +18,7 @@ import {
   type Workspace,
 } from "./data";
 import { Dialog } from "./shared";
+import { SupplierTracker } from "./supplier";
 
 const labels = {
   propose: "Request manager approval",
@@ -264,10 +265,7 @@ export function PlanPanel({
         </p>
       )}
       {sourcing ? (
-        <p className="plan-note">
-          No stock reserved. Follow up with the supplier, then recheck the case
-          to see current options.
-        </p>
+        <SupplierTracker item={item} data={data} update={update} />
       ) : pending || approved ? (
         <OptionCard
           option={selected}

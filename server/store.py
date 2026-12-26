@@ -15,7 +15,7 @@ from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUS = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}
-CHECKS_VERSION = 3  # Recheck older component decisions before reserving stock.
+CHECKS_VERSION = 4  # Recheck pending cases for additional safety indicators.
 
 
 class Conflict(Exception):
@@ -196,12 +196,8 @@ def add_evidence(
     return save_case(db, case_id, record)
 
 
-def reserve(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
-    """Charge the actual SKU, but prevent a second claim for the original part.
-
-    A whole-unit reservation also conflicts with every part of that product.
-    The caller holds the SQLite write lock through the case update.
-    """
+def check_order(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
+    """Under the write lock, guard the original part across sourcing and reservations."""
     product = CATALOG[record["product"]]
     original = record["finding"]["part"]
     existing = {
@@ -212,7 +208,20 @@ def reserve(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> Non
         raise Conflict("This order already has a reservation for that part.")
     if sku == product.sku and any(p.sku in existing for p in product.parts):
         raise Conflict("This order already has a part reserved for this product.")
-    key = product.sku if sku == product.sku else original
+    other = db.execute(
+        """SELECT 1 FROM cases WHERE id <> ? AND json_extract(record, '$.status') = 'Sourcing'
+           AND json_extract(record, '$.order') = ? AND json_extract(record, '$.product') = ?
+           AND (? OR json_extract(record, '$.finding.part') = ?) LIMIT 1""",
+        (case_id, record["order"], product.sku, sku == product.sku, original),
+    ).fetchone()
+    if other:
+        raise Conflict("This order already has an open sourcing request for that part.")
+
+
+def reserve(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
+    """Charge the actual SKU while protecting the original order and part."""
+    check_order(db, case_id, record, sku)
+    key = sku if sku == record["product"] else record["finding"]["part"]
     db.execute("INSERT INTO reservations VALUES(?, ?, ?)", (record["order"], key, case_id))
     updated = db.execute("UPDATE inventory SET units=units-1 WHERE sku=? AND units>0", (sku,))
     if updated.rowcount != 1:
@@ -304,6 +313,12 @@ def initialize(path: Path, seed: bool) -> None:
             );
             CREATE TABLE IF NOT EXISTS reservations (
                 order_id TEXT, sku TEXT, case_id INTEGER UNIQUE, PRIMARY KEY(order_id, sku)
+            );
+            CREATE TABLE IF NOT EXISTS stock_receipts (
+                reference TEXT NOT NULL, sku TEXT NOT NULL,
+                quantity INTEGER NOT NULL CHECK (quantity > 0),
+                received_at TEXT NOT NULL, case_id INTEGER NOT NULL,
+                PRIMARY KEY (reference, sku)
             );
         """)
         db.execute("BEGIN IMMEDIATE")
