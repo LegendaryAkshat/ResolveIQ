@@ -81,6 +81,35 @@ class Check(BaseModel):
     passed: bool
     source: str
     evidence: str
+    guide_ref: str | None = None
+
+
+class Source(BaseModel):
+    ref: str
+    title: str
+    text: str
+    product: str | None = None
+
+
+class KnowledgeQuery(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    question: str = Field(min_length=2, max_length=500)
+    product: str | None = None
+
+
+class EvidenceStep(BaseModel):
+    stage: str
+    confidence: Literal["High", "Moderate", "Low", "Unrated"]
+    basis: str
+    refs: list[str]
+
+
+class EvidenceReport(BaseModel):
+    summary: str
+    conflicts: list[str]
+    steps: list[EvidenceStep]
+    sources: list[Source]
+    method: str
 
 
 class Option(BaseModel):
@@ -104,6 +133,7 @@ class Finding(BaseModel):
     writer: str = "Local template"
     photo_request: str | None = None
     options: list[Option] = Field(default_factory=list)
+    report: EvidenceReport | None = None
 
 
 class TestResult(BaseModel):

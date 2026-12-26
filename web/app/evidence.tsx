@@ -20,6 +20,7 @@ import {
 } from "./data";
 import { InvoiceItems } from "./invoice-items";
 import { Dialog } from "./shared";
+import { Citations } from "./citations";
 
 export function Complaint({
   item,
@@ -286,6 +287,8 @@ export function Investigation({
   item: Pick<Case, "finding" | "photo">;
 }) {
   const checks = item.finding.checks;
+  const report = item.finding.report;
+  const decision = report?.steps.at(-1);
   const passed = checks.filter((c) => c.passed).length;
   return (
     <section className="panel checks">
@@ -298,38 +301,100 @@ export function Investigation({
           {passed} of {checks.length} checks passed
         </small>
       </div>
-      {checks.map((check) => (
-        <details key={check.title}>
-          <summary>
-            {check.passed ? (
-              <span className="check">
-                <Check />
-              </span>
-            ) : (
-              <TriangleAlert className="warn" />
-            )}
-            <strong>{check.title}</strong>
-            {check.passed && (
-              <small className="check-value">{check.summary}</small>
-            )}
-            <ChevronRight className="arrow" />
-          </summary>
-          <div className="source">
-            <p>{check.detail}</p>
-            {check.source === "Photo evidence" &&
-              !item.photo.signal &&
-              item.photo.score != null && (
-                <p>
-                  CLIP damage score {(item.photo.score * 100).toFixed(1)}%
-                  relative to three candidate descriptions. This score does not
-                  establish the cause.
-                </p>
-              )}
-            <strong>{check.source}</strong>
-            <p>{check.evidence}</p>
-          </div>
-        </details>
-      ))}
+      {report && decision && (
+        <div
+          className="finding-note"
+          data-conflict={report.conflicts.length > 0}
+        >
+          <strong>
+            {report.conflicts.length
+              ? "Conflicting evidence"
+              : "Investigation summary"}
+          </strong>
+          {report.conflicts.length ? (
+            <ul>
+              {report.conflicts.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          ) : (
+            <p>{report.summary}</p>
+          )}
+          <Citations sources={report.sources} refs={decision.refs} />
+        </div>
+      )}
+      <ol className="trace" aria-label="Investigation timeline">
+        {checks.map((check, index) => {
+          const step = report?.steps[index];
+          return (
+            <li key={check.title}>
+              <details>
+                <summary>
+                  {check.passed ? (
+                    <span className="check">
+                      <Check />
+                    </span>
+                  ) : (
+                    <TriangleAlert className="warn" />
+                  )}
+                  <div className="stage-title">
+                    <strong>{check.title}</strong>
+                    {step && (
+                      <small>
+                        {step.stage} ·{" "}
+                        {step.confidence === "Unrated"
+                          ? "Unrated"
+                          : step.confidence + " confidence"}
+                      </small>
+                    )}
+                  </div>
+                  {check.passed && (
+                    <small className="check-value">{check.summary}</small>
+                  )}
+                  <ChevronRight className="arrow" />
+                </summary>
+                <div className="source">
+                  <p>{check.detail}</p>
+                  {step && <p className="basis">{step.basis}</p>}
+                  {check.source === "Photo evidence" &&
+                    !item.photo.signal &&
+                    item.photo.score != null && (
+                      <p>
+                        CLIP damage score {(item.photo.score * 100).toFixed(1)}%
+                        relative to three candidate descriptions. This score
+                        does not establish the cause.
+                      </p>
+                    )}
+                  <strong>{check.source}</strong>
+                  <p>{check.evidence}</p>
+                  {report && step && (
+                    <Citations sources={report.sources} refs={step.refs} />
+                  )}
+                </div>
+              </details>
+            </li>
+          );
+        })}
+        {decision && report && (
+          <li className="trace-end">
+            <span className="end-point">
+              <ScanSearch />
+            </span>
+            <div>
+              <strong>Decision · {decision.confidence} confidence</strong>
+              <p>{decision.basis}</p>
+              <small>
+                {report.method} · {report.sources.length} sources
+              </small>
+            </div>
+          </li>
+        )}
+      </ol>
+      {report && (
+        <small className="rubric">
+          Confidence is a rule-based rating of the evidence behind each check.
+        </small>
+      )}
     </section>
   );
 }

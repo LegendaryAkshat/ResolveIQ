@@ -154,6 +154,10 @@ def test_preview_case_and_lab_resolve_same_product_without_approving(index, tmp_
         lab = client.post("/api/lab/run", data=dict(form, reported="2026-01-02"), files=files)
         assert lab.json()["invoice"] == preview
         assert lab.json()["finding"]["outcome"] == "refer"
+        report = lab.json()["finding"]["report"]
+        assert report["sources"] == []
+        assert [s["stage"] for s in report["steps"]] == ["Catalog", "Invoice", "Decision"]
+        assert "Warranty §" not in lab.text
         assert client.post("/api/cases", data=form).status_code == 422
         assert not client.get("/api/workspace").json()["cases"]
         case = client.post("/api/cases", data=form, files=files).json()

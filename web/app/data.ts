@@ -41,6 +41,24 @@ export type Check = {
   source: string;
   evidence: string;
 };
+export type Source = {
+  ref: string;
+  title: string;
+  text: string;
+  product: string | null;
+};
+export type EvidenceReport = {
+  summary: string;
+  conflicts: string[];
+  steps: {
+    stage: string;
+    confidence: "High" | "Moderate" | "Low" | "Unrated";
+    basis: string;
+    refs: string[];
+  }[];
+  sources: Source[];
+  method: string;
+};
 export type Invoice = {
   product: string | null;
   order: string | null;
@@ -99,6 +117,7 @@ export type Case = {
   };
   finding: {
     title: string;
+    report?: EvidenceReport | null;
     issue: string;
     checks: Check[];
     part: string | null;

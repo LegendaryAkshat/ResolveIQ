@@ -48,7 +48,9 @@ test("load a new example, escalate it, then look up the part", async ({
     .getByRole("textbox", { name: "Reason for escalation" })
     .fill("Confirm delivery location");
   await page.getByRole("button", { name: "Escalate case" }).click();
-  await expect(main.getByText("Specialist review")).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "Specialist review", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Inventory" }).click();
   await page.getByRole("textbox").fill("LYN-HW-01");
   await expect(page.getByText("Lynx Writing Desk")).toBeVisible();

@@ -15,7 +15,7 @@ from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUS = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}
-CHECKS_VERSION = 4  # Recheck pending cases for additional safety indicators.
+CHECKS_VERSION = 5  # Reconcile product and order references before approving older cases.
 
 
 class Conflict(Exception):

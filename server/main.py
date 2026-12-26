@@ -13,12 +13,14 @@ from pydantic import ValidationError
 
 from . import operations, resolutions, sourcing, store, vision
 from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
+from .evidence import saved_report
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
 from .models import (
     Action,
     Claim,
     Invoice,
+    KnowledgeQuery,
     Photo,
     PlanAction,
     StockReceipt,
@@ -26,6 +28,7 @@ from .models import (
     TestResult,
 )
 from .product_index import catalog
+from .retrieval import retrieve
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
@@ -77,8 +80,17 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
                 for case in cases:
                     if case["status"] == "Sourcing":
                         sourcing.active_request(case["id"], case)
+                    if not case["finding"].get("report") and case["product"] in CATALOG:
+                        case["finding"]["report"] = saved_report(case)
                 result["operations"] = operations.snapshot(cases, store.now())
             return result
+
+    @app.post("/api/knowledge")
+    def knowledge(query: KnowledgeQuery):
+        if query.product and query.product not in CATALOG:
+            raise HTTPException(422, "Choose a product with a local assembly guide.")
+        sources, method = retrieve(query.question, query.product)
+        return {"method": method, "sources": sources[:4]}
 
     @app.post("/api/invoices/extract")
     def preview_invoice(invoice: UploadFile, response: Response) -> Invoice:

@@ -1,0 +1,45 @@
+id,product,days,invoice,photo,outcome,clause,guide,conflict,complaint
+01,AAR-01,14,ok,none,replace,§2.2,AAR-HW-02,no,I opened the small packet today and a washer is missing from it.
+02,LYN-02,15,ok,none,refer,§3.1,LYN-HW-01,no,My desk came yesterday but the hardware kit is missing.
+03,NOL-03,0,ok,none,refer,§4.2,NOL-SC-01,no,There is a seat cushion missing from our new sofa.
+04,ELM-04,12,ok,none,replace,§2.2,ELM-HW-02,no,One shelf peg was missing from the little envelope.
+05,VED-05,1,ok,none,replace,§2.2,VED-HG-01,no,The sideboard arrived without a door hinge.
+06,RIV-06,365,ok,scratch,replace,§2.1,RIV-AR-01,no,There is a long scuff on the left armrest where my watch rests.
+07,SOL-07,366,ok,break,refer,§3.1,SOL-LG-01,no,The dining table leg cracked near the joint yesterday.
+08,AAR-01,365,ok,break,replace,§2.1,AAR-FL-01,no,A split just appeared on the front left leg of our dining chair.
+09,LYN-02,9,ok,dent,replace,§2.1,LYN-DR-02,no,The drawer has a dent where it meets the desk surface.
+10,ELM-04,1,ok,none,request,§2.1,ELM-PN-01,no,Our adjustable middle shelf arrived cracked across the centre.
+11,SOL-07,3,absent,break,request,§1.1,SOL-LG-01,no,My table leg snapped near the floor this morning.
+12,AAR-01,5,noDate,none,request,§1.1,AAR-HW-02,no,A bolt is missing from my carton. Can I get a spare?
+13,LYN-02,3,wrongOrder,none,refer,§3.1,LYN-HW-01,yes,I need the hardware kit missing from the box.
+14,NOL-03,2,wrongSKU,none,refer,§3.1,NOL-SC-01,yes,The seat cushion was missing when I checked my sofa.
+15,ELM-04,8,twoDates,break,refer,§3.1,ELM-PN-01,yes,My shelf board split on its first day here.
+16,VED-05,5,twoOrders,none,refer,§3.1,VED-HG-01,yes,A hinge is missing from the door on arrival.
+17,AAR-01,-1,ok,break,refer,§3.1,AAR-FL-01,yes,The front leg has a crack just under the seat.
+18,RIV-06,2,ok,dent,refer,§3.1,RIV-AR-01,yes,There are scratches along the left armrest of my chair.
+19,LYN-02,4,ok,scratch,refer,§3.1,LYN-DR-02,yes,The drawer corner was dented during unpacking.
+20,SOL-07,6,ok,intact,refer,§3.1,SOL-LG-01,yes,The table leg has broken away from the base.
+21,AAR-01,2,ok,mismatch,refer,§3.1,AAR-FL-01,yes,A cracked front leg is visible by the seat of this chair.
+22,ELM-04,3,ok,uncertain,refer,§3.1,ELM-PN-01,no,The middle shelf is cracked just above the pin holes.
+23,VED-05,5,ok,unavailable,refer,§3.1,VED-HG-01,no,The hinge on the cabinet door is bent outwards.
+24,NOL-03,2,ok,break,refer,§3.1,NOL-FT-02,yes,Our replacement box arrived without a sofa foot.
+25,LYN-02,1,ok,none,refer,§3.1,LYN-HW-01,yes,The hardware kit was missing from my chair carton.
+26,ELM-04,2,ok,none,refer,§3.1,ELM-HW-02,yes,Order AB-8123 arrived without a shelf pin for the bookcase.
+27,VED-05,2,ok,none,refer,§3.1,VED-HG-01,yes,The hinge is missing from SKU LYN-02. Please send it.
+28,AAR-01,2,ok,none,replace,§2.2,AAR-HW-02,no,For my order TEST-28 a washer is missing from the packet.
+29,LYN-02,8,wrongSKU,mismatch,refer,§3.1,LYN-DR-02,yes,The cracked drawer came from my sofa order.
+30,NOL-03,4,ok,none,refer,§3.1,,no,I found the missing cushion under the packaging.
+31,AAR-01,6,ok,none,refer,§3.1,,no,The packet has no missing bolts after all.
+32,ELM-04,2,ok,break,refer,§3.1,,no,The fixed top shelf panel cracked before assembly.
+33,RIV-06,1,ok,dent,refer,§3.1,,no,The right armrest is dented near the seam.
+34,SOL-07,2,ok,break,refer,§3.1,SOL-LG-01,no,The leg snapped and my father fell to the floor.
+35,VED-05,1,ok,none,refer,§3.1,VED-HG-01,no,Two sets of hinges were not supplied. One door hinge is missing.
+36,LYN-02,1,ok,none,refer,§3.1,,no,The hardware kit is here but its assembly manual is missing.
+37,NOL-03,8,ok,none,refer,§3.1,NOL-SC-01,yes,The seat cushion is missing from my dining chair.
+38,LYN-02,6,ok,weak,refer,§3.1,LYN-DR-02,no,The corner of the drawer has a fresh dent.
+39,AAR-01,3,ok,break,refer,§3.1,AAR-FL-01,yes,Order ZX-908 arrived with a damaged front leg.
+40,SOL-07,13,ok,none,replace,§2.2,SOL-LG-01,no,A leg was missing from our table package this afternoon.
+41,ELM-04,2,ok,none,replace,§2.2,ELM-HW-02,no,Order TEST-41 was delivered without one shelf peg.
+42,LYN-02,1,ok,none,replace,§2.2,LYN-HW-01,no,The desk is here without the hardware pack.
+43,AAR-01,1,ok,break,refer,§3.1,AAR-FL-01,no,The front leg broke when I accidentally dropped the chair.
+44,RIV-06,4,ok,none,request,§2.1,RIV-AR-01,no,The left armrest has several marks like a scratch.

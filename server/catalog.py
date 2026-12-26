@@ -74,6 +74,7 @@ PRODUCTS = (
                 "LYN-HW-01",
                 "Hardware kit",
                 (
+                    "hardware pack",
                     "screw",
                     "screws",
                     "bolt",
@@ -119,7 +120,7 @@ PRODUCTS = (
             Part(
                 "NOL-FT-02",
                 "Sofa foot",
-                ("foot", "leg"),
+                ("foot", "leg", "sofa foot"),
                 440,
                 4,
                 "Step 2 · Use the pre-drilled base fitting.",

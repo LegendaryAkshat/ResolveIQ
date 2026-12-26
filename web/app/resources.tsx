@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { money, type Workspace } from "./data";
+import { GuideSearch } from "./citations";
 
 export function Resources({ data, page }: { data: Workspace; page: string }) {
   const [query, setQuery] = useState("");
@@ -57,9 +58,11 @@ export function Resources({ data, page }: { data: Workspace; page: string }) {
         <label className="search">
           <Search />
           <input
-            aria-label={"Search " + page}
+            aria-label={
+              inventory ? "Search inventory" : "Filter reference list"
+            }
             placeholder={
-              inventory ? "Search parts..." : "Search policies and guides..."
+              inventory ? "Search parts..." : "Filter reference list..."
             }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -103,6 +106,7 @@ export function Resources({ data, page }: { data: Workspace; page: string }) {
         </section>
       ) : (
         <>
+          <GuideSearch products={data.products} />
           <section className="panel">
             <h2>Warranty policy</h2>
             {policies.map((p) => (

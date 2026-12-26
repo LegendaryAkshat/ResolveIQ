@@ -71,6 +71,12 @@ Open **Insights** to see overdue work, approval requests, decision times and est
 
 ![Operations dashboard with case activity and the open queue](docs/operations.png)
 
+## Trace a recommendation
+
+Open **Test lab → Wrong product → Run test** with local photo analysis enabled. The invoice and warranty window can pass while the photograph blocks approval. Expand **Component identified** to open the exact assembly step, then inspect **§3.1** to see why a specialist is needed.
+
+In **Knowledge base**, select the Aarhus Dining Chair and ask “Do I need a photo for a cracked front leg?” The results link to the warranty clause and the chair’s assembly instructions. See [how evidence is ranked, checked and evaluated](docs/investigations.md).
+
 ## Walk through a photo mix-up
 
 With the local photo model installed, choose **New case → Photo mix-up → Investigate case**. Nina reports a split chair leg but attaches a photo of a sofa. The matching invoice alone cannot authorize a replacement.
@@ -140,7 +146,7 @@ For training, [the training script](training/train_invoice_items.py) expects a d
 - [The catalogue](server/catalog.py) holds the sample prices, reporting windows, exclusions and guide text. A compatible part and the applicable checks must agree before the reviewer can approve. Unknowns, mismatches and out-of-stock parts take another path.
 - [RapidOCR and PDF extraction](server/invoice.py) read supplied documents. Matching the order and SKU checks consistency. It cannot prove an invoice is authentic.
 - [Local CLIP](server/vision.py) ranks evidence descriptions and compares the image with the selected SKU’s reference views. Weak evidence and conflicting photos go to a specialist. A reviewer checks the actual part and cause. Without the model, new uploads need manual review and the seed split uses a labeled fixture.
-- [MiniLM](server/retrieval.py) searches the selected product’s assembly steps when a part name is missing. A semantic suggestion is a lead for a specialist. It cannot authorize a reservation.
+- [Local retrieval](server/retrieval.py) combines keyword search and optional MiniLM embeddings across warranty clauses and product guides. The [evidence report](server/evidence.py) links each check to its references and explains its confidence. A semantic suggestion is a lead for a specialist. It cannot authorize a reservation.
 - [The resolution planner](server/resolutions.py) rechecks the evidence and stock against the proposal. The [case store](server/store.py) checks the case version, prevents duplicate reservations for an order and part, and decrements stock atomically. Before approving an older pending recommendation, it rechecks the complaint and original invoice using the original reporting date. An invalid recommendation must be escalated. History records the decision, notes and draft edits.
 
 The default response writer is a local template. To opt into generated wording, set both `OPENAI_API_KEY` and `RESOLVEIQ_DRAFT_MODEL` in the server environment. The writer sends selected reference excerpts and a draft body to the OpenAI Responses API. This can incur charges. Its output is editable and has no inventory permissions. A timeout leaves the template in place.

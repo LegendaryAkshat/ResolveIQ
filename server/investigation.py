@@ -26,6 +26,7 @@ from .catalog import (
     Part,
     Product,
 )
+from .evidence import explain, identity_conflicts, merchant_report, photo_conflicts
 from .models import Check, Claim, Finding, Invoice, Option, Photo
 from .operations import SAFETY
 from .retrieval import suggest_part
@@ -40,7 +41,7 @@ MISSING_DISPUTED = (
 )
 REVIEW_WORDS = (
     r"\b(accident\w*|dropped|misuse|spilled|"
-    r"both|several|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
+    r"both|several(?! (?:marks|scratches|dents)\b)|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
 )
 NEGATED_ISSUE = (
     r"\b(?:intact|undamaged|(?:is|looks|seems|was) fine|(?:not|never) missing)\b|"
@@ -68,6 +69,8 @@ class State(TypedDict, total=False):
     inventory: dict[str, int]
     local_only: bool
     invoice_conflicts: list[str]
+    conflicts: list[str]
+    visual: Check
     issue: str
     part: Part | None
     component: Check
@@ -125,16 +128,20 @@ def identify(state: State) -> dict:
         and not re.search(REVIEW_WORDS, text)
     )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
-    guide = part.step if part else "Confirm the component and quantity against the parts list."
+    reference = part
     if negated:
         detail = "The complaint may deny the reported issue. Confirm what needs replacing."
     elif unclear_missing:
         detail = "The complaint names a component but does not clearly say it is missing."
     elif conflict:
         detail = "The description may refer to a different product or subcomponent. Check the assembly guide."
+        # A named component can help the reviewer locate the fitting without
+        # establishing which of them failed (e.g. a shelf versus its pin holes).
+        if len(matches) == 1:
+            reference = matches[0]
     elif not matches and (suggestion := suggest_part(claim.product, claim.complaint)):
         detail = f"MiniLM suggests {suggestion.name.lower()} ({suggestion.sku}). Verify before proceeding."
-        guide = suggestion.step
+        reference = suggestion
     return {
         "part": part,
         "issue": issue,
@@ -144,7 +151,10 @@ def identify(state: State) -> dict:
             detail=detail,
             passed=clear,
             source=f"{product.name} assembly guide",
-            evidence=guide,
+            evidence=reference.step
+            if reference
+            else "Confirm the component and quantity against the parts list.",
+            guide_ref=reference.sku if reference else None,
         ),
     }
 
@@ -227,20 +237,16 @@ def check_stock(state: State) -> dict:
 def photo_check(photo: Photo, issue: str, complaint: str) -> Check:
     """Only a consistent damage signal can support a part recommendation."""
     detail = photo.detail
-    passed = issue == "Damage" and photo.result == "damage"
+    conflicts = photo_conflicts(photo, issue, complaint)
+    passed = issue == "Damage" and photo.result == "damage" and not conflicts
     if photo.signal:
-        expected = {
-            "break": r"\b(crack\w*|split|broke[n]?|snapped)\b",
-            "scratch": r"\b(scratch\w*|scuff\w*)\b",
-            "dent": r"\bdent\w*\b",
-        }
-        conflicts = any(
-            label != photo.signal and re.search(pattern, complaint, re.I)
-            for label, pattern in expected.items()
-        )
-        if photo.comparison != "similar" or conflicts or (photo.score or 0) < 0.75:
+        if (
+            photo.signal not in {"break", "scratch", "dent"}
+            or photo.comparison != "similar"
+            or (photo.score or 0) < 0.75
+        ):
             passed = False
-        if conflicts and photo.result == "damage":
+        if conflicts and photo.result == "damage" and photo.comparison == "similar":
             detail += " The visible damage differs from the complaint."
     return Check(
         summary="Visual signal" if photo.signal else "Sample",
@@ -315,6 +321,15 @@ def replacement_options(product: Product, part: Part, stock: dict[str, int]) -> 
     return options
 
 
+def reconcile(state: State) -> dict:
+    claim = state["claim"]
+    conflicts = state["invoice_conflicts"] + identity_conflicts(claim, state["invoice"])
+    return {
+        "conflicts": conflicts,
+        "visual": photo_check(state["photo"], state["issue"], claim.complaint),
+    }
+
+
 def plan(state: State) -> dict:
     claim, part, issue = state["claim"], state["part"], state["issue"]
     receipt, component = state["receipt"], state["component"]
@@ -322,16 +337,13 @@ def plan(state: State) -> dict:
     photo = state["photo"]
     checks = [receipt, component]
     photo_request = None
-    refer, request = [], []
+    refer, request = list(state["conflicts"]), []
     if not component.passed:
         refer.append("A specialist needs to confirm the issue, part and quantity.")
-    if not receipt.passed:
-        if state["invoice_conflicts"]:
-            refer.extend(state["invoice_conflicts"])
-        else:
-            request.append("an invoice showing the order ID, SKU and purchase date")
+    if not receipt.passed and not state["invoice_conflicts"]:
+        request.append("an invoice showing the order ID, SKU and purchase date")
     if issue == "Damage" or photo.result != "missing":
-        check = photo_check(photo, issue, claim.complaint)
+        check = state["visual"]
         checks.append(check)
         if photo.result == "missing":
             request.append("a clear close-up of the damaged area")
@@ -342,6 +354,7 @@ def plan(state: State) -> dict:
             if (
                 issue == "Damage"
                 and part
+                and not state["conflicts"]
                 and photo.result != "unavailable"
                 and all(c.passed for c in (receipt, component, coverage, stock))
             ):
@@ -395,6 +408,13 @@ def plan(state: State) -> dict:
     }
 
 
+def document(state: State) -> dict:
+    claim, finding, photo = state["claim"], state["finding"], state["photo"]
+    conflicts = state["conflicts"] + photo_conflicts(photo, finding.issue, claim.complaint)
+    report = explain(finding, photo, state["invoice"], claim.product, claim.complaint, conflicts)
+    return {"finding": finding.model_copy(update={"report": report})}
+
+
 def draft(state: State) -> dict:
     """Opt-in generation sees only selected sources and the permitted offer."""
     if state.get("local_only"):
@@ -406,7 +426,10 @@ def draft(state: State) -> dict:
 
     finding = state["finding"]
     greeting, _, body = finding.reply.partition(", ")
-    sources = "\n".join(f"{c.source}: {c.evidence}" for c in finding.checks if c.passed)
+    if finding.report:
+        sources = "\n".join(f"{s.ref} {s.title}: {s.text}" for s in finding.report.sources)
+    else:
+        sources = "\n".join(f"{c.source}: {c.evidence}" for c in finding.checks if c.passed)
     try:
         result = OpenAI(timeout=12, max_retries=0).responses.create(
             model=model,
@@ -436,14 +459,18 @@ def build_graph():
     graph.add_node("validate_invoice", validate_invoice)
     graph.add_node("check_coverage", check_coverage)
     graph.add_node("check_stock", check_stock)
+    graph.add_node("reconcile", reconcile)
     graph.add_node("plan", plan)
+    graph.add_node("document", document)
     graph.add_node("draft", draft)
     graph.add_edge(START, "identify")
     graph.add_edge(START, "validate_invoice")
     graph.add_edge("identify", "check_stock")
     graph.add_edge(["identify", "validate_invoice"], "check_coverage")
-    graph.add_edge(["check_stock", "check_coverage"], "plan")
-    graph.add_edge("plan", "draft")
+    graph.add_edge(["identify", "validate_invoice"], "reconcile")
+    graph.add_edge(["check_stock", "check_coverage", "reconcile"], "plan")
+    graph.add_edge("plan", "document")
+    graph.add_edge("document", "draft")
     graph.add_edge("draft", END)
     return graph.compile()
 
@@ -457,7 +484,7 @@ def review_merchant_product(claim: Claim, bill: Invoice, today: date, photo: Pho
     if not match:
         raise ValueError("Select a product found on the attached invoice.")
     review = validate_invoice({"claim": claim, "invoice": bill, "today": today})
-    reasons = review["invoice_conflicts"]
+    reasons = list(review["invoice_conflicts"])
     if not review["receipt"].passed and not reasons:
         reasons.append("Verify the purchase details on the original invoice.")
     if match.via == "Check OCR":
@@ -471,7 +498,13 @@ def review_merchant_product(claim: Claim, bill: Invoice, today: date, photo: Pho
         source="Local product catalog",
         evidence=f"{match.via} · {match.code} · {bill.method}",
     )
-    checks = [product, review["receipt"]]
+    receipt = review["receipt"].model_copy(
+        update={
+            "source": "Merchant invoice",
+            "evidence": "Check the order, model and purchase date on the original invoice.",
+        }
+    )
+    checks = [product, receipt]
     if photo.result != "missing":
         check = photo_check(photo, "Merchant product", claim.complaint)
         checks.append(check)
@@ -479,6 +512,11 @@ def review_merchant_product(claim: Claim, bill: Invoice, today: date, photo: Pho
     return Finding(
         title=match.name,
         issue="Merchant product",
+        report=merchant_report(
+            checks,
+            review["invoice_conflicts"]
+            + photo_conflicts(photo, "Merchant product", claim.complaint),
+        ),
         part=None,
         checks=checks,
         outcome="refer",

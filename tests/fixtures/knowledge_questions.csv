@@ -1,0 +1,25 @@
+product,question,expected
+AAR-01,Where are the M6 bolts?,AAR-HW-02
+LYN-02,How does the sliding storage compartment come out?,LYN-DR-02
+NOL-03,Can I swap my seat pads?,NOL-SC-01
+ELM-04,How many pins hold up one shelf?,ELM-HW-02
+ELM-04,Can the adjustable board be replaced separately?,ELM-PN-01
+RIV-06,How can I tell the left arm rest from the right?,RIV-AR-01
+VED-05,Can either door take the hinge?,VED-HG-01
+SOL-07,Are all four table legs interchangeable?,SOL-LG-01
+,What counts as proof of purchase?,§1.1
+,Does my warranty cover a dent?,§2.1
+,How soon should I report a missing component?,§2.2
+,Who handles conflicting evidence?,§3.1
+,When do we reserve the part?,§4.1
+,Can a manager approve a compatible replacement?,§4.2
+,Can I promise a delivery date before sourcing?,§4.3
+,May I exchange the whole unit?,§4.4
+AAR-01,LYN-DR-02,
+AAR-01,How to fit the drawer on LYN-02?,
+,What time does the bus leave?,
+,§9.8,
+,Where can I buy concert tickets?,
+,AAR-XX-99,
+,What is §4.3?,§4.3
+,show part nol-ft-02,NOL-FT-02
