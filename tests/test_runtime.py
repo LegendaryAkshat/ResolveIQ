@@ -2,10 +2,13 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
+from unittest.mock import patch
 
+import certifi
 import pytest
+from psycopg.conninfo import conninfo_to_dict
 
-from server import accounts, main, runtime
+from server import accounts, database, main, runtime
 
 
 def test_docker_secrets_require_hosted_mode(tmp_path, monkeypatch):
@@ -25,6 +28,27 @@ def test_docker_secrets_require_hosted_mode(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "")
     with pytest.raises(ValueError):
         main.configured_database()
+
+
+def test_neon_overrides_system_trust_store_and_requires_verified_tls():
+    url = "postgresql://demo.neon.tech/db?sslrootcert=system&sslmode=require"
+    with patch("server.database.psycopg.connect") as connect, database.connection(url):
+        args, options = connect.call_args
+        params = conninfo_to_dict(*args, **options)
+    assert params["sslrootcert"] == certifi.where()
+    assert params["sslmode"] == "verify-full"
+    assert params["channel_binding"] == "require"
+
+
+@pytest.mark.parametrize("host", ["localhost", "demo.neon.tech.example.org"])
+def test_other_postgres_hosts_keep_their_tls_settings(host):
+    url = f"postgres://{host}/db?sslrootcert=custom.pem"
+    with patch("server.database.psycopg.connect") as connect, database.connection(url):
+        args, options = connect.call_args
+        params = conninfo_to_dict(*args, **options)
+    assert params["sslrootcert"] == "custom.pem"
+    assert "sslmode" not in params
+    assert "channel_binding" not in params
 
 
 def test_small_host_releases_models_even_after_failure(monkeypatch):

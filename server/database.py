@@ -4,7 +4,9 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
+import certifi
 import psycopg
 from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
@@ -39,8 +41,18 @@ def connection(path: Database) -> Iterator[Connection]:
     if isinstance(path, str):
         if not path.startswith(("postgresql://", "postgres://")):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL.")
+        tls = {}
+        if (urlsplit(path).hostname or "").endswith(".neon.tech"):
+            # The bundled libpq can use a different trust store from the host OS.
+            tls = {
+                "sslrootcert": certifi.where(),
+                "sslmode": "verify-full",
+                "channel_binding": "require",
+            }
         # Avoid holding transactions across OCR, model calls and file processing.
-        with psycopg.connect(path, autocommit=True, row_factory=dict_row, connect_timeout=8) as db:
+        with psycopg.connect(
+            path, autocommit=True, row_factory=dict_row, connect_timeout=8, **tls
+        ) as db:
             yield Postgres(db)
     else:
         local = sqlite3.connect(path, timeout=15)
