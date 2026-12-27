@@ -50,6 +50,16 @@ The [Blueprint](../render.yaml) creates one free Docker web service in Singapore
 3. Generate separate accounts for the hosted demo. In Render, connect the repository as a [Blueprint](https://render.com/docs/blueprint-spec) and supply the Neon URL as `DATABASE_URL` and the account JSON as `RESOLVEIQ_USERS`. For CLI deployments use [runtime secret files](https://render.com/docs/configure-environment-variables) with those same names. Keep credentials out of the repository. Never expose the Neon URL to the web client.
 4. Keep `RESOLVEIQ_LOCAL_HTTP` unset. Render terminates HTTPS and routes traffic to the container's `PORT`. Check `/api/health` for HTTP 200 and confirm that `/api/workspace` returns 401 when signed out. Verify a test case still appears after redeploying.
 
+### Automatic deployments from main
+
+Give the [Render GitHub App](https://github.com/apps/render/installations/new) access to just the repository you deploy. Link the service to its `main` branch and set **Settings → Deploy → Auto-Deploy** to **After CI Checks Pass**. The Blueprint calls this setting `checksPass`. A service created separately through the CLI needs the same setting in Render.
+
+On each push to `main`, [GitHub Actions](../.github/workflows/checks.yml) tests the app and the deployment image. [Render waits for the checks](https://render.com/docs/deploys#integrating-with-ci) before building. Compare the commit in Actions with the **Live** commit in Render's **Deploys** tab. If a passing commit never appears, check the app's repository access and the linked branch first. No deploy hook or Render API key is needed in GitHub.
+
+Keep the web service on Free and the build pipeline on Starter. Check **Billing → Monthly Included Usage** before a demo. Without a payment method, exhausting the [included build minutes](https://render.com/docs/free) pauses new builds until the monthly reset.
+
+### Container and smoke tests
+
 The [Dockerfile](../Dockerfile) builds Next.js and runs FastAPI as a non-root user. It includes two fictional bench SKUs, the public sample assets and checksum-verified CLIP and MiniLM models. Local databases, accounts and imported catalogs stay outside the image. On a small host, `RESOLVEIQ_LOW_MEMORY=1` serializes memory-intensive work and releases native model sessions after each use. A larger instance can set it to `0` to cache sessions for faster responses. A build with `--build-arg INCLUDE_MODELS=0` uses keyword retrieval and routes new photo evidence to manual review.
 
 CI starts the container under a 512 MiB limit and runs the [smoke test](../tests/smoke.py) against an isolated PostgreSQL service. This verifies sign-in, protected routes, real OCR, guide search, photo comparison and sign-out. To check a hosted 25-case demo, set `DEMO_URL`, `DEMO_AGENT` and `DEMO_PASSWORD` privately and run `uv run python tests/smoke.py`. The test leaves cases and stock unchanged. Use `RESOLVEIQ_TEST_POSTGRES` only on a test database where the test account can create temporary schemas.
