@@ -11,14 +11,16 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import operations, resolutions, sourcing, store, vision
+from . import assistant, communication, operations, resolutions, sourcing, store, vision
 from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
 from .evidence import saved_report
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
 from .models import (
     Action,
+    CaseQuestion,
     Claim,
+    ComposeRequest,
     Invoice,
     KnowledgeQuery,
     Photo,
@@ -33,9 +35,13 @@ from .retrieval import retrieve
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
 
-def require_manager(code: str) -> None:
+def verified_manager(code: str) -> bool:
     expected = os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()
-    if not expected or not hmac.compare_digest(code.encode(), expected.encode()):
+    return bool(expected) and hmac.compare_digest(code.encode(), expected.encode())
+
+
+def require_manager(code: str) -> None:
+    if not verified_manager(code):
         raise HTTPException(403, "A valid manager code is required.")
 
 
@@ -203,6 +209,53 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             raise HTTPException(404, "Case not found.") from exc
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/compose")
+    def compose(case_id: int, request: ComposeRequest, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with store.connection(path) as db:
+                db.execute("BEGIN")
+                case = communication.load(db, case_id, request.version)
+                return communication.compose(case, request, store.inventory(db), store.now())
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/assistant")
+    def ask(case_id: int, request: CaseQuestion, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with store.connection(path) as db:
+                db.execute("BEGIN")
+                case = communication.load(db, case_id, request.version)
+                stock = store.inventory(db)
+            return assistant.answer(case_id, case, request.question, stock, store.now())
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/cases/{case_id}/contact")
+    def contact(
+        case_id: int,
+        action: communication.ContactAction,
+        x_manager_code: Annotated[str, Header()] = "",
+    ):
+        try:
+            with store.connection(path) as db:
+                return communication.record(
+                    db, case_id, action, manager=verified_manager(x_manager_code)
+                )
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.post("/api/cases/{case_id}/plan")
     def decide(case_id: int, action: PlanAction, x_manager_code: Annotated[str, Header()] = ""):

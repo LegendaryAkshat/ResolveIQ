@@ -71,6 +71,12 @@ Open **Insights** to see overdue work, approval requests, decision times and est
 
 ![Operations dashboard with case activity and the open queue](docs/operations.png)
 
+## Respond to a customer
+
+Open **Ask about case** to check the next action, look up stock or read a cited warranty clause. **Compose** prepares an email or chat reply using the current case. **Conversation** records messages exchanged in your own support channel. Saving a draft never counts as customer contact.
+
+In **Insights**, use **New replies** and **Follow-ups** to see who needs attention. A new message pauses approval until a reviewer records a note. See the [Day 7 walkthrough](docs/communication.md) for a separate 25-case demo with delayed deliveries, reminders and customer replies.
+
 ## Trace a recommendation
 
 Open **Test lab → Wrong product → Run test** with local photo analysis enabled. The invoice and warranty window can pass while the photograph blocks approval. Expand **Component identified** to open the exact assembly step, then inspect **§3.1** to see why a specialist is needed.

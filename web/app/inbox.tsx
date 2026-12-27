@@ -34,11 +34,21 @@ function ProductThumbnail({ product }: { product: Product }) {
   );
 }
 
-type Filter = "All cases" | "Manager attention" | "Overdue" | Status;
+type Filter =
+  | "All cases"
+  | "Manager attention"
+  | "Overdue"
+  | "Follow-ups"
+  | "Follow-ups due"
+  | "New replies"
+  | Status;
 const filters: Filter[] = [
   "All cases",
   "Manager attention",
   "Overdue",
+  "New replies",
+  "Follow-ups due",
+  "Follow-ups",
   "In review",
   "Manager review",
   "Sourcing",
@@ -87,12 +97,25 @@ export function Inbox({
     return (
       (filter === "All cases" ||
         item.status === filter ||
+        (filter === "New replies" && item.contact?.pending) ||
+        (filter === "Follow-ups due" && service[item.id]?.contact_due) ||
+        (filter === "Follow-ups" && service[item.id]?.customer_due) ||
         (filter === "Manager attention" && service[item.id]?.manager) ||
         (filter === "Overdue" && service[item.id]?.overdue)) &&
       haystack.toLowerCase().includes(search.trim().toLowerCase())
     );
   });
-  if (priorityFirst || filter === "Manager attention" || filter === "Overdue") {
+  if (filter.startsWith("Follow-ups")) {
+    shown.sort(
+      (a, b) =>
+        Date.parse(service[a.id].customer_due!) -
+        Date.parse(service[b.id].customer_due!),
+    );
+  } else if (
+    priorityFirst ||
+    filter === "Manager attention" ||
+    filter === "Overdue"
+  ) {
     shown.sort(byPriority(service));
   }
   useEffect(() => {
@@ -224,6 +247,13 @@ export function Inbox({
               </span>
               <span className="case-flags">
                 <Badge status={item.status} />
+                {item.contact?.pending ? (
+                  <small className="contact-flag">New reply</small>
+                ) : (
+                  service[item.id]?.contact_due && (
+                    <small className="contact-flag">Follow-up due</small>
+                  )
+                )}
                 {service[item.id]?.due && (
                   <span
                     className="priority-label"

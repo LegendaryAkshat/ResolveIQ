@@ -12,12 +12,30 @@ SAFETY = re.compile(
 TERMINAL = {"Replacement approved", "Manager approved replacement", "Closed after review"}
 
 
+def customer_due(case: dict) -> datetime | None:
+    """An open customer reply takes precedence over a planned reminder."""
+    if case["status"] in {"Approved", "Closed"}:
+        return None
+    contact = case.get("contact", {})
+    if contact.get("pending"):
+        return None
+    if contact.get("due"):
+        return datetime.fromisoformat(contact["due"])
+    if case["status"] == "Waiting" and "due" not in contact:
+        for event in reversed(case["events"]):
+            if event["title"] in {"Photo request prepared", "Evidence request prepared"}:
+                return datetime.fromisoformat(event["at"]) + timedelta(hours=24)
+    return None
+
+
 def triage(case: dict, now: datetime) -> dict:
     """Keep the original decision deadline independent of shorter follow-ups."""
     finding, status = case["finding"], case["status"]
     opened = datetime.fromisoformat(case["created"])
-    safety = bool(SAFETY.search(case["complaint"]))
-    hours = 4 if safety else 24 if finding["issue"] == "Damage" else 48
+    contact = case.get("contact", {})
+    reported_safety = bool(SAFETY.search(case["complaint"]))
+    safety = reported_safety or bool(contact.get("safety"))
+    hours = 4 if reported_safety else 24 if finding["issue"] == "Damage" else 48
     target = opened + timedelta(hours=hours)
     finished = next(
         (datetime.fromisoformat(e["at"]) for e in case["events"] if e["title"] in TERMINAL), None
@@ -66,9 +84,9 @@ def triage(case: dict, now: datetime) -> dict:
         follow_up = since("Manager approval requested") + timedelta(hours=12)
         task = "Manager decision"
     elif status == "Waiting":
-        follow_up = since("Photo request prepared", "Evidence request prepared") + timedelta(
-            hours=24
-        )
+        follow_up = since(
+            "Photo request prepared", "Evidence request prepared", "Customer contacted"
+        ) + timedelta(hours=24)
         task = "Customer follow-up"
     elif status == "Escalated" and finding.get("options"):
         action = "Compare a compatible replacement with sourcing the original."
@@ -76,13 +94,27 @@ def triage(case: dict, now: datetime) -> dict:
         action = "Ask for a clearer product photo."
     if follow_up and follow_up < due:
         due, reason = follow_up, task
+    reminder = customer_due(case)
+    if reminder and reminder < due:
+        due, reason = reminder, "Customer follow-up"
+        action = "Review the draft and follow up with the customer."
+    if contact.get("pending"):
+        action = "Review the customer's latest message before proceeding."
+        response_by = datetime.fromisoformat(contact["pending"]) + timedelta(hours=4)
+        if response_by < due:
+            due, reason = response_by, "Customer reply"
     if safety:
         action = "Prioritize specialist review of the reported safety concern."
         reason = "Safety concern"
     overdue = now >= due
     if safety or overdue:
         priority = "Urgent"
-    elif delayed or status == "Manager review" or due - now <= timedelta(hours=6):
+    elif (
+        delayed
+        or status == "Manager review"
+        or contact.get("pending")
+        or due - now <= timedelta(hours=6)
+    ):
         priority = "High"
     else:
         priority = "Normal"
@@ -94,6 +126,8 @@ def triage(case: dict, now: datetime) -> dict:
         "manager": status == "Manager review" or overdue or safety,
         "reason": reason,
         "next": action,
+        "customer_due": reminder,
+        "contact_due": bool(reminder and reminder <= now),
     }
 
 

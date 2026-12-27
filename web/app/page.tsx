@@ -35,6 +35,7 @@ import { Resolution } from "./resolution";
 import { Resources } from "./resources";
 import { Insights } from "./insights";
 import { ServiceStatus } from "./service";
+import { CaseAssistant } from "./assistant";
 import { TestLab } from "./test-lab";
 import { PhotoFollowUp } from "./photo-follow-up";
 import { Badge, Dialog } from "./shared";
@@ -237,6 +238,7 @@ export default function Home() {
                     <Badge status={item.status} />
                   </div>
                   <div className="tools">
+                    <CaseAssistant key={item.version} item={item} />
                     <button
                       className="history"
                       aria-label="History"

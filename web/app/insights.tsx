@@ -20,6 +20,8 @@ import { Badge } from "./shared";
 const filters = [
   "Open cases",
   "Overdue",
+  "Follow-ups",
+  "New replies",
   "Manager attention",
   "Approvals",
   "Sourcing",
@@ -100,6 +102,8 @@ export function Insights({
   const groups: Record<Filter, Case[]> = {
     "Open cases": active,
     Overdue: late,
+    "Follow-ups": active.filter((c) => service[c.id].customer_due),
+    "New replies": active.filter((c) => c.contact?.pending),
     "Manager attention": active.filter((c) => service[c.id].manager),
     Approvals: active.filter((c) => c.status === "Manager review"),
     Sourcing: active.filter((c) => c.status === "Sourcing"),
@@ -117,7 +121,13 @@ export function Insights({
           service[c.id].opened_day === day ||
           service[c.id].resolved_day === day),
     )
-    .sort(byPriority(service));
+    .sort(
+      filter === "Follow-ups"
+        ? (a, b) =>
+            Date.parse(service[a.id].customer_due!) -
+            Date.parse(service[b.id].customer_due!)
+        : byPriority(service),
+    );
 
   return (
     <main className="resource insights">
@@ -331,11 +341,17 @@ export function Insights({
                     {c.supply.supplier} · {c.supply.state}
                   </strong>
                 )}
-                {entry.next || (entry.completed && ist(entry.completed))}
+                {filter === "Follow-ups" && entry.customer_due
+                  ? "Contact customer by " + ist(entry.customer_due)
+                  : entry.next || (entry.completed && ist(entry.completed))}
               </span>
               <span className="priority-label" data-level={entry.priority}>
                 {entry.priority === "Done" && <CheckCircle2 />}
-                {deadline(entry, now)}
+                {filter === "Follow-ups"
+                  ? entry.contact_due
+                    ? "Follow-up due"
+                    : "Scheduled"
+                  : deadline(entry, now)}
               </span>
               <ArrowUpRight />
             </button>

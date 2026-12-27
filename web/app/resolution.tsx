@@ -7,9 +7,7 @@ import {
   CheckCircle2,
   Camera,
   ClipboardCheck,
-  Mail,
   MessageCircleMore,
-  PencilLine,
   Sparkles,
   TrendingDown,
 } from "lucide-react";
@@ -21,7 +19,8 @@ import {
   type Review,
   type Workspace,
 } from "./data";
-import { CopyButton, Dialog } from "./shared";
+import { Dialog } from "./shared";
+import { Communication } from "./communication";
 import { PlanPanel } from "./plan";
 
 function Wave() {
@@ -265,7 +264,7 @@ export function Resolution({
           {eligible && (
             <button
               className="primary wide"
-              disabled={!available}
+              disabled={!available || !!item.contact?.pending}
               onClick={() => setAction("approve")}
             >
               <Check />
@@ -276,6 +275,7 @@ export function Resolution({
             <button
               className="primary wide"
               onClick={() => setAction("request")}
+              disabled={!!item.contact?.pending}
             >
               <MessageCircleMore />
               Prepare request
@@ -285,6 +285,7 @@ export function Resolution({
             <button
               className="primary wide"
               onClick={() => setAction("request_photo")}
+              disabled={!!item.contact?.pending}
             >
               <Camera /> Request new photo
             </button>
@@ -307,6 +308,7 @@ export function Resolution({
             <button
               className="secondary wide"
               onClick={() => setAction("close")}
+              disabled={!!item.contact?.pending}
             >
               <ClipboardCheck />
               Close after review
@@ -320,43 +322,15 @@ export function Resolution({
           )}
         </section>
       )}
-      {eligible && !available ? (
-        <section className="panel reply">
-          <h3>
-            <Mail /> Customer reply
-          </h3>
-          <p>Stock changed. Recheck the case before offering a replacement.</p>
-        </section>
-      ) : (
-        <section className="panel reply">
-          <div className="line">
-            <h3>
-              <Mail />
-              Customer reply
-            </h3>
-            <div className="tools">
-              <button
-                className="icon"
-                aria-label="Edit reply"
-                title="Edit reply"
-                onClick={() => setAction("save_reply")}
-              >
-                <PencilLine />
-              </button>
-              <CopyButton text={item.reply} />
-            </div>
-          </div>
-          <p>{item.reply}</p>
-          <small>
-            Draft only ·{" "}
-            {item.events.at(-1)?.title === "Reply edited"
-              ? "Edited by reviewer"
-              : awaitingPhoto
-                ? "Photo request"
-                : item.finding.writer}
-          </small>
-        </section>
-      )}
+      <Communication
+        item={item}
+        service={data.operations.cases[item.id]}
+        today={data.operations.today}
+        edit={() => setAction("save_reply")}
+        stockChanged={eligible && !available}
+        submit={submit}
+        update={update}
+      />
       {action && (
         <ActionDialog
           action={action}

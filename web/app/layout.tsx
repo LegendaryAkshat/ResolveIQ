@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import "./operations.css";
 import "./investigation.css";
+import "./communication.css";
 
 export const metadata: Metadata = {
   title: "ResolveIQ · After-sales workspace",

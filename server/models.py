@@ -150,6 +150,42 @@ class Action(BaseModel):
     note: str = Field(default="", max_length=2000)
 
 
+class CaseRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    version: int = Field(ge=1, strict=True)
+
+
+class ComposeRequest(CaseRequest):
+    channel: Literal["Email", "Chat"] = "Email"
+    tone: Literal["Warm", "Concise", "Formal"] = "Warm"
+    purpose: Literal["Update", "Follow-up"] = "Update"
+
+
+class ContactMessage(CaseRequest):
+    action: Literal["incoming", "outgoing"]
+    channel: Literal["Email", "Chat"]
+    text: str = Field(min_length=1, max_length=2000)
+    hours: int | None = Field(default=None, ge=1, le=168, strict=True)
+
+
+class Reminder(CaseRequest):
+    action: Literal["schedule"]
+    hours: int = Field(ge=1, le=168, strict=True)
+
+
+class CancelReminder(CaseRequest):
+    action: Literal["cancel"]
+
+
+class Acknowledge(CaseRequest):
+    action: Literal["reviewed"]
+    note: str = Field(min_length=1, max_length=500)
+
+
+class CaseQuestion(CaseRequest):
+    question: str = Field(min_length=2, max_length=400)
+
+
 class PlanAction(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 

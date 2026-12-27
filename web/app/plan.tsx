@@ -339,7 +339,9 @@ export function PlanPanel({
           )}
           <button
             className="primary wide"
-            disabled={!data.manager_enabled || changed}
+            disabled={
+              !data.manager_enabled || changed || !!item.contact?.pending
+            }
             onClick={() => setDecision("approve")}
           >
             <ShieldCheck />
@@ -361,7 +363,7 @@ export function PlanPanel({
           {!sourcing && selected && (
             <button
               className="primary wide"
-              disabled={changed || checking}
+              disabled={changed || checking || !!item.contact?.pending}
               onClick={() =>
                 setDecision(selected.kind === "source" ? "source" : "propose")
               }
@@ -379,7 +381,11 @@ export function PlanPanel({
             Recheck stock
           </button>
           {item.status === "Escalated" && (
-            <button className="link" onClick={closeCase} disabled={checking}>
+            <button
+              className="link"
+              onClick={closeCase}
+              disabled={checking || !!item.contact?.pending}
+            >
               <ClipboardCheck />
               Close after review
             </button>

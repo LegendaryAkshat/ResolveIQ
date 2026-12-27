@@ -128,7 +128,14 @@ export type Case = {
     options?: PlanOption[];
   };
   reply: string;
-  events: { title: string; detail: string; at: string }[];
+  contact?: { due?: string | null; pending?: string; safety?: boolean };
+  events: {
+    title: string;
+    detail: string;
+    at: string;
+    channel?: string;
+    next_contact?: string;
+  }[];
 };
 export type Service = {
   priority: "Normal" | "High" | "Urgent" | "Done";
@@ -141,6 +148,8 @@ export type Service = {
   completed?: string;
   duration?: number;
   on_time?: boolean;
+  customer_due?: string | null;
+  contact_due?: boolean;
   opened_day: string;
   resolved_day?: string;
   savings: number;

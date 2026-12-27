@@ -21,6 +21,8 @@ def check_action(record: dict, action: PlanAction) -> None:
     status = record["status"]
     prior = record["finding"]
     pending = status == "Manager review"
+    if action.action == "propose" and record.get("contact", {}).get("pending"):
+        raise Conflict("Review the new customer message before proposing a replacement.")
     planning = status == "Escalated" and bool(prior.get("options"))
     if action.action == "refresh":
         # Older stock referrals predate the options field. Never reopen a

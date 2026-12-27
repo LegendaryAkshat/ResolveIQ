@@ -56,6 +56,15 @@ def get_case(db: sqlite3.Connection, case_id: int) -> dict:
 
 
 def save_case(db: sqlite3.Connection, case_id: int, record: dict) -> dict:
+    # A reminder about old evidence or a superseded plan should never prompt
+    # another message. Preserve the conversation itself in the event history.
+    if "contact" in record:
+        previous = get_case(db, case_id)
+        if (
+            previous["status"] != record["status"]
+            or record["events"][-1]["title"] == "Evidence reviewed"
+        ):
+            record["contact"].pop("due", None)
     db.execute("UPDATE cases SET record=? WHERE id=?", (json.dumps(record), case_id))
     return dict(id=case_id, **record)
 
@@ -198,6 +207,8 @@ def add_evidence(
 
 def check_order(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
     """Under the write lock, guard the original part across sourcing and reservations."""
+    if record.get("contact", {}).get("pending"):
+        raise Conflict("Review the new customer message before reserving or sourcing stock.")
     product = CATALOG[record["product"]]
     original = record["finding"]["part"]
     existing = {
@@ -258,6 +269,10 @@ def review(
     if action.version != record["version"]:
         raise Conflict("This case has changed. Refresh before continuing.")
     status, finding = record["status"], record["finding"]
+    if action.action in {"close", "request", "request_photo"} and record.get("contact", {}).get(
+        "pending"
+    ):
+        raise Conflict("Review the new customer message before continuing.")
     next_status = status
     detail = action.note
     if action.action == "save_reply" and action.note:
@@ -267,6 +282,12 @@ def review(
         sku = finding["part"]
         reserve(db, case_id, record, sku)
         next_status, title, detail = "Approved", "Replacement approved", f"Reserved 1 × {sku}"
+        record["reply"] = (
+            f"Hi {record['customer'].split()[0]}, your replacement for order {record['order']} "
+            "has been approved and reserved. Please confirm your delivery address."
+        )
+        if finding["issue"] == "Damage":
+            record["reply"] += " Please avoid using the item until the issue is resolved."
     elif action.action == "request" and status == "Needs info":
         next_status, title = "Waiting", "Evidence request prepared"
         detail = record["reply"]
@@ -291,6 +312,10 @@ def review(
         )
     elif action.action == "close" and status in {"Waiting", "Escalated"} and action.note:
         next_status, title = "Closed", "Closed after review"
+        record["reply"] = (
+            f"Hi {record['customer'].split()[0]}, our review of order {record['order']} is complete. "
+            "Please quote your order number if you need more help."
+        )
     else:
         raise Conflict("This action is unavailable or needs a note.")
     record["status"] = next_status
