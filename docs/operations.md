@@ -4,18 +4,18 @@ Kiran Shah wants a missing cushion in the original fabric. The supplier expects 
 
 ## Try it locally
 
-Follow the [local setup](../README.md#run-locally) through the web build. In a separate PowerShell 7 terminal at the repository root, create a new file for the 25 fictional cases. The seed command refuses to overwrite an existing database. To resume the demo later, skip the first line.
+Follow the [local setup](../README.md#run-locally) through account creation. In a separate PowerShell 7 terminal at the repository root, create a new file for the 25 fictional cases. The seed command refuses to overwrite an existing database. To resume the demo later, skip the first line.
 
 ```powershell
 uv run python -m training.seed_operations data/operations-demo.sqlite3
 $env:RESOLVEIQ_DB = 'data/operations-demo.sqlite3'
-$env:RESOLVEIQ_MANAGER_CODE = Read-Host 'Private ASCII manager code' -MaskInput
+$env:RESOLVEIQ_LOCAL_HTTP = '1'
 uv run uvicorn server.main:app --host 127.0.0.1 --port 8126
 ```
 
 1. Open the [demo](http://127.0.0.1:8126), choose **Insights → Manager attention**, then open Kiran's missing cushion. Keep **Include sample cases** checked. The deadlines run in real time.
 2. Open **Supplier request draft** to copy the inquiry. Each product line has one fictional supplier. An agent contacts the supplier separately and records the response with **Update supplier**. A delay can have an unknown arrival date. Cancelling or recording that the part is unavailable reopens the assessment.
-3. Simulate a delivery with **Receive stock**. Enter a new reference such as `GRN-0048`, one unit, the manager code and a receiving note. Inspect **History** and **Inventory**. The other request for the same cushion can stay open.
+3. Simulate a delivery with **Receive stock**. Enter a new reference such as `GRN-0048`, one unit and a receiving note while signed in as a manager. Inspect **History** and **Inventory**. The other request for the same cushion can stay open.
 4. Review the recommendation before approving. Only approval reserves a unit. Go back to **Insights** to check the change in open cases and estimated savings.
 
 ![Delayed cushion request with separate decision and supplier deadlines](supplier-tracking.png)
@@ -51,7 +51,7 @@ A supplier follow-up is due by the end of the expected arrival day in India at t
 - **Warranty activity** groups opened and resolved cases by IST date over 7, 14 or 30 days. Select a date to see cases with either event that day. A case opened and resolved on the same day appears once in the list.
 - **Reported damage** shows the five most frequently identified damaged parts. **By product** covers all claim types. The breakdown and summary cards cover the full workspace. Excluding sample cases changes the entire dashboard.
 
-The [service rules](../server/operations.py) run on the server when the workspace loads. The visible workspace refreshes every 30 seconds while no dialog is open. The manager code is a shared local control. Keep this demo on loopback with fictional data.
+The [service rules](../server/operations.py) run on the server when the workspace loads. The visible workspace refreshes every 30 seconds while no dialog is open. Managers confirm receipts with their own accounts. Keep this demo on loopback with fictional data.
 
 ## Regression checks
 

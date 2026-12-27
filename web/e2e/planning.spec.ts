@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./session";
 
 async function openShortage(page: Page) {
   await page.goto("/");
@@ -51,12 +51,7 @@ test("manager approval uses the proposed SKU and updates savings exactly once", 
   await dialog
     .getByLabel("Manager decision note")
     .fill("Verified the fit against the service catalog.");
-  const code = dialog.getByLabel("Manager code");
-  await code.fill("wrong");
-  await confirm.click();
-  await expect(dialog.getByRole("alert")).toHaveText(/valid manager code/);
-  await expect(code).toHaveValue("");
-  await code.fill("playwright-only");
+  await expect(dialog.getByLabel("Manager code")).toHaveCount(0);
   await confirm.click();
   await expect(main.getByText("Reserved 1 × NOL-SC-02")).toBeVisible();
   await expect(
@@ -107,7 +102,7 @@ test("mobile users can revise a declined proposal and request sourcing", async (
   await dialog
     .getByLabel("Manager decision note")
     .fill("Confirm the shade with the supplier first.");
-  await dialog.getByLabel("Manager code").fill("playwright-only");
+  await expect(dialog.getByLabel("Manager code")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Return for revision" }).click();
   await expect(main.getByText(/Confirm the shade/)).toBeVisible();
   await main.getByRole("radio", { name: /Source original/ }).check();

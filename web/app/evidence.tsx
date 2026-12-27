@@ -29,7 +29,7 @@ export function Complaint({
 }: {
   item: Case;
   product: Product;
-  addEvidence: () => void;
+  addEvidence?: () => void;
 }) {
   const [view, setView] = useState("");
   const photo = casePhoto(item);
@@ -109,7 +109,8 @@ export function Complaint({
         {product.sku}
       </div>
       {!hasHistory && item.photo.signal && <PhotoSummary photo={item.photo} />}
-      {!item.photo_requested &&
+      {addEvidence &&
+        !item.photo_requested &&
         (item.status === "Needs info" || item.status === "Waiting") && (
           <button className="secondary wide" onClick={addEvidence}>
             Add evidence
@@ -411,7 +412,10 @@ export function Timeline({ item }: { item: Case }) {
           <li key={index}>
             <strong>{event.title}</strong>
             <p>{event.detail}</p>
-            <small>{formattedDate(event.at)}</small>
+            <small>
+              {formattedDate(event.at)}
+              {event.actor && " · " + event.actor}
+            </small>
           </li>
         ))}
       </ol>

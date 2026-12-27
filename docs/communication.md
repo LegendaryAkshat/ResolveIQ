@@ -4,12 +4,12 @@ Kiran ordered a sofa with a missing cushion. The supplier has moved its warehous
 
 ## Run the sample workspace
 
-Follow the [local setup](../README.md#run-locally) through the web build. In PowerShell 7, start a separate demo from the repository root. The first command creates a new database with 25 fictional claims and five contact records. It refuses to overwrite an existing file. Skip that line when resuming.
+Follow the [local setup](../README.md#run-locally) through account creation. In PowerShell 7, start a separate demo from the repository root. The first command creates a new database with 25 fictional claims and five contact records. It refuses to overwrite an existing file. Skip that line when resuming.
 
 ```powershell
 uv run python -m training.seed_communication data/day7-demo.sqlite3
 $env:RESOLVEIQ_DB = 'data/day7-demo.sqlite3'
-$env:RESOLVEIQ_MANAGER_CODE = Read-Host 'Private ASCII manager code' -MaskInput
+$env:RESOLVEIQ_LOCAL_HTTP = '1'
 uv run uvicorn server.main:app --host 127.0.0.1 --port 8127
 ```
 
@@ -40,7 +40,7 @@ Open **Insights → New replies → Ravi Seth**. Ravi asks about supplying a wid
 
 ![Mobile review of an incoming customer message](customer-reply.png)
 
-A reply blocks a new reservation, sourcing request, proposal or closure until reviewed. A reviewer has four hours to check the first pending reply, subject to earlier service deadlines. A second message does not restart that clock. Safety keywords flag the conversation for manager review, which needs the local manager code. The shared demo code cannot identify individual staff. Use fictional data on loopback.
+A reply blocks a new reservation, sourcing request, proposal or closure until reviewed. A reviewer has four hours to check the first pending reply, subject to earlier service deadlines. A second message does not restart that clock. Safety keywords flag the conversation for manager review, which requires a manager account. New entries in the history identify the signed-in user. Use fictional data on loopback.
 
 ## Verify the workflow
 

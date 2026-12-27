@@ -1,9 +1,9 @@
 """Manual supplier correspondence and manager-verified deliveries."""
 
-import sqlite3
 from datetime import datetime, time, timedelta
 
 from . import store
+from .database import Connection, begin_write
 from .investigation import investigate
 from .models import Claim, Photo, StockReceipt, SupplierUpdate
 from .operations import IST, triage
@@ -47,7 +47,7 @@ def active_request(case_id: int, record: dict) -> dict:
     return record["supply"]
 
 
-def finish(db: sqlite3.Connection, record: dict, state: str) -> None:
+def finish(db: Connection, record: dict, state: str) -> None:
     """Re-evaluate the original report. A receipt never authorizes a replacement."""
     claim = Claim(**{key: record[key] for key in Claim.model_fields})
     invoice = store.stored_invoice(db, record["id"], record)
@@ -71,18 +71,18 @@ def finish(db: sqlite3.Connection, record: dict, state: str) -> None:
     )
 
 
-def log(db: sqlite3.Connection, record: dict, title: str, detail: str, at: datetime) -> dict:
+def log(db: Connection, record: dict, title: str, detail: str, at: datetime) -> dict:
     case_id = record.pop("id")
     record["version"] += 1
     record["events"].append(store.event(title, detail, at))
     return store.save_case(db, case_id, record)
 
 
-def receive(db: sqlite3.Connection, case: dict, receipt: StockReceipt, at: datetime) -> dict:
+def receive(db: Connection, case: dict, receipt: StockReceipt, at: datetime) -> dict:
     sku = case["supply"]["sku"]
     reference = receipt.reference.upper()
     inserted = db.execute(
-        "INSERT OR IGNORE INTO stock_receipts VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO stock_receipts VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (reference, sku, receipt.quantity, at.isoformat(), case["id"]),
     )
     if not inserted.rowcount:
@@ -134,13 +134,13 @@ def receive(db: sqlite3.Connection, case: dict, receipt: StockReceipt, at: datet
 
 
 def update(
-    db: sqlite3.Connection,
+    db: Connection,
     case_id: int,
     action: SupplierUpdate | StockReceipt,
     *,
     at: datetime | None = None,
 ) -> dict:
-    db.execute("BEGIN IMMEDIATE")
+    begin_write(db)
     case = dict(id=case_id, **store.get_case(db, case_id))
     if case["version"] != action.version:
         raise Conflict("This request has changed. Refresh before continuing.")

@@ -1,11 +1,11 @@
 """Customer-facing drafts and records of contact made outside ResolveIQ."""
 
 import re
-import sqlite3
 from datetime import datetime, timedelta
 
 from . import store
 from .catalog import CATALOG
+from .database import Connection, begin_write
 from .models import Acknowledge, CancelReminder, ComposeRequest, ContactMessage, Reminder
 from .operations import IST, SAFETY, customer_due
 
@@ -13,7 +13,7 @@ ContactAction = ContactMessage | Reminder | CancelReminder | Acknowledge
 FINISHED = {"Approved", "Closed"}
 
 
-def load(db: sqlite3.Connection, case_id: int, version: int) -> dict:
+def load(db: Connection, case_id: int, version: int) -> dict:
     case = store.get_case(db, case_id)
     if case["version"] != version:
         raise store.Conflict("This case changed. Refresh before continuing.")
@@ -181,7 +181,7 @@ def compose(case: dict, request: ComposeRequest, stock: dict[str, int], now: dat
 
 
 def record(
-    db: sqlite3.Connection,
+    db: Connection,
     case_id: int,
     action: ContactAction,
     *,
@@ -189,7 +189,7 @@ def record(
     at: datetime | None = None,
 ) -> dict:
     """Serialize with evidence changes and reservations, without invoking a delivery provider."""
-    db.execute("BEGIN IMMEDIATE")
+    begin_write(db)
     case = load(db, case_id, action.version)
     now = at or store.now()
     contact = case.setdefault("contact", {})
@@ -203,9 +203,7 @@ def record(
         if not contact.get("pending"):
             raise store.Conflict("There is no new message to review.")
         if contact.get("safety") and not manager:
-            raise PermissionError(
-                "A manager must review this safety concern. Check the manager code."
-            )
+            raise PermissionError("A manager must review this safety concern.")
         title, detail = "Customer reply reviewed", action.note
         contact.pop("pending")
         contact.pop("safety", None)

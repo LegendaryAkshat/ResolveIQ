@@ -1,10 +1,10 @@
 """Decisions on covered claims where only the original part is unavailable."""
 
-import sqlite3
 from datetime import datetime
 
 from . import sourcing, store
 from .catalog import CATALOG
+from .database import Connection, begin_write
 from .investigation import investigate
 from .models import Claim, Option, Photo, PlanAction
 from .store import Conflict
@@ -46,16 +46,14 @@ def check_action(record: dict, action: PlanAction) -> None:
         raise Conflict("Choose a replacement only when submitting a proposal.")
 
 
-def decide(
-    db: sqlite3.Connection, case_id: int, action: PlanAction, *, at: datetime | None = None
-) -> dict:
+def decide(db: Connection, case_id: int, action: PlanAction, *, at: datetime | None = None) -> dict:
     record = store.get_case(db, case_id)
     check_action(record, action)
     status, prior = record["status"], record["finding"]
     claim = Claim(**{key: record[key] for key in Claim.model_fields})
     invoice = store.stored_invoice(db, case_id, record)
     reported = datetime.fromisoformat(record["created"]).date()
-    db.execute("BEGIN IMMEDIATE")
+    begin_write(db)
     if store.get_case(db, case_id)["version"] != action.version:
         raise Conflict("Another reviewer changed this case. Refresh before continuing.")
 

@@ -1,4 +1,3 @@
-import hmac
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -6,13 +5,15 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Form, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import assistant, communication, operations, resolutions, sourcing, store, vision
+from . import assistant, auth, communication, operations, resolutions, sourcing, store, vision
+from .accounts import Accounts, load_accounts
 from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
+from .database import Database, begin_snapshot
 from .evidence import saved_report
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
@@ -35,16 +36,6 @@ from .retrieval import retrieve
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
 
-def verified_manager(code: str) -> bool:
-    expected = os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()
-    return bool(expected) and hmac.compare_digest(code.encode(), expected.encode())
-
-
-def require_manager(code: str) -> None:
-    if not verified_manager(code):
-        raise HTTPException(403, "A valid manager code is required.")
-
-
 def read_upload(upload: UploadFile) -> bytes:
     data = upload.file.read(MAX_FILE_BYTES + 1)
     if not data or len(data) > MAX_FILE_BYTES:
@@ -52,32 +43,39 @@ def read_upload(upload: UploadFile) -> bytes:
     return data
 
 
-def create_app(path: Path, *, seed: bool = True) -> FastAPI:
+def create_app(
+    path: Database, *, seed: bool = True, accounts: Accounts | None = None, local_http: bool = False
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        app.state.accounts = accounts or load_accounts()
         store.initialize(path, seed)
         yield
 
-    app = FastAPI(title="ResolveIQ", lifespan=lifespan)
+    app = FastAPI(
+        title="ResolveIQ", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    )
+    auth.install(app, path, local_http=local_http)
+    workspace_api = APIRouter(dependencies=[Depends(auth.authorize)])
 
-    @app.get("/api/catalog/images/{key}")
+    @workspace_api.get("/api/catalog/images/{key}")
     def catalog_image(key: str):
         photo = catalog().photos.get(key)
         if not photo or not photo.is_file() or photo.is_symlink():
             raise HTTPException(404, "Product photo unavailable.")
         return FileResponse(photo, media_type="image/jpeg", headers={"Cache-Control": "private"})
 
-    @app.get("/api/workspace")
-    def workspace(include_operations: bool = False):
+    @workspace_api.get("/api/workspace")
+    def workspace(request: Request, include_operations: bool = False):
         with store.connection(path) as db:
-            db.execute("BEGIN")
+            begin_snapshot(db)
             cases = store.cases(db)
             result = {
                 "cases": cases,
                 "inventory": store.inventory(db),
                 "products": [asdict(p) for p in PRODUCTS],
                 "substitutes": [asdict(alt) for alt in SUBSTITUTES],
-                "manager_enabled": bool(os.getenv("RESOLVEIQ_MANAGER_CODE", "").strip()),
+                "manager_enabled": request.state.user.role == "manager",
                 "policies": [asdict(p) for p in POLICIES],
                 "vision": vision.ready(),
                 "catalog_size": len(catalog().products),
@@ -91,14 +89,14 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
                 result["operations"] = operations.snapshot(cases, store.now())
             return result
 
-    @app.post("/api/knowledge")
+    @workspace_api.post("/api/knowledge")
     def knowledge(query: KnowledgeQuery):
         if query.product and query.product not in CATALOG:
             raise HTTPException(422, "Choose a product with a local assembly guide.")
         sources, method = retrieve(query.question, query.product)
         return {"method": method, "sources": sources[:4]}
 
-    @app.post("/api/invoices/extract")
+    @workspace_api.post("/api/invoices/extract")
     def preview_invoice(invoice: UploadFile, response: Response) -> Invoice:
         """Preview the uploaded document without creating a case or retaining the file."""
         response.headers["Cache-Control"] = "no-store"
@@ -108,7 +106,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/api/lab/photo")
+    @workspace_api.post("/api/lab/photo")
     def compare_upload(
         response: Response, product: Annotated[str, Form()], photo: UploadFile
     ) -> Photo:
@@ -122,7 +120,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             raise HTTPException(422, str(exc)) from exc
         return vision.inspect_photo(image, product)
 
-    @app.post("/api/lab/run")
+    @workspace_api.post("/api/lab/run")
     def run_test(
         response: Response,
         order: Annotated[str, Form()],
@@ -160,7 +158,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         finding = investigate(claim, bill, evidence, reported, stock, local_only=True)
         return TestResult(invoice=bill, photo=evidence, finding=finding)
 
-    @app.post("/api/cases", status_code=201)
+    @workspace_api.post("/api/cases", status_code=201)
     def create(
         customer: Annotated[str, Form()],
         order: Annotated[str, Form()],
@@ -181,7 +179,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/evidence")
+    @workspace_api.post("/api/cases/{case_id}/evidence")
     def add_evidence(
         case_id: int,
         version: Annotated[int, Form(ge=1)],
@@ -200,7 +198,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/actions")
+    @workspace_api.post("/api/cases/{case_id}/actions")
     def act(case_id: int, action: Action):
         try:
             with store.connection(path) as db:
@@ -210,12 +208,12 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/compose")
+    @workspace_api.post("/api/cases/{case_id}/compose")
     def compose(case_id: int, request: ComposeRequest, response: Response):
         response.headers["Cache-Control"] = "no-store"
         try:
             with store.connection(path) as db:
-                db.execute("BEGIN")
+                begin_snapshot(db)
                 case = communication.load(db, case_id, request.version)
                 return communication.compose(case, request, store.inventory(db), store.now())
         except KeyError as exc:
@@ -223,12 +221,12 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/assistant")
+    @workspace_api.post("/api/cases/{case_id}/assistant")
     def ask(case_id: int, request: CaseQuestion, response: Response):
         response.headers["Cache-Control"] = "no-store"
         try:
             with store.connection(path) as db:
-                db.execute("BEGIN")
+                begin_snapshot(db)
                 case = communication.load(db, case_id, request.version)
                 stock = store.inventory(db)
             return assistant.answer(case_id, case, request.question, stock, store.now())
@@ -237,16 +235,16 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/contact")
+    @workspace_api.post("/api/cases/{case_id}/contact")
     def contact(
         case_id: int,
         action: communication.ContactAction,
-        x_manager_code: Annotated[str, Header()] = "",
+        request: Request,
     ):
         try:
             with store.connection(path) as db:
                 return communication.record(
-                    db, case_id, action, manager=verified_manager(x_manager_code)
+                    db, case_id, action, manager=request.state.user.role == "manager"
                 )
         except KeyError as exc:
             raise HTTPException(404, "Case not found.") from exc
@@ -257,10 +255,10 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/plan")
-    def decide(case_id: int, action: PlanAction, x_manager_code: Annotated[str, Header()] = ""):
+    @workspace_api.post("/api/cases/{case_id}/plan")
+    def decide(case_id: int, action: PlanAction, request: Request):
         if action.action in {"approve", "decline"}:
-            require_manager(x_manager_code)
+            auth.require_manager(request)
         try:
             with store.connection(path) as db:
                 return resolutions.decide(db, case_id, action)
@@ -269,14 +267,14 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except store.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.post("/api/cases/{case_id}/supplier")
+    @workspace_api.post("/api/cases/{case_id}/supplier")
     def supplier(
         case_id: int,
         action: SupplierUpdate | StockReceipt,
-        x_manager_code: Annotated[str, Header()] = "",
+        request: Request,
     ):
         if isinstance(action, StockReceipt):
-            require_manager(x_manager_code)
+            auth.require_manager(request)
         try:
             with store.connection(path) as db:
                 return sourcing.update(db, case_id, action)
@@ -287,7 +285,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.get("/api/cases/{case_id}/photos/{version}")
+    @workspace_api.get("/api/cases/{case_id}/photos/{version}")
     def previous_photo(case_id: int, version: int):
         with store.connection(path) as db:
             row = db.execute(
@@ -302,7 +300,7 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
         )
 
-    @app.get("/api/cases/{case_id}/files/{kind}")
+    @workspace_api.get("/api/cases/{case_id}/files/{kind}")
     def attachment(case_id: int, kind: str):
         if kind not in {"photo", "invoice"}:
             raise HTTPException(404, "Attachment not found.")
@@ -322,12 +320,24 @@ def create_app(path: Path, *, seed: bool = True) -> FastAPI:
             media_type="image/jpeg" if kind == "photo" else "application/octet-stream",
         )
 
+    app.include_router(workspace_api)
     web = store.ROOT / "web" / "out"
     if web.is_dir():
         app.mount("/", StaticFiles(directory=web, html=True), name="web")
     return app
 
 
+def configured_database() -> Database:
+    if "DATABASE_URL" in os.environ or os.getenv("RENDER"):
+        url = os.getenv("DATABASE_URL", "")
+        if not url.startswith(("postgresql://", "postgres://")):
+            raise ValueError("Supply a PostgreSQL DATABASE_URL.")
+        return url
+    return Path(os.getenv("RESOLVEIQ_DB", DEFAULT_DB))
+
+
 app = create_app(
-    Path(os.getenv("RESOLVEIQ_DB", DEFAULT_DB)), seed=os.getenv("RESOLVEIQ_SEED", "1") == "1"
+    configured_database(),
+    seed=os.getenv("RESOLVEIQ_SEED", "1") == "1",
+    local_http=os.getenv("RESOLVEIQ_LOCAL_HTTP") == "1" and not os.getenv("RENDER"),
 )

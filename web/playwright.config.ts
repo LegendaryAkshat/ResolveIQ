@@ -15,14 +15,12 @@ export default defineConfig({
   },
   webServer: {
     cwd: "..",
-    command: python + " -m uvicorn server.main:app --port 8107",
+    command: python + " -m tests.browser_server",
     env: {
-      RESOLVEIQ_DB: "web/test-results/workspace.sqlite3",
       RESOLVEIQ_CATALOG: "tests/fixtures/catalog",
       RESOLVEIQ_DRAFT_MODEL: "",
-      RESOLVEIQ_MANAGER_CODE: "playwright-only",
     },
-    url: "http://127.0.0.1:8107/api/workspace",
+    url: "http://127.0.0.1:8107/api/health",
     timeout: 60_000,
   },
 });

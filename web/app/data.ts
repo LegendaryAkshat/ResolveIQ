@@ -130,6 +130,7 @@ export type Case = {
   reply: string;
   contact?: { due?: string | null; pending?: string; safety?: boolean };
   events: {
+    actor?: string;
     title: string;
     detail: string;
     at: string;
@@ -190,7 +191,10 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch("/api/" + path, {
     cache: "no-store",
     ...options,
+    headers: { ...options?.headers, "X-ResolveIQ": "workspace" },
   });
+  if (response.status === 401 && !path.startsWith("auth/"))
+    window.dispatchEvent(new Event("session-ended"));
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new Error(

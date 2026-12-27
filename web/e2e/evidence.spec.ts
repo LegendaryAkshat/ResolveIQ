@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./session";
 
 test("trace a claim to the exact guide and coverage clause", async ({
   page,

@@ -4,22 +4,20 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 
 from server import store
 from server.catalog import CATALOG, SUBSTITUTES, service_stock
 from server.investigation import replacement_options
-from server.main import create_app
+from tests.client import TestClient, create_app
 
 ORIGINAL = "NOL-SC-01"
 ALTERNATE = "NOL-SC-02"
 SOFA = "NOL-03"
-MANAGER = {"X-Manager-Code": "test-only-approval-key"}
+MANAGER = {"X-Test-Role": "manager"}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("RESOLVEIQ_MANAGER_CODE", MANAGER["X-Manager-Code"])
     monkeypatch.delenv("RESOLVEIQ_DRAFT_MODEL", raising=False)
     with TestClient(create_app(tmp_path / "plans.db", seed=False)) as session:
         yield session
@@ -106,7 +104,7 @@ def test_manager_approval_reserves_only_the_substitute(client, tmp_path):
     assert stock(client) == {**before, ALTERNATE: before[ALTERNATE] - 1}
     with TestClient(create_app(tmp_path / "plans.db", seed=False)) as reopened:
         saved = reopened.get("/api/workspace")
-        assert MANAGER["X-Manager-Code"] not in saved.text
+        assert "password_hash" not in saved.text
         assert saved.json()["cases"][0] == approved
         assert stock(reopened) == stock(client)
 
@@ -119,8 +117,7 @@ def test_decisions_require_manager_and_reason(client, monkeypatch, action):
     assert decide(client, pending, action, headers={"X-Manager-Code": "wrong"}).status_code == 403
     assert decide(client, pending, action, headers=MANAGER, note="   ").status_code == 409
     assert client.get("/api/workspace").json() == before
-    monkeypatch.delenv("RESOLVEIQ_MANAGER_CODE")
-    assert decide(client, pending, action, headers=MANAGER).status_code == 403
+    assert decide(client, pending, action, headers={"X-Role": "manager"}).status_code == 403
     assert client.get("/api/workspace").json()["manager_enabled"] is False
 
 

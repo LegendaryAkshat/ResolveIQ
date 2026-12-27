@@ -1,13 +1,12 @@
-"""SQLite repository for a single support workspace."""
+"""Repository for a single support workspace."""
 
 import json
-import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .catalog import CATALOG, service_stock
+from .database import Connection, Database, Postgres, begin_write, connection, create_tables
 from .investigation import investigate
 from .invoice import read_invoice
 from .models import Action, Claim, Invoice, Photo
@@ -26,36 +25,28 @@ def now() -> datetime:
     return datetime.now(UTC).replace(microsecond=0)
 
 
-@contextmanager
-def connection(path: Path) -> Iterator[sqlite3.Connection]:
-    db = sqlite3.connect(path, timeout=15)
-    db.row_factory = sqlite3.Row
-    try:
-        with db:
-            yield db
-    finally:
-        db.close()
+actor: ContextVar[str | None] = ContextVar("actor", default=None)
 
 
-def inventory(db: sqlite3.Connection) -> dict[str, int]:
-    return dict(db.execute("SELECT sku, units FROM inventory"))
+def inventory(db: Connection) -> dict[str, int]:
+    return {row["sku"]: row["units"] for row in db.execute("SELECT sku, units FROM inventory")}
 
 
-def cases(db: sqlite3.Connection) -> list[dict]:
+def cases(db: Connection) -> list[dict]:
     return [
         dict(id=row["id"], **json.loads(row["record"]))
         for row in db.execute("SELECT id, record FROM cases ORDER BY id DESC")
     ]
 
 
-def get_case(db: sqlite3.Connection, case_id: int) -> dict:
+def get_case(db: Connection, case_id: int) -> dict:
     row = db.execute("SELECT record FROM cases WHERE id=?", (case_id,)).fetchone()
     if not row:
         raise KeyError(case_id)
     return json.loads(row["record"])
 
 
-def save_case(db: sqlite3.Connection, case_id: int, record: dict) -> dict:
+def save_case(db: Connection, case_id: int, record: dict) -> dict:
     # A reminder about old evidence or a superseded plan should never prompt
     # another message. Preserve the conversation itself in the event history.
     if "contact" in record:
@@ -70,11 +61,14 @@ def save_case(db: sqlite3.Connection, case_id: int, record: dict) -> dict:
 
 
 def event(title: str, detail: str, at: datetime) -> dict:
-    return {"title": title, "detail": detail, "at": at.isoformat()}
+    entry = {"title": title, "detail": detail, "at": at.isoformat()}
+    if username := actor.get():
+        entry["actor"] = username
+    return entry
 
 
 def create_case(
-    db: sqlite3.Connection,
+    db: Connection,
     claim: Claim,
     invoice: tuple[bytes, str] | None,
     image: bytes | None,
@@ -109,13 +103,13 @@ def create_case(
         ],
     }
     cursor = db.execute(
-        "INSERT INTO cases(record, photo, invoice) VALUES(?,?,?)",
+        "INSERT INTO cases(record, photo, invoice) VALUES(?,?,?) RETURNING id",
         (json.dumps(record), image, document),
     )
-    return dict(id=cursor.lastrowid, **record)
+    return dict(id=cursor.fetchone()["id"], **record)
 
 
-def stored_invoice(db: sqlite3.Connection, case_id: int, record: dict) -> Invoice:
+def stored_invoice(db: Connection, case_id: int, record: dict) -> Invoice:
     """Recover fields the previous parser could have discarded."""
     if record.get("checks_version") == CHECKS_VERSION or not record["document"]:
         return Invoice(**record["invoice"])
@@ -129,7 +123,7 @@ def stored_invoice(db: sqlite3.Connection, case_id: int, record: dict) -> Invoic
 
 
 def add_evidence(
-    db: sqlite3.Connection,
+    db: Connection,
     case_id: int,
     version: int,
     invoice: tuple[bytes, str] | None,
@@ -153,7 +147,7 @@ def add_evidence(
     finding = investigate(claim, bill, photo, reported, inventory(db))
 
     # OCR and generation can be slow. Take the write lock only after they finish.
-    db.execute("BEGIN IMMEDIATE")
+    begin_write(db)
     if get_case(db, case_id)["version"] != version:
         raise Conflict("Another reviewer updated this case. Refresh to continue.")
     if record.get("photo_requested"):
@@ -205,7 +199,7 @@ def add_evidence(
     return save_case(db, case_id, record)
 
 
-def check_order(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
+def check_order(db: Connection, case_id: int, record: dict, sku: str) -> None:
     """Under the write lock, guard the original part across sourcing and reservations."""
     if record.get("contact", {}).get("pending"):
         raise Conflict("Review the new customer message before reserving or sourcing stock.")
@@ -219,17 +213,18 @@ def check_order(db: sqlite3.Connection, case_id: int, record: dict, sku: str) ->
         raise Conflict("This order already has a reservation for that part.")
     if sku == product.sku and any(p.sku in existing for p in product.parts):
         raise Conflict("This order already has a part reserved for this product.")
+    document = "record::jsonb" if isinstance(db, Postgres) else "record"
     other = db.execute(
-        """SELECT 1 FROM cases WHERE id <> ? AND json_extract(record, '$.status') = 'Sourcing'
-           AND json_extract(record, '$.order') = ? AND json_extract(record, '$.product') = ?
-           AND (? OR json_extract(record, '$.finding.part') = ?) LIMIT 1""",
+        f"""SELECT 1 FROM cases WHERE id <> ? AND {document} ->> 'status' = 'Sourcing'
+           AND {document} ->> 'order' = ? AND {document} ->> 'product' = ?
+           AND (? OR {document} -> 'finding' ->> 'part' = ?) LIMIT 1""",
         (case_id, record["order"], product.sku, sku == product.sku, original),
     ).fetchone()
     if other:
         raise Conflict("This order already has an open sourcing request for that part.")
 
 
-def reserve(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> None:
+def reserve(db: Connection, case_id: int, record: dict, sku: str) -> None:
     """Charge the actual SKU while protecting the original order and part."""
     check_order(db, case_id, record, sku)
     key = sku if sku == record["product"] else record["finding"]["part"]
@@ -239,9 +234,7 @@ def reserve(db: sqlite3.Connection, case_id: int, record: dict, sku: str) -> Non
         raise Conflict("Stock has changed. Refresh the case to check alternatives.")
 
 
-def review(
-    db: sqlite3.Connection, case_id: int, action: Action, *, at: datetime | None = None
-) -> dict:
+def review(db: Connection, case_id: int, action: Action, *, at: datetime | None = None) -> dict:
     # Recheck pending decisions from older releases before taking the write
     # lock. The version check below still protects against concurrent edits.
     if action.action == "approve":
@@ -264,7 +257,7 @@ def review(
 
     # Serialize the version check, stock decrement and decision in one transaction.
     if not db.in_transaction:
-        db.execute("BEGIN IMMEDIATE")
+        begin_write(db)
     record = get_case(db, case_id)
     if action.version != record["version"]:
         raise Conflict("This case has changed. Refresh before continuing.")
@@ -324,36 +317,21 @@ def review(
     return save_case(db, case_id, record)
 
 
-def initialize(path: Path, seed: bool) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+def initialize(path: Database, seed: bool) -> None:
+    if isinstance(path, Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
     with connection(path) as db:
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS inventory (sku TEXT PRIMARY KEY, units INTEGER NOT NULL CHECK(units>=0));
-            CREATE TABLE IF NOT EXISTS cases (id INTEGER PRIMARY KEY, record TEXT NOT NULL, photo BLOB, invoice BLOB);
-            CREATE TABLE IF NOT EXISTS previous_photos (
-                case_id INTEGER NOT NULL REFERENCES cases(id),
-                version INTEGER NOT NULL,
-                photo BLOB NOT NULL,
-                PRIMARY KEY(case_id, version)
-            );
-            CREATE TABLE IF NOT EXISTS reservations (
-                order_id TEXT, sku TEXT, case_id INTEGER UNIQUE, PRIMARY KEY(order_id, sku)
-            );
-            CREATE TABLE IF NOT EXISTS stock_receipts (
-                reference TEXT NOT NULL, sku TEXT NOT NULL,
-                quantity INTEGER NOT NULL CHECK (quantity > 0),
-                received_at TEXT NOT NULL, case_id INTEGER NOT NULL,
-                PRIMARY KEY (reference, sku)
-            );
-        """)
-        db.execute("BEGIN IMMEDIATE")
+        begin_write(db)
+        create_tables(db)
         empty = not db.execute("SELECT 1 FROM inventory").fetchone()
-        db.executemany("INSERT OR IGNORE INTO inventory VALUES (?,?)", service_stock().items())
+        db.executemany(
+            "INSERT INTO inventory VALUES (?,?) ON CONFLICT DO NOTHING", service_stock().items()
+        )
         if empty and seed:
             seed_examples(db)
 
 
-def seed_examples(db: sqlite3.Connection) -> None:
+def seed_examples(db: Connection) -> None:
     from .invoice import clean_image
 
     # The example inbox goes through the same investigation and approval path.

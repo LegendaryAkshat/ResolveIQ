@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./session";
 import path from "node:path";
 
 const chairs = path.resolve("public/samples/chairs.pdf");

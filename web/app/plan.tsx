@@ -83,7 +83,6 @@ function DecisionDialog({
   update: (changed: Case) => void;
 }) {
   const [note, setNote] = useState("");
-  const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const manager = decision === "approve" || decision === "decline";
@@ -111,7 +110,6 @@ function DecisionDialog({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(manager ? { "X-Manager-Code": code.trim() } : {}),
         },
         body: JSON.stringify({
           action: decision,
@@ -123,7 +121,6 @@ function DecisionDialog({
       update(changed);
       close();
     } catch (err) {
-      setCode("");
       setError((err as Error).message);
       setBusy(false);
     }
@@ -154,23 +151,8 @@ function DecisionDialog({
             onChange={(e) => setNote(e.target.value)}
           />
         </label>
-        {manager && (
-          <label>
-            Manager code
-            <input
-              type="password"
-              autoComplete="off"
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </label>
-        )}
         {error && <p role="alert">{error}</p>}
-        <button
-          className="primary wide"
-          disabled={busy || !note.trim() || (manager && !code.trim())}
-        >
+        <button className="primary wide" disabled={busy || !note.trim()}>
           {busy && <LoaderCircle className="spin" />}
           {labels[decision]}
         </button>
@@ -333,8 +315,7 @@ export function PlanPanel({
         <>
           {!data.manager_enabled && (
             <p className="warn">
-              Manager decisions are disabled. Configure RESOLVEIQ_MANAGER_CODE
-              on the local server.
+              A manager must sign in to review this proposal.
             </p>
           )}
           <button

@@ -3,14 +3,13 @@ from io import BytesIO
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
 from server import invoice_items, invoice_ocr, vision
 from server.import_catalog import import_catalog
 from server.invoice import read_invoice
-from server.main import create_app
 from server.product_index import ProductIndex, catalog
+from tests.client import TestClient, create_app
 
 PHOTO = "e" * 64
 SHARED = "b" * 64

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./session";
 
 test("a supplier delay, a verified delivery and final approval keep the same order", async ({
   page,
@@ -44,10 +44,7 @@ test("a supplier delay, a verified delivery and final approval keep the same ord
   await button("Receive stock").click();
   await dialog.getByLabel("Delivery reference").fill("GRN-90");
   await dialog.getByLabel("Case note").fill("Warehouse counted one cushion.");
-  await dialog.getByLabel("Manager code").fill("wrong");
-  await confirm("Confirm receipt").click();
-  await expect(dialog.getByRole("alert")).toHaveText(/manager code/);
-  await dialog.getByLabel("Manager code").fill("playwright-only");
+  await expect(dialog.getByLabel("Manager code")).toHaveCount(0);
   await confirm("Confirm receipt").click();
   await expect(main.getByText("1 in stock")).toBeVisible();
   await button("Approve replacement").click();
@@ -119,4 +116,5 @@ test("exclude samples and handle an empty dashboard", async ({ page }) => {
   await expect(page.getByText("No decisions yet")).toBeVisible();
   await expect(page.getByText("₹0", { exact: true })).toBeVisible();
   await expect(page.getByText("No damaged parts identified.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
 });

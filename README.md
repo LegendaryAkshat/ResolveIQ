@@ -17,10 +17,13 @@ cd web
 npm ci
 npm run build
 cd ..
-uv run uvicorn server.main:app --host 127.0.0.1 --port 8099
+uv run python -m server.accounts alex manager
+RESOLVEIQ_LOCAL_HTTP=1 uv run uvicorn server.main:app --host 127.0.0.1 --port 8099
 ```
 
-Open [the inbox](http://127.0.0.1:8099) or [the API explorer](http://127.0.0.1:8099/docs). The production build is a static Next.js export served by FastAPI. During frontend development, keep the API on port 8099 and run `npm run dev` in `web`.
+In PowerShell, set `$env:RESOLVEIQ_LOCAL_HTTP = '1'` and run the last command starting at `uv run uvicorn`. Save the password shown once when creating the account. Skip account creation on subsequent runs. Open [ResolveIQ](http://127.0.0.1:8099) and sign in as `alex`. FastAPI serves the static Next.js build and the API from one origin.
+
+[Workspace access and deployment](docs/deployment.md) covers agent, manager and viewer accounts, SQLite import, PostgreSQL 17, Docker and Render.
 
 The optional 180 MB download enables photo analysis and assembly guide search. Invoice extraction works from a fresh checkout after installing the dependencies. The first run creates a local SQLite database with seven fictional cases. Set `RESOLVEIQ_DB` to a fresh path to run an independent demo or set `RESOLVEIQ_SEED=0` before creating a new database to start empty. Existing databases keep their original decisions.
 
@@ -56,10 +59,10 @@ Choose **New case → Out of stock → Investigate case**. Sara received a sofa 
 ![Comparing a compatible cushion with sourcing the original](docs/resolution-plan.png)
 
 1. Choose **Compatible part** and **Request manager approval**. Record why the proposed SKU fits. The case enters the manager queue without holding stock.
-2. Open **Manager review** from the inbox filter. Check the proposal and enter a decision note and manager code. **Approve and reserve** takes one revised cushion from inventory. **Return for revision** keeps the claim open and reserves nothing.
+2. Open **Manager review** from the inbox filter. Sign in as a manager, check the proposal and enter a decision note. **Approve and reserve** takes one revised cushion from inventory. **Return for revision** keeps the claim open and reserves nothing.
 3. Open **History** for the reasons, SKU and policy reference. **Inventory** shows the remaining units. **Insights** uses the cost of the item actually reserved.
 
-To enable manager decisions, set `RESOLVEIQ_MANAGER_CODE` to a private, random ASCII value in the server environment before starting Uvicorn. The server rejects manager decisions when the setting is empty. This shared code is a local demo control. It does not identify individual people. See the [setup, approval rules and edge cases](docs/resolution-planning.md).
+Managers also confirm supplier receipts and review safety concerns. Select the initials at the top right to check your role or sign out. See the [approval rules and edge cases](docs/resolution-planning.md).
 
 For a repeatable demo without changing the inbox, use **Test lab → Out of stock**. Try the different stock settings and run the test again.
 
@@ -126,7 +129,7 @@ Place the CSV and the reviewed photo folder under the ignored `data/` directory.
 uv run python -m server.import_catalog data/inventory.csv data/photos
 ```
 
-The importer builds uncropped JPEG previews and replaces the active product list in `data/catalog`. It leaves the originals alone. Use `--output` and the matching `RESOLVEIQ_CATALOG` server environment variable for a separate directory. Keep the app on loopback. Anyone with access to this demo server can submit a product code to view its details.
+The importer builds uncropped JPEG previews and replaces the active product list in `data/catalog`. It leaves the originals alone. Use `--output` and the matching `RESOLVEIQ_CATALOG` server environment variable for a separate directory. Keep the app on loopback. All signed-in users share one catalog.
 
 Open **Test lab → Scan invoice** for a read-only check, or attach an invoice to **New case**. The scanner looks for full model numbers and UPCs in the extracted text. It hides images shared by multiple products. Review possible OCR corrections and select the affected item on multi-product invoices. The selected product stays with the case. A specialist checks merchant warranty and stock separately.
 
@@ -170,10 +173,10 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Browser tests use a separate database. Model-dependent Python tests skip if the corresponding model files are missing. The [debugging walkthrough](docs/debugging.md) explains where to set breakpoints and how to reproduce uncertain cases.
+Set `RESOLVEIQ_TEST_POSTGRES` to a dedicated PostgreSQL test URL to exercise both engines. Each integration run uses its own schema. Browser tests use a separate database or schema with temporary accounts. Model-dependent Python tests skip if the corresponding model files are missing. The [debugging walkthrough](docs/debugging.md) explains where to set breakpoints and how to reproduce uncertain cases.
 
 ## Scope
 
-This is a single-workspace local prototype for synthetic data. The app has no sign-in or tenant isolation. It stores evidence in a local database and uses simulated inventory. Keep it on loopback. No message, refund, shipment or external ticket is issued. Authentication, private file storage, real order verification and merchant integrations remain open work.
+This demo supports one workspace with fictional claims. The database stores evidence and simulated stock. Each signed-in user can see all cases. Merchant isolation, external order verification and production integrations remain open work. No message, refund, shipment or external ticket is issued.
 
 Model downloads use pinned revisions and SHA-256 checksums for [CLIP ViT-B/32](https://huggingface.co/Xenova/clip-vit-base-patch32) and [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2). The [sample product imagery](docs/assets.md) is synthetic.

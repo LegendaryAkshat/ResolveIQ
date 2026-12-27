@@ -53,9 +53,6 @@ export function SupplierTracker({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(receive
-            ? { "X-Manager-Code": String(form.get("code")).trim() }
-            : {}),
         },
         body: JSON.stringify({
           action,
@@ -144,9 +141,7 @@ export function SupplierTracker({
         Receive stock
       </button>
       {!data.manager_enabled && (
-        <p className="helper">
-          A manager code must be configured to receive stock.
-        </p>
+        <p className="helper">A manager must sign in to receive stock.</p>
       )}
       {action && (
         <Dialog
@@ -188,15 +183,6 @@ export function SupplierTracker({
                   delivery reference and SKU. Urgent cases are rechecked first.
                   Nothing is approved automatically.
                 </p>
-                <label>
-                  Manager code
-                  <input
-                    name="code"
-                    type="password"
-                    autoComplete="off"
-                    required
-                  />
-                </label>
               </>
             ) : (
               <>

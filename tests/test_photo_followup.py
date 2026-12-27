@@ -4,12 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 
 from server import store, vision
 from server.invoice import clean_image
-from server.main import create_app
 from server.models import Photo
+from tests.client import TestClient, create_app
 
 PHOTOS = vision.PUBLIC / "inspection"
 ORDER = "ORD-78321"

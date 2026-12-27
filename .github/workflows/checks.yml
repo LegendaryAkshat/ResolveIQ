@@ -7,7 +7,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: resolveiq_test
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d resolveiq_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      RESOLVEIQ_TEST_POSTGRES: postgresql://postgres:ci-only@127.0.0.1:5432/resolveiq_test
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
@@ -26,7 +39,7 @@ jobs:
       - run: uv sync --frozen --python 3.12
       - run: uv run --frozen ruff format --check server tests training
       - run: uv run --frozen ruff check server tests training
-      - run: uv run --frozen pytest -q
+      - run: uv run --frozen pytest -q -W error
       - run: npm ci
         working-directory: web
       - name: Cache Next.js build files
@@ -38,9 +51,18 @@ jobs:
             next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
       - name: Initialize the cache directory on a cold build
         run: mkdir -p web/.next/cache
-      - run: npm run lint && npm run build
+      - run: npm run lint && npm run typecheck && npm run build
         working-directory: web
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: npx playwright test
         working-directory: web
+      - name: Build and smoke test the deployment image
+        run: |
+          docker build -t resolveiq:test .
+          export DATABASE_URL="$RESOLVEIQ_TEST_POSTGRES"
+          RESOLVEIQ_USERS=$(uv run --frozen python -c 'import json; from server.accounts import hasher; print(json.dumps({"tester":{"role":"viewer","password_hash":hasher.hash("ci-only")}}))')
+          export RESOLVEIQ_USERS
+          docker run -d --name workspace --network host -e DATABASE_URL -e RESOLVEIQ_USERS resolveiq:test
+          trap 'docker logs workspace' EXIT
+          python tests/smoke.py

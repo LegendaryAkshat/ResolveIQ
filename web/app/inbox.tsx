@@ -69,7 +69,7 @@ export function Inbox({
   data: Workspace;
   selected?: Case;
   choose: (item: Case) => void;
-  create: () => void;
+  create?: () => void;
   now: number;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -139,9 +139,13 @@ export function Inbox({
           <h2>
             Case inbox <span className="count">{shown.length}</span>
           </h2>
-          <button className="primary small" onClick={create}>
-            <Plus /> New case
-          </button>
+          {create ? (
+            <button className="primary small" onClick={create}>
+              <Plus /> New case
+            </button>
+          ) : (
+            <span className="viewer-note">Read only</span>
+          )}
         </div>
         <div className="search-row">
           <label className="search">

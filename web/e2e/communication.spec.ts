@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./session";
 
 async function newClaim(page: Page) {
   await page.goto("/");
@@ -75,10 +75,7 @@ test("an incoming safety concern requires manager review on mobile", async ({
   await expect(main.getByText(/Safety concern · Manager review/)).toBeVisible();
   await main.getByRole("button", { name: "Review reply" }).click();
   await dialog.getByLabel("Review note").fill("Reviewed with service lead.");
-  await dialog.getByLabel("Manager code").fill("wrong");
-  await dialog.getByRole("button", { name: "Mark reviewed" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("manager code");
-  await dialog.getByLabel("Manager code").fill("playwright-only");
+  await expect(dialog.getByLabel("Manager code")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Mark reviewed" }).click();
   await expect(dialog).not.toBeVisible();
   await expect(main.getByRole("button", { name: "Review reply" })).toHaveCount(

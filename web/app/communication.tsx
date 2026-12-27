@@ -14,6 +14,7 @@ type Panel =
   "Compose" | "Conversation" | "Follow-up" | "Log contact" | "Review reply";
 type Draft = { subject: string | null; text: string; reason: string };
 type Props = {
+  manager: boolean;
   item: Case;
   service?: Service;
   update: (item: Case) => void;
@@ -43,6 +44,7 @@ function RemindAfter({ optional = false }: { optional?: boolean }) {
 }
 
 export function Communication({
+  manager,
   item,
   service,
   update,
@@ -140,13 +142,12 @@ export function Communication({
     setOutgoing(body);
     show("Log contact");
   }
-  function record(payload: object, code = "") {
+  function record(payload: object) {
     void perform(async () => {
       const changed = await api<Case>(base + "contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(code ? { "X-Manager-Code": code } : {}),
         },
         body: JSON.stringify({ version: item.version, ...payload }),
       });
@@ -163,10 +164,7 @@ export function Communication({
     if (panel === "Follow-up") return record({ action: "schedule", hours });
     if (!body) return setError("Enter the message or review note first.");
     if (panel === "Review reply")
-      return record(
-        { action: "reviewed", note: body },
-        String(form.get("code") || "").trim(),
-      );
+      return record({ action: "reviewed", note: body });
     record({ action: direction, channel, text: body, hours });
   }
 
@@ -203,6 +201,7 @@ export function Communication({
           <p>{messages[0]?.detail}</p>
           <button
             className="secondary wide"
+            disabled={item.contact?.safety && !manager}
             onClick={() => show("Review reply")}
           >
             Review reply
@@ -407,6 +406,7 @@ export function Communication({
                       {pending ? (
                         <button
                           className="primary"
+                          disabled={item.contact?.safety && !manager}
                           onClick={() => show("Review reply")}
                         >
                           Review reply
@@ -427,17 +427,6 @@ export function Communication({
                   Review note
                   <textarea rows={3} name="body" required maxLength={500} />
                 </label>
-                {item.contact?.safety && (
-                  <label>
-                    Manager code
-                    <input
-                      type="password"
-                      name="code"
-                      autoComplete="off"
-                      required
-                    />
-                  </label>
-                )}
                 <small>
                   Review all incoming messages above. Add new evidence
                   separately. This records your review and leaves the claim

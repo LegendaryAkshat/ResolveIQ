@@ -4,12 +4,11 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
 from server import invoice_items, store, vision
 from server.invoice import clean_image
-from server.main import create_app
+from tests.client import TestClient, create_app
 
 FORM = {"customer": "Ananya S", "product": "LYN-02", "complaint": "The assembly kit is missing."}
 

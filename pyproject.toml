@@ -4,12 +4,14 @@ version = "0.1.0"
 description = "Furniture after-sales investigations with human approval"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "argon2-cffi>=23.1,<26",
     "fastapi>=0.136,<1",
     "langgraph>=1.2,<2",
     "numpy>=2.2,<3",
     "onnxruntime>=1.22,<2",
     "openai>=2.40,<3",
     "pillow>=12.2,<14",
+    "psycopg[binary]>=3.2,<4",
     "pydantic>=2.12,<3",
     "pypdf>=6.10,<8",
     "pypdfium2>=4.30,<6",

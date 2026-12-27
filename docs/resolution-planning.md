@@ -4,10 +4,10 @@ An invoice can match, a customer can be within warranty, and the correct part ca
 
 ## Run the local demo
 
-Install the dependencies and build the UI using the [local setup](../README.md#run-locally). Before starting the server, choose a private ASCII code for the manager. In PowerShell 7, enter it at the prompt.
+Install the dependencies and build the UI using the [local setup](../README.md#run-locally). Create a manager account using the local setup, then start the API from PowerShell 7 and sign in.
 
 ~~~powershell
-$env:RESOLVEIQ_MANAGER_CODE = Read-Host "Local demo manager code" -MaskInput
+$env:RESOLVEIQ_LOCAL_HTTP = '1'
 uv run uvicorn server.main:app --host 127.0.0.1 --port 8099
 ~~~
 
@@ -34,13 +34,13 @@ Open **Cases → Filter cases → Manager review**. The reviewer’s note and th
 
 ![Manager review with the proposed SKU, policy, reason and cost](manager-review.png)
 
-- **Approve and reserve** requires a decision note and the local manager code. The approved option and actual cost stay on the case. History records the reason and reservation.
+- **Approve and reserve** requires a decision note and a manager account. The approved option and actual cost stay on the case. History records the reason and reservation.
 - **Return for revision** requires a manager note and code. It returns the open claim for another decision. A reviewer can also withdraw a pending request with a reason.
 - **Recheck stock** runs the investigation again using the original report date. If the original is available, ordinary approval becomes available. A manager cannot approve an outdated substitution after restocking.
 
 The [decision endpoint](../server/resolutions.py) accepts only a case version, action, reason and, for a proposal, a SKU. For manager decisions it also requires the code in a request header. The [store](../server/store.py) checks the case version under a write lock. Reserving the proposed SKU and recording the decision happen together. A substitute uses the original part as the duplicate-claim key. A whole-unit reservation conflicts with every part of that product on the same order.
 
-The manager code is a shared local demo credential. It cannot establish who made a decision. Use fictional data on loopback. The [supplier tracker](operations.md) records replies and stock receipts manually. Supplier contact, shipping, customer messaging and external order verification remain outside this demo.
+New decisions include the signed-in username in the case history. Use fictional data on loopback. The [supplier tracker](operations.md) records replies and stock receipts manually. Supplier contact, shipping, customer messaging and external order verification remain outside this demo.
 
 ## Reproduce the checks
 

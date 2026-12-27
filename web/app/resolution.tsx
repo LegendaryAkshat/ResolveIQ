@@ -323,6 +323,7 @@ export function Resolution({
         </section>
       )}
       <Communication
+        manager={data.manager_enabled}
         item={item}
         service={data.operations.cases[item.id]}
         today={data.operations.today}

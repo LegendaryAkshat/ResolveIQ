@@ -6,13 +6,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from server import store
-from server.main import create_app
+from tests.client import TestClient, create_app
 
 NOW = datetime(2026, 12, 27, 18, 29, tzinfo=UTC)
-MANAGER = {"X-Manager-Code": "test-review"}
+MANAGER = {"X-Test-Role": "manager"}
 INCOMING = {"action": "incoming", "channel": "Chat", "text": "Please check the fit."}
 OUTGOING = {"action": "outgoing", "channel": "Email", "text": "We are checking."}
 
@@ -20,7 +19,6 @@ OUTGOING = {"action": "outgoing", "channel": "Email", "text": "We are checking."
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "now", lambda: NOW)
-    monkeypatch.setenv("RESOLVEIQ_MANAGER_CODE", "test-review")
     monkeypatch.delenv("RESOLVEIQ_DRAFT_MODEL", raising=False)
     with TestClient(create_app(tmp_path / "day7.db", seed=False)) as session:
         yield session

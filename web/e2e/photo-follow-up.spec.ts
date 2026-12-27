@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./session";
 import path from "node:path";
 
 test("a reviewer can correct a photo without starting a new claim", async ({

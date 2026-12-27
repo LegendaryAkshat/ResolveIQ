@@ -28,6 +28,7 @@ import {
   type Case,
   type Workspace,
 } from "./data";
+import { Brand, Profile, Session, type User } from "./session";
 import { Inbox } from "./inbox";
 import { CaseForm } from "./new-case";
 import { Complaint, Investigation, Timeline } from "./evidence";
@@ -49,6 +50,13 @@ const pages = [
 ];
 
 export default function Home() {
+  return (
+    <Session>{(user) => <Desk key={user.username} user={user} />}</Session>
+  );
+}
+
+function Desk({ user }: { user: User }) {
+  const viewer = user.role === "viewer";
   const [data, setData] = useState<Workspace>();
   const [error, setError] = useState("");
   const [page, setPage] = useState("Cases");
@@ -61,12 +69,14 @@ export default function Home() {
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     function openLab() {
-      setPage(window.location.hash === "#test-lab" ? "Test lab" : "Cases");
+      setPage(
+        !viewer && window.location.hash === "#test-lab" ? "Test lab" : "Cases",
+      );
     }
     openLab();
     window.addEventListener("hashchange", openLab);
     return () => window.removeEventListener("hashchange", openLab);
-  }, []);
+  }, [viewer]);
   useEffect(() => {
     let active = true;
     api<Workspace>("workspace?include_operations=true")
@@ -155,40 +165,30 @@ export default function Home() {
   return (
     <>
       <header>
-        <div className="brand">
-          <svg
-            width="34"
-            height="34"
-            viewBox="0 0 36 36"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M4 11 17 3a2 2 0 0 1 2 0l13 8a1.5 1.5 0 0 1 0 2L19 21a2 2 0 0 1-2 0L4 13a1.5 1.5 0 0 1 0-2Z" />
-            <path d="m3 17 13 8q2 1 4 0l13-8v6L20 31q-2 1.5-4 0L3 23Z" />
-          </svg>
-          Resolve<span>IQ</span>
-        </div>
+        <Brand />
         <nav>
-          {pages.map(({ name, icon: Icon }) => (
-            <button
-              key={name}
-              aria-current={name === page ? "page" : undefined}
-              onClick={() => {
-                const hash = name === "Test lab" ? "#test-lab" : "";
-                window.history.replaceState(
-                  null,
-                  "",
-                  window.location.pathname + window.location.search + hash,
-                );
-                setPage(name);
-                setDetail(false);
-                setRefresh((n) => n + 1);
-              }}
-            >
-              <Icon />
-              {name}
-            </button>
-          ))}
+          {pages
+            .filter((p) => !viewer || p.name !== "Test lab")
+            .map(({ name, icon: Icon }) => (
+              <button
+                key={name}
+                aria-current={name === page ? "page" : undefined}
+                onClick={() => {
+                  const hash = name === "Test lab" ? "#test-lab" : "";
+                  window.history.replaceState(
+                    null,
+                    "",
+                    window.location.pathname + window.location.search + hash,
+                  );
+                  setPage(name);
+                  setDetail(false);
+                  setRefresh((n) => n + 1);
+                }}
+              >
+                <Icon />
+                {name}
+              </button>
+            ))}
         </nav>
         <div className="header-right">
           <button
@@ -207,9 +207,7 @@ export default function Home() {
           >
             <CircleHelp />
           </button>
-          <span className="avatar" title="Akshat · Reviewer">
-            AK
-          </span>
+          <Profile user={user} />
         </div>
       </header>
       {error && <p role="alert">{error}</p>}
@@ -219,7 +217,7 @@ export default function Home() {
             data={data}
             selected={item}
             choose={choose}
-            create={() => setDialog("new")}
+            create={viewer ? undefined : () => setDialog("new")}
             now={now}
           />
           {item ? (
@@ -290,27 +288,39 @@ export default function Home() {
                     <Complaint
                       item={item}
                       product={productFor(data, item)}
-                      addEvidence={() => setDialog("evidence")}
+                      addEvidence={
+                        viewer ? undefined : () => setDialog("evidence")
+                      }
                     />
                     <Investigation item={item} />
                   </div>
-                  <Resolution
-                    key={item.id}
-                    data={data}
-                    item={item}
-                    submit={review}
-                    update={updateCase}
-                    addPhoto={() => setDialog("photo")}
-                  />
+                  {viewer ? (
+                    <section className="viewer-history">
+                      <Timeline item={item} />
+                    </section>
+                  ) : (
+                    <Resolution
+                      key={item.id}
+                      data={data}
+                      item={item}
+                      submit={review}
+                      update={updateCase}
+                      addPhoto={() => setDialog("photo")}
+                    />
+                  )}
                 </div>
               </div>
             </main>
           ) : (
             <main className="loading">
-              <button className="primary" onClick={() => setDialog("new")}>
-                <Plus />
-                Create a case
-              </button>
+              {viewer ? (
+                <p>No cases to review yet.</p>
+              ) : (
+                <button className="primary" onClick={() => setDialog("new")}>
+                  <Plus />
+                  Create a case
+                </button>
+              )}
             </main>
           )}
         </div>
@@ -359,8 +369,8 @@ export default function Home() {
       {dialog === "help" && (
         <Dialog title="Workspace guide" close={close}>
           <p>
-            This is a local demo with fictional orders and sample warranty
-            terms. Use synthetic data only.
+            This is a demo with fictional orders and sample warranty terms. Use
+            synthetic data only.
           </p>
           <h3>Investigate a complaint</h3>
           <p>

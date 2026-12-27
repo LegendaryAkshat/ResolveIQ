@@ -4,19 +4,17 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 
 from server import store
-from server.main import create_app
+from tests.client import TestClient, create_app
 
 START = datetime(2026, 12, 26, 11, 0, tzinfo=UTC)
-MANAGER = {"X-Manager-Code": "local-test"}
+MANAGER = {"X-Test-Role": "manager"}
 SKU = "NOL-SC-01"
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("RESOLVEIQ_MANAGER_CODE", "local-test")
     monkeypatch.delenv("RESOLVEIQ_DRAFT_MODEL", raising=False)
     monkeypatch.setattr(store, "now", lambda: START)
     with TestClient(create_app(tmp_path / "queue.db", seed=False)) as api:
@@ -136,8 +134,12 @@ def test_receipt_requires_manager_and_active_request(client, monkeypatch):
             ).status_code
             == 403
         )
-    monkeypatch.delenv("RESOLVEIQ_MANAGER_CODE")
-    assert receive(client, started).status_code == 403
+    assert (
+        act(
+            client, started, "receive", headers={"X-Role": "manager"}, quantity=5, reference="REF-1"
+        ).status_code
+        == 403
+    )
     assert workspace(client)["inventory"][SKU] == 0
 
 

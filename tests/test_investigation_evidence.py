@@ -5,14 +5,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from server import retrieval
 from server.catalog import service_stock
 from server.investigation import investigate
 from server.invoice import read_invoice
-from server.main import create_app
 from server.models import Claim, Invoice, Photo
+from tests.client import TestClient, create_app
 
 DAY = date(2026, 12, 26)
 
