@@ -11,6 +11,7 @@ import numpy as np
 from .catalog import CATALOG, COMPATIBLE, DAMAGE, EXCHANGE, MISSING, POLICIES, SOURCING, Part
 from .download import MODEL_DIR
 from .models import Source
+from .runtime import memory_slot
 
 DIRECTORY = MODEL_DIR / "minilm"
 WEIGHTS = DIRECTORY / "model_quantized.onnx"
@@ -35,6 +36,7 @@ def encoder():
     return tokenizer, session
 
 
+@memory_slot(encoder.cache_clear)
 def embed(texts: list[str]) -> np.ndarray:
     tokenizer, session = encoder()
     entries = tokenizer.encode_batch(texts)

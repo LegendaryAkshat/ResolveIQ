@@ -5,6 +5,7 @@
 !server/**/*.py
 !server/assets/
 !server/assets/**
+!tests/fixtures/catalog/products.json
 !web/
 !web/package.json
 !web/package-lock.json

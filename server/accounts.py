@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import secrets
 from hashlib import sha256
 from pathlib import Path
@@ -10,6 +9,8 @@ from typing import Annotated, Literal, get_args
 
 from argon2 import PasswordHasher
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+from .runtime import secret
 
 Role = Literal["viewer", "agent", "manager"]
 Username = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,47}$")]
@@ -31,7 +32,7 @@ Accounts = dict[Username, Account]
 
 
 def load_accounts() -> Accounts:
-    raw = os.getenv("RESOLVEIQ_USERS")
+    raw = secret("RESOLVEIQ_USERS")
     if raw is None:
         raw = DEFAULT_FILE.read_text("utf8") if DEFAULT_FILE.exists() else "{}"
     try:

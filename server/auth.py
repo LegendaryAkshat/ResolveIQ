@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, SecretStr
 from . import store
 from .accounts import Accounts, Role, hasher
 from .database import DATABASE_ERRORS, Database, connection
+from .runtime import memory_slot
 
 COOKIE = "resolveiq_session"
 LIFETIME = 8 * 60 * 60
@@ -97,7 +98,8 @@ def authenticate(
     # Perform the same Argon2id work for names outside the account list.
     check = account or next(iter(accounts.values()))
     try:
-        valid = hasher.verify(check.password_hash, login.password.get_secret_value())
+        with memory_slot():
+            valid = hasher.verify(check.password_hash, login.password.get_secret_value())
     except VerificationError:
         valid = False
     if not account or not valid:

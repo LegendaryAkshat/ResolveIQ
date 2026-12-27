@@ -12,6 +12,7 @@ from .catalog import CATALOG
 from .download import MODEL_DIR
 from .models import Photo
 from .product_index import catalog
+from .runtime import memory_slot
 
 WEIGHTS = MODEL_DIR / "model_quantized.onnx"
 DEFECT_MODEL = Path(__file__).parent / "assets" / "defects.npz"
@@ -276,6 +277,7 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
     return photo
 
 
+@memory_slot(load_model.cache_clear)
 def inspect_photo(raw: bytes | None, sku: str | None = None) -> Photo:
     if not raw:
         return Photo()

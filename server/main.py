@@ -32,6 +32,7 @@ from .models import (
 )
 from .product_index import catalog
 from .retrieval import retrieve
+from .runtime import secret
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
 
@@ -328,9 +329,9 @@ def create_app(
 
 
 def configured_database() -> Database:
-    if "DATABASE_URL" in os.environ or os.getenv("RENDER"):
-        url = os.getenv("DATABASE_URL", "")
-        if not url.startswith(("postgresql://", "postgres://")):
+    url = secret("DATABASE_URL")
+    if url is not None or os.getenv("RENDER"):
+        if not url or not url.startswith(("postgresql://", "postgres://")):
             raise ValueError("Supply a PostgreSQL DATABASE_URL.")
         return url
     return Path(os.getenv("RESOLVEIQ_DB", DEFAULT_DB))

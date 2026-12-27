@@ -61,8 +61,9 @@ jobs:
         run: |
           docker build -t resolveiq:test .
           export DATABASE_URL="$RESOLVEIQ_TEST_POSTGRES"
-          RESOLVEIQ_USERS=$(uv run --frozen python -c 'import json; from server.accounts import hasher; print(json.dumps({"tester":{"role":"viewer","password_hash":hasher.hash("ci-only")}}))')
+          RESOLVEIQ_USERS=$(uv run --frozen python -c 'import json; from server.accounts import hasher; print(json.dumps({"tester":{"role":"agent","password_hash":hasher.hash("ci-only")}}))')
           export RESOLVEIQ_USERS
-          docker run -d --name workspace --network host -e DATABASE_URL -e RESOLVEIQ_USERS resolveiq:test
+          docker run -d --memory=512m --memory-swap=512m --name workspace --network host -e DATABASE_URL -e RESOLVEIQ_USERS resolveiq:test
           trap 'docker logs workspace' EXIT
-          python tests/smoke.py
+          uv run --frozen python tests/smoke.py
+          docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" workspace

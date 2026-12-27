@@ -16,10 +16,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 li
 COPY pyproject.toml uv.lock ./
 RUN uv sync --no-dev --no-install-project --frozen --no-cache
 COPY server/ ./server/
+COPY tests/fixtures/catalog/products.json ./data/catalog/products.json
 COPY --from=frontend /web/out ./web/out
 COPY --from=frontend /web/public ./web/public
-ARG INCLUDE_MODELS=0
+ARG INCLUDE_MODELS=1
 RUN if [ "$INCLUDE_MODELS" = 1 ]; then python -m server.download; fi
+ENV MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 RESOLVEIQ_LOW_MEMORY=1
 USER resolveiq
 EXPOSE 8000
 CMD ["sh", "-c", "exec uvicorn server.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

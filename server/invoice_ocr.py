@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 from .invoice_items import Page, Span, normalized
+from .runtime import memory_slot
 
 # PDFium is not thread-safe. Bound concurrent model memory as well.
 _render_lock = Lock()
@@ -117,6 +118,7 @@ def _check_code(image: Image.Image, word: tuple) -> str:
     return code
 
 
+@memory_slot(ocr_reader.cache_clear)
 def recognize(image: Image.Image) -> Page:
     """Run offline OCR, keeping normalized geometry for the trained classifier."""
     with _ocr_lock:
