@@ -1,6 +1,24 @@
 # Workspace access and deployment
 
-ResolveIQ serves the web build and API together. Only the sign-in page, static demo assets, session endpoints and a database health check are public. Keep the workspace limited to fictional data. All three roles can read every case and its evidence.
+Share the [public walkthrough](https://legendaryakshat.github.io/ResolveIQ/) for presentations. GitHub Pages serves the walkthrough, photos and reports independently of the [Render workspace](https://resolveiq-cuqw.onrender.com/). The workspace serves the web build and API together. Its sign-in page, sample assets, fixed demo endpoints, session endpoints and database health check are public. Keep the workspace limited to fictional data. All three roles can read every case and its evidence.
+
+## Public walkthrough
+
+GitHub Actions runs the [exporter](../server/export_demo.py) in a fresh container with networking disabled and no database credentials. It runs the same four fictional cases as the public API and renders each PDF. Next.js includes the recorded evidence in the page. Choices, simulated approvals and timings stay in the browser. Opening the walkthrough never wakes Render. The original Render link can still [sleep after 15 idle minutes](https://render.com/docs/free#spinning-down-on-idle).
+
+In the repository, **Settings → Pages → Source** is set to **GitHub Actions**. Only a successful push to `main` publishes `web/demo/out/ResolveIQ`. A failure leaves the previously published demo in place. No Render token, keep-alive job or database secret is needed.
+
+After the [local setup](../README.md#run-locally), build and test the same site from the repository root.
+
+```sh
+uv run python -m server.export_demo web/demo
+cd web
+npm run build:demo
+npx playwright test --config demo/playwright.config.ts
+python -m http.server 8118 --bind 127.0.0.1 --directory demo/out
+```
+
+Open [the local walkthrough](http://127.0.0.1:8118/ResolveIQ/). To test the published build instead, set `DEMO_SITE_URL` to the GitHub Pages URL including the final slash and rerun the Playwright command.
 
 ![Sign-in screen](sign-in.png)
 

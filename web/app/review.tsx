@@ -4,9 +4,9 @@ import { FileDown, Flag, Timer } from "lucide-react";
 import { type Case, type EvidenceReport } from "./data";
 import { Dialog } from "./shared";
 
-export function ReportLink({ path }: { path: string }) {
+export function ReportLink({ href }: { href: string }) {
   return (
-    <a className="report-link" href={"/api/" + path} download>
+    <a className="report-link" href={href} download>
       <FileDown aria-hidden="true" /> Download PDF
     </a>
   );

@@ -28,7 +28,8 @@ import {
   type Case,
   type Workspace,
 } from "./data";
-import { Brand, Profile, Session, type User } from "./session";
+import { Brand } from "./brand";
+import { Profile, Session, type User } from "./session";
 import { Inbox } from "./inbox";
 import { CaseForm } from "./new-case";
 import { Complaint, Investigation, Timeline } from "./evidence";

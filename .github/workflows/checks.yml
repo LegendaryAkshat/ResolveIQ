@@ -67,3 +67,30 @@ jobs:
           trap 'docker logs workspace' EXIT
           uv run --frozen python tests/smoke.py
           docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" workspace
+      - name: Build and test the public demo without workspace access
+        run: |
+          docker run --network none --name samples resolveiq:test python -m server.export_demo /tmp/demo
+          docker cp samples:/tmp/demo/. web/demo/
+          cd web
+          npm run build:demo
+          npx playwright test --config demo/playwright.config.ts
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: web/demo/out/ResolveIQ
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,8 +1,14 @@
+"use client";
+
 import Image from "next/image";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
+import chair from "../public/products/chair.webp";
+import split from "../public/products/split.webp";
+import { Brand } from "./brand";
 import {
   ArrowRight,
   ArrowLeft,
+  ArrowUpRight,
   RotateCcw,
   ShieldCheck,
   Clock3,
@@ -59,21 +65,30 @@ type Sample = {
 };
 
 export default function Walkthrough({
-  brand,
+  samples,
   signedIn,
 }: {
-  brand: ReactNode;
-  signedIn: boolean;
+  samples?: Record<Scenario, Sample>;
+  signedIn?: boolean;
 }) {
   const [scenario, setScenario] = useState<Scenario>("repair");
   const [attempt, setAttempt] = useState(0);
   return (
     <main className="walk">
       <header>
-        {brand}
-        <a className="secondary" href="#">
-          <ArrowLeft /> {signedIn ? "Workspace" : "Sign in"}
-        </a>
+        <Brand />
+        {samples ? (
+          <a
+            className="secondary"
+            href="https://github.com/LegendaryAkshat/ResolveIQ"
+          >
+            View on GitHub <ArrowUpRight />
+          </a>
+        ) : (
+          <a className="secondary" href="#">
+            <ArrowLeft /> {signedIn ? "Workspace" : "Sign in"}
+          </a>
+        )}
       </header>
       <div className="tour-intro">
         <div>
@@ -85,7 +100,8 @@ export default function Walkthrough({
           </p>
         </div>
         <span>
-          <ShieldCheck /> Fictional case · No live changes
+          <ShieldCheck /> Fictional case ·{" "}
+          {samples ? "Recorded results" : "No live changes"}
         </span>
       </div>
       <nav aria-label="Demo scenarios">
@@ -103,6 +119,7 @@ export default function Walkthrough({
       <Example
         key={scenario + attempt}
         scenario={scenario}
+        recorded={samples?.[scenario]}
         reset={() => setAttempt((a) => a + 1)}
       />
     </main>
@@ -111,18 +128,21 @@ export default function Walkthrough({
 
 function Example({
   scenario,
+  recorded,
   reset,
 }: {
   scenario: Scenario;
+  recorded?: Sample;
   reset: () => void;
 }) {
-  const [sample, setSample] = useState<Sample>();
+  const [sample, setSample] = useState<Sample | undefined>(recorded);
   const [failed, setFailed] = useState(false);
   const [start, setStart] = useState<number>();
   const [choice, setChoice] = useState<Route>();
   const [elapsed, setElapsed] = useState(0);
   const [show, setShow] = useState(false);
   useEffect(() => {
+    if (recorded) return;
     const controller = new AbortController();
     api<Sample>("demo/" + scenario, { signal: controller.signal })
       .then(setSample)
@@ -130,7 +150,7 @@ function Example({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [scenario]);
+  }, [scenario, recorded]);
   if (failed)
     return (
       <div className="panel walk-error" role="alert">
@@ -177,7 +197,7 @@ function Example({
           <div className="tour-photos">
             <figure>
               <Image
-                src="/products/chair.webp"
+                src={chair}
                 alt="Catalog dining chair"
                 width={340}
                 height={230}
@@ -189,7 +209,7 @@ function Example({
                 <span>No upload</span>
               ) : (
                 <Image
-                  src="/products/split.webp"
+                  src={split}
                   alt="Customer photo showing a split wooden leg"
                   width={340}
                   height={230}
@@ -286,7 +306,11 @@ function Example({
               )}
               <Decision
                 sample={s}
-                scenario={scenario}
+                reportHref={
+                  recorded
+                    ? "./" + scenario + ".pdf"
+                    : "/api/demo/" + scenario + "/report"
+                }
                 route={route}
                 reset={reset}
               />
@@ -303,12 +327,12 @@ function Example({
 
 function Decision({
   sample: s,
-  scenario,
+  reportHref,
   route,
   reset,
 }: {
   sample: Sample;
-  scenario: Scenario;
+  reportHref: string;
   route: Route;
   reset: () => void;
 }) {
@@ -361,7 +385,7 @@ function Decision({
       <section className="panel tour-proof">
         <div className="line case-report">
           <h3>Investigation trace</h3>
-          <ReportLink path={"demo/" + scenario + "/report"} />
+          <ReportLink href={reportHref} />
         </div>
         <p>
           {s.photo.signal

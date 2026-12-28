@@ -11,6 +11,10 @@ data/
 node_modules/
 web/.next/
 web/out/
+web/demo/.next/
+web/demo/out/
+web/demo/public/
+web/demo/samples.json
 *.tsbuildinfo
 next-env.d.ts
 *.log

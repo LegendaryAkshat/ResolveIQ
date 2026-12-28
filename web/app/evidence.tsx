@@ -45,7 +45,7 @@ export function Complaint({
           Customer complaint
         </h3>
         <ReportLink
-          path={"cases/" + item.id + "/report?version=" + item.version}
+          href={"/api/cases/" + item.id + "/report?version=" + item.version}
         />
       </div>
       <p className="quote">{item.complaint}</p>
