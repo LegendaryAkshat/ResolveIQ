@@ -39,8 +39,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen --python 3.12
-      - run: uv run --frozen ruff format --check server tests training
-      - run: uv run --frozen ruff check server tests training
+      - run: uv run --frozen ruff format --check server tests training web/demo/*.py
+      - run: uv run --frozen ruff check server tests training web/demo/*.py
       - run: uv run --frozen pytest -q -W error
       - run: npm ci
         working-directory: web
@@ -76,6 +76,7 @@ jobs:
           mkdir -p .models
           docker cp samples:/app/.models/. .models/
           uv run --frozen --group demo python -m server.browser_model web/demo
+          uv run --frozen python -m training.browser_cases
           cd web
           npm run build:demo
           npx playwright test --config demo/playwright.config.ts

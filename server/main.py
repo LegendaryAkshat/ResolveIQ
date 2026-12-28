@@ -25,7 +25,7 @@ from . import (
     vision,
 )
 from .accounts import Accounts, load_accounts
-from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
+from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, lab_stock
 from .database import Database, begin_snapshot
 from .evidence import saved_report
 from .investigation import investigate
@@ -212,15 +212,7 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         evidence = vision.inspect_photo(image, claim.product)
-        stock = service_stock()
-        if stock_mode != "catalog" and product in CATALOG:
-            for part in CATALOG[product].parts:
-                stock[part.sku] = int(stock_mode == "restocked")
-            if stock_mode in {"unit", "empty"}:
-                for alt in SUBSTITUTES:
-                    stock[alt.sku] = 0
-            if stock_mode == "empty":
-                stock[product] = 0
+        stock = lab_stock(product, stock_mode)
         finding = investigate(claim, bill, evidence, reported, stock, local_only=True)
         return TestResult(invoice=bill, photo=evidence, finding=finding)
 

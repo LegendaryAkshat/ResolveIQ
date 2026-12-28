@@ -4,27 +4,65 @@ import * as ort from "./ort.wasm.min.mjs";
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL("./", import.meta.url).href;
 
-async function loadModel(size) {
-  const url = new URL("../clip-vision-q8.onnx", import.meta.url);
-  const response = await fetch(url, { cache: "force-cache" });
-  if (!response.ok) throw new Error("Photo model unavailable");
-  const bytes = new Uint8Array(size);
-  const reader = response.body.getReader();
+// Cache only versioned, public weights. Evidence never enters the cache.
+async function unpack(asset, report = false) {
+  const url = new URL("../" + asset.file, import.meta.url);
+  const cache = await self.caches?.open("resolveiq-vision").catch(() => null);
+  const cached = await cache?.match(url).catch(() => null);
+  const response = cached || (await fetch(url));
+  if (!response.ok) throw new Error("Model download failed");
+  const saved = !cached && cache ? response.clone() : null;
+  const reader = response.body
+    .pipeThrough(new DecompressionStream("gzip"))
+    .getReader();
+  const bytes = new Uint8Array(asset.bytes);
   let length = 0,
     last = -1;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes.set(value, length);
-    length += value.length;
-    const percent = Math.floor((100 * length) / bytes.length);
-    if (percent > last) {
-      self.postMessage({ progress: "Loading photo model · " + percent + "%" });
-      last = percent;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes.set(value, length);
+      length += value.length;
+      const percent = Math.floor((100 * length) / bytes.length);
+      if (report && percent > last) {
+        self.postMessage({
+          progress:
+            (cached ? "Opening saved model" : "Loading photo model") +
+            " · " +
+            percent +
+            "%",
+        });
+        last = percent;
+      }
     }
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
+      "",
+    );
+    if (length !== bytes.length || hex !== asset.sha256)
+      throw new Error("Invalid asset");
+    if (saved) await cache.put(url, saved).catch(() => {});
+    return bytes;
+  } catch (error) {
+    if (cached) await cache.delete(url).catch(() => {});
+    throw error;
   }
-  if (length !== bytes.length) throw new Error("Incomplete photo model");
-  return ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+}
+
+async function loadModel() {
+  const metadata = await fetch(new URL("../vision.json", import.meta.url));
+  if (!metadata.ok) throw new Error("Missing references");
+  const model = await metadata.json();
+  const [weights, wasm] = await Promise.all([
+    unpack(model, true),
+    unpack(model.runtime),
+  ]);
+  ort.env.wasm.wasmBinary = wasm;
+  const session = await ort.InferenceSession.create(weights, {
+    executionProviders: ["wasm"],
+  });
+  return { model, session };
 }
 
 function pixels(image, fraction) {
@@ -59,7 +97,28 @@ function dot(a, b) {
   return a.reduce((sum, x, i) => sum + x * b[i], 0);
 }
 
-function classify(model, full, detail, category) {
+// Grayscale statistics for the four-bay hardware tray used by server.vision.
+function traySlots(image) {
+  const ctx = new OffscreenCanvas(160, 160).getContext("2d");
+  ctx.drawImage(image, 0, 0, 160, 160);
+  return [0, 1, 2, 3].map((slot) => {
+    const { data } = ctx.getImageData(40 * slot + 5, 45, 30, 75);
+    let sum = 0,
+      squares = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = Math.round(
+        0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2],
+      );
+      sum += gray;
+      squares += gray * gray;
+    }
+    const count = data.length / 4;
+    const mean = sum / count;
+    return [Math.sqrt(Math.max(0, squares / count - mean * mean)), mean];
+  });
+}
+
+function measure(model, full, detail, category) {
   const { prompts, references, weights, bias, classes } = model;
   const feature = full.map((x, i) => (x + detail[i]) / 2);
   const ranked = weights
@@ -74,60 +133,17 @@ function classify(model, full, detail, category) {
   const scores = Object.fromEntries(
     Object.entries(prompts).map(([key, v]) => [key, 100 * dot(v, full)]),
   );
-  const best = Object.keys(references).sort((a, b) => scores[b] - scores[a])[0];
-  const similarity = Math.min(1, dot(references[category], full));
-  let broken = Math.max(scores.crack, scores.snapped);
-  let intact = scores.intact;
-  if (
-    scores[best] >= 27 &&
-    scores["broken_" + best] > scores["intact_" + best] &&
-    scores["broken_" + best] > broken
-  ) {
-    broken = scores["broken_" + best];
-    intact = Math.max(intact, scores["intact_" + best]);
-  }
-  const defects = [
-    ["break", broken],
-    ["scratch", scores.scratch - 0.8],
-    ["dent", scores.dent - 1.5],
-  ].sort((a, b) => b[1] - a[1]);
-  const signals = [
-    defects[0],
-    ["intact", intact],
-    ["unrelated", scores.unrelated],
-    ["hardware", scores.hardware],
-    ["empty", scores.empty],
-  ].sort((a, b) => b[1] - a[1]);
-  const [prompt, peak] = signals[0];
-  const strength =
-    1 / signals.reduce((sum, [, x]) => sum + Math.exp(x - peak), 0);
-  const hardware = prompt === "hardware" || prompt === "empty";
-  const unrelated = prompt === "unrelated" && strength >= 0.5;
-  const mismatch =
-    unrelated ||
-    (!hardware &&
-      similarity < 0.95 &&
-      scores[best] >= 27 &&
-      scores[best] - scores[category] >= 2.5 &&
-      scores[best] > Math.max(scores.scratch, scores.dent));
-  const agreement =
-    first.label === prompt &&
-    strength >= 0.75 &&
-    margin >= 0.2 &&
-    defects[0][1] - defects[1][1] >= 0.5;
-  const damage =
-    agreement && prompt !== "intact" && similarity >= 0.72 && !mismatch;
-  const label =
-    unrelated || hardware ? prompt : margin < 0.05 ? "uncertain" : first.label;
-  return { label, prompt, similarity, mismatch, damage, margin, strength };
+  const similarity = references[category]
+    ? Math.min(1, dot(references[category], full))
+    : null;
+  return { label: first.label, scores, similarity, margin };
 }
 
+let runtime;
 self.onmessage = async ({ data: { image, category } }) => {
   try {
-    const metadata = await fetch(new URL("../vision.json", import.meta.url));
-    if (!metadata.ok) throw new Error("Missing references");
-    const model = await metadata.json();
-    const session = await loadModel(model.bytes);
+    runtime ??= loadModel();
+    const { model, session } = await runtime;
     self.postMessage({
       progress: "Comparing the full photo and a close-up with the catalog…",
     });
@@ -137,13 +153,8 @@ self.onmessage = async ({ data: { image, category } }) => {
       });
       return output.image_embeds.data;
     };
-    const result = classify(
-      model,
-      await encode(1),
-      await encode(0.6),
-      category,
-    );
-    self.postMessage({ result });
+    const result = measure(model, await encode(1), await encode(0.6), category);
+    self.postMessage({ result: { ...result, slots: traySlots(image) } });
   } catch {
     self.postMessage({
       error:

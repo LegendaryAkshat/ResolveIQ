@@ -1,6 +1,8 @@
 """Local CLIP triage. Only reference vectors are cached, never customer uploads."""
 
 import logging
+import math
+from collections.abc import Callable
 from functools import cache, lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -125,6 +127,10 @@ def compare(vector: np.ndarray, sku: str | None, photo: Photo, logits: dict[str,
         if photo.similarity is None or similarity > photo.similarity:
             photo.similarity, photo.reference = similarity, url
 
+    compare_scores(category, photo, logits)
+
+
+def compare_scores(category: str | None, photo: Photo, logits: dict[str, float]) -> None:
     if photo.similarity is not None:
         photo.similarity = round(min(photo.similarity, 1.0), 4)
     if photo.signal == "unrelated":
@@ -168,8 +174,12 @@ def empty_bay(image: Image.Image) -> bool:
     """Look for one light, low-contrast gap alongside three dark bolts in a four-bay tray."""
     gray = np.asarray(image.convert("L").resize((160, 160)))[45:120]
     slots = [slot[:, 5:-5] for slot in np.split(gray, 4, axis=1)]
-    occupied = sum(slot.std() > 32 for slot in slots)
-    empty = sum(slot.std() < 28 and slot.mean() > 160 for slot in slots)
+    return vacant_slot([(float(slot.std()), float(slot.mean())) for slot in slots])
+
+
+def vacant_slot(slots: list[tuple[float, float]]) -> bool:
+    occupied = sum(deviation > 32 for deviation, _ in slots)
+    empty = sum(deviation < 28 and mean > 160 for deviation, mean in slots)
     return occupied == 3 and empty == 1
 
 
@@ -197,6 +207,15 @@ def predict_defect(image: Image.Image, vector: np.ndarray) -> tuple[str, float]:
 
 
 def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -> Photo:
+    return classify_scores(
+        logits,
+        rank_prompts(logits),
+        lambda: predict_defect(image, vector),
+        lambda: empty_bay(image),
+    )
+
+
+def rank_prompts(logits: dict[str, float]) -> tuple[str, str, float, float]:
     values = {key: logits[key] for key in EVIDENCE}
     values["break"] = max(values.pop("crack"), values.pop("snapped"))
     # A wide view can hide a break from the close-up prompts. Compare both
@@ -216,8 +235,19 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
     subtype = max(defects, key=defects.get)
     values[subtype] = defects[subtype]
     winner = max(values, key=values.get)
-    weights = np.exp(np.array(list(values.values())) - values[winner])
-    score = round(float(1 / weights.sum()), 4)
+    total = sum(math.exp(value - values[winner]) for value in values.values())
+    gap = defects[subtype] - sorted(defects.values())[-2]
+    return category, winner, round(1 / total, 4), gap
+
+
+def classify_scores(
+    logits: dict[str, float],
+    ranking: tuple[str, str, float, float],
+    predict: Callable[[], tuple[str, float]],
+    empty: Callable[[], bool],
+) -> Photo:
+    """Share thresholds across runtimes. Defer the second image pass until needed."""
+    category, winner, score, prompt_gap = ranking
     photo = Photo(
         result="unclear",
         signal="missing_hardware" if winner == "empty" else winner,
@@ -227,14 +257,14 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
     # Drawer pulls sometimes trigger a weak hardware prompt. Allow a surface
     # label for review when the furniture is clearer than the hardware.
     weak_hardware = (
-        winner in ("empty", "hardware") and score < 0.50 and logits[category] > values[winner]
+        winner in ("empty", "hardware") and score < 0.50 and logits[category] > logits[winner]
     )
     if winner in ("empty", "hardware", "unrelated") and not weak_hardware:
         if score < 0.50:
             photo.signal = "uncertain"
         elif winner == "unrelated":
             photo.detail = "The image appears unrelated to furniture."
-        elif winner == "empty" or empty_bay(image):
+        elif winner == "empty" or empty():
             photo.signal = "missing_hardware"
             photo.detail = "Possible empty packet or vacant bolt slot. Verify the contents against the parts list."
         else:
@@ -248,7 +278,7 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
 
     # The fitted classifier can suggest a different label, but never promote
     # a disagreement to strong evidence for a replacement.
-    signal, margin = predict_defect(image, vector)
+    signal, margin = predict()
     photo.prompt_signal = None if weak_hardware else winner
     photo.class_margin = round(margin, 4)
     if weak_hardware and (signal == "intact" or margin < 0.20):
@@ -269,7 +299,6 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
             "dent": "dent or indentation",
         }[signal]
         photo.detail = f"Possible {label}. Verify the location and cause."
-        prompt_gap = defects[subtype] - sorted(defects.values())[-2]
         if signal == winner and score >= 0.75 and prompt_gap >= 0.5 and margin >= 0.20:
             photo.result = "damage"
     if signal != winner:
@@ -283,6 +312,18 @@ def inspect_photo(raw: bytes | None, sku: str | None = None) -> Photo:
 
     # On the free instance reuse one model session across angles of the same claim.
     return combine([inspect_view(image, sku) for image in views(raw)])
+
+
+def confirm_damage(photo: Photo, sku: str | None) -> Photo:
+    if sku and photo.comparison != "similar":
+        photo.result = "unclear"
+        if photo.comparison == "uncertain":
+            photo.detail += " The view cannot confirm the product."
+        elif photo.comparison == "unavailable":
+            photo.detail += " No catalog view available."
+    elif photo.result == "unclear" and photo.signal in ("break", "scratch", "dent"):
+        photo.detail += " Weak or conflicting visual signals."
+    return photo
 
 
 def inspect_view(raw: bytes, sku: str | None) -> Photo:
@@ -307,15 +348,7 @@ def inspect_view(raw: bytes, sku: str | None) -> Photo:
                 logits, vector = encode(image)
                 photo = classify(image, vector, logits)
             compare(vector, sku, photo, logits)
-            if sku and photo.comparison != "similar":
-                photo.result = "unclear"
-                if photo.comparison == "uncertain":
-                    photo.detail += " The view cannot confirm the product."
-                elif photo.comparison == "unavailable":
-                    photo.detail += " No catalog view available."
-            elif photo.result == "unclear" and photo.signal in ("break", "scratch", "dent"):
-                photo.detail += " Weak or conflicting visual signals."
-            return photo
+            return confirm_damage(photo, sku)
         except Exception:
             logging.exception("Photo inference failed")
     return Photo(

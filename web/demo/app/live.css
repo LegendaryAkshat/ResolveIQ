@@ -19,7 +19,7 @@
   font-weight: 550;
   font-size: 13px;
 }
-.live fieldset input:not([type="file"], [type="checkbox"]),
+.live fieldset input:not([type="file"]),
 .live fieldset select,
 .live fieldset textarea {
   width: 100%;
@@ -33,17 +33,6 @@
 }
 .live fieldset textarea {
   resize: vertical;
-}
-.live fieldset .live-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.live-check input {
-  margin: 0;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
 }
 .live-pair {
   display: grid;
@@ -125,6 +114,7 @@
 }
 .live-output {
   scroll-margin-top: 20px;
+  overflow-wrap: anywhere;
 }
 .live .live-evidence dd {
   overflow-wrap: anywhere;
@@ -166,7 +156,7 @@
     gap: 6px;
     padding: 11px;
   }
-  .live fieldset input:not([type="file"], [type="checkbox"]),
+  .live fieldset input:not([type="file"]),
   .live fieldset select,
   .live fieldset textarea {
     font-size: 16px;

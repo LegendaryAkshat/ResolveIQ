@@ -14,31 +14,15 @@ import {
   X,
 } from "lucide-react";
 import { Brand } from "../../app/brand";
-import { money } from "../../app/data";
+import { Results } from "./results";
 import Walkthrough from "../../app/walkthrough";
 import chair from "../../public/products/chair.webp";
 import split from "../../public/products/split.webp";
-import {
-  decide,
-  parseInvoice,
-  type Catalog,
-  type Evidence,
-  type Claim,
-} from "./decision";
+import { DecisionEngine, type Catalog, type Run } from "./decision";
 import { imageTypes, maxBytes, inspect, scanInvoice } from "./scan";
 
 type Samples = ComponentProps<typeof Walkthrough>["samples"];
-type Run = { claim: Claim; evidence: Evidence; seconds: number };
-const signals: Record<string, string> = {
-  break: "Crack or broken component",
-  scratch: "Scratch or scuff",
-  dent: "Dent or indentation",
-  intact: "No clear damage",
-  uncertain: "Inconclusive",
-  unrelated: "Possibly unrelated",
-  hardware: "Hardware visible",
-  empty: "Possible empty packet",
-};
+const today = () => new Date().toISOString().slice(0, 10);
 
 export function DemoApp({
   samples,
@@ -67,8 +51,8 @@ function Upload({
   onChange,
 }: {
   photo?: boolean;
-  file?: File;
-  onChange: (file?: File) => void;
+  file?: File[];
+  onChange: (files: File[]) => void;
 }) {
   const label = photo ? "Product photo" : "Invoice";
   const accept = [
@@ -82,25 +66,30 @@ function Upload({
         <span>
           <strong>{label}</strong>
           <small>
-            {file?.name || (photo ? "JPEG, PNG or WebP" : "PDF, image or TXT")}
+            {(file?.length === 1
+              ? file[0].name
+              : file?.length
+                ? file.length + " views"
+                : "") || (photo ? "JPEG, PNG or WebP" : "PDF, image or TXT")}
           </small>
         </span>
         <input
           type="file"
           aria-label={label}
+          multiple={photo}
           accept={accept}
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const file = Array.from(e.target.files ?? []);
             e.target.value = "";
-            if (file) onChange(file);
+            if (file.length) onChange(file);
           }}
         />
       </label>
-      {file && (
+      {!!file?.length && (
         <button
           type="button"
           aria-label={"Remove " + label}
-          onClick={() => onChange()}
+          onClick={() => onChange([])}
         >
           <X />
         </button>
@@ -118,26 +107,40 @@ function Live({
   reset: () => void;
   examples: () => void;
 }) {
-  const [product, setProduct] = useState(catalog.products[0]);
-  const [part, setPart] = useState(product.parts[0]);
-  const [missing, setMissing] = useState(false);
+  const choices = [
+    ...catalog.products,
+    ...catalog.merchants.map((p) => ({
+      ...p,
+      parts: [],
+      image: "",
+      replacement_cost: 0,
+    })),
+  ];
+  const [product, setProduct] = useState(choices[0]);
+  const [reported, setReported] = useState(today);
+  const [stock, setStock] = useState("catalog");
   const [order, setOrder] = useState("");
   const [notes, setNotes] = useState("");
-  const [photo, setPhoto] = useState<File>();
+  const [photos, setPhotos] = useState<File[]>([]);
   const [invoice, setInvoice] = useState<File>();
   const [run, setRun] = useState<Run>();
-  const [preview, setPreview] = useState("");
+  const [preview, setPreview] = useState<string[]>([]);
   useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
+    () => () => preview.forEach((url) => URL.revokeObjectURL(url)),
     [preview],
   );
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
   const output = useRef<HTMLElement>(null);
-  useEffect(() => () => active.current?.abort(), []);
+  const [rules] = useState(() => new DecisionEngine());
+  useEffect(
+    () => () => {
+      active.current?.abort();
+      rules.close();
+    },
+    [rules],
+  );
   useEffect(() => {
     if (run) {
       output.current?.focus({ preventScroll: true });
@@ -147,24 +150,28 @@ function Live({
 
   function changed() {
     setRun(undefined);
-    setPreview("");
+    setPreview([]);
     setError("");
   }
-  function attach(file: File | undefined, isPhoto: boolean) {
+  function attach(files: File[], isPhoto: boolean) {
     changed();
-    const set = isPhoto ? setPhoto : setInvoice;
-    set(undefined);
-    if (!file) return;
-    if (!file.size || file.size > maxBytes)
-      return setError("Each file must be nonempty and at most 4 MB.");
-    if (
-      !imageTypes.includes(file.type) &&
-      (isPhoto || !["application/pdf", "text/plain"].includes(file.type))
-    )
-      return setError(
-        "Unsupported file. Choose an image for the photo or an image, PDF or TXT for the invoice.",
-      );
-    set(file);
+    if (isPhoto) setPhotos([]);
+    else setInvoice(undefined);
+    if (files.length > 3)
+      return setError("Choose up to three distinct product photos.");
+    for (const file of files) {
+      if (!file.size || file.size > maxBytes)
+        return setError("Each file must be nonempty and at most 4 MB.");
+      if (
+        !imageTypes.includes(file.type) &&
+        (isPhoto || !["application/pdf", "text/plain"].includes(file.type))
+      )
+        return setError(
+          "Unsupported file. Choose an image for the photo or an image, PDF or TXT for the invoice.",
+        );
+    }
+    if (isPhoto) setPhotos(files);
+    else setInvoice(files[0]);
   }
   async function sample() {
     changed();
@@ -177,11 +184,11 @@ function Live({
       const blob = await response.blob();
       const item = catalog.products[0];
       setProduct(item);
-      setPart(item.parts[0]);
+      setStock("catalog");
+      setReported(today());
       setOrder("ORD-84167");
-      setMissing(false);
       setNotes("The front left leg arrived with a deep crack.");
-      setPhoto(new File([blob], "split-leg.webp", { type: "image/webp" }));
+      setPhotos([new File([blob], "split-leg.webp", { type: "image/webp" })]);
       const date = new Date(Date.now() - 7 * 86400000)
         .toISOString()
         .slice(0, 10);
@@ -211,24 +218,36 @@ function Live({
       if (!signal.aborted) setStatus(text);
     };
     const timeout = setTimeout(() => controller.abort("timeout"), 180000);
-    const evidence: Evidence = {};
-    const reported = new Date().toISOString().slice(0, 10);
     try {
+      if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/i.test(order.trim()))
+        throw new Error(
+          "Enter a claim order ID with 3–32 letters, numbers or hyphens.",
+        );
+      if (notes.trim().length < 8)
+        throw new Error(
+          "Describe the issue and component in at least 8 characters.",
+        );
       progress("Checking your files…");
-      if (invoice) {
-        const { text, method } = await scanInvoice(invoice, progress, signal);
-        evidence.invoice = { ...parseInvoice(text), method };
-      }
+      const document = invoice
+        ? await scanInvoice(invoice, progress, signal)
+        : undefined;
       signal.throwIfAborted();
-      if (photo) {
-        progress("Preparing the photo model…");
-        evidence.photo = await inspect(photo, product.image, progress, signal);
-      }
+      progress("Preparing the photo model…");
+      const views = await inspect(photos, product.image, progress, signal);
+      progress(
+        "Checking the component, warranty, safety and replacement options…",
+      );
+      const decision = await rules.decide(
+        { order, notes, reported, sku: product.sku, stock },
+        views,
+        document,
+        signal,
+      );
       signal.throwIfAborted();
-      if (photo) setPreview(URL.createObjectURL(photo));
+      setPreview(photos.map((file) => URL.createObjectURL(file)));
       setRun({
-        claim: { order, notes, product, part, reported, missing },
-        evidence,
+        ...decision,
+        product,
         seconds: (performance.now() - start) / 1000,
       });
     } catch (e) {
@@ -290,15 +309,11 @@ function Live({
               <select
                 value={product.sku}
                 onChange={(e) => {
-                  const p = catalog.products.find(
-                    (p) => p.sku === e.target.value,
-                  )!;
-                  setProduct(p);
-                  setPart(p.parts[0]);
-                  setMissing(false);
+                  setProduct(choices.find((p) => p.sku === e.target.value)!);
+                  setStock("catalog");
                 }}
               >
-                {catalog.products.map((p) => (
+                {choices.map((p) => (
                   <option key={p.sku} value={p.sku}>
                     {p.name} · {p.sku}
                   </option>
@@ -307,22 +322,13 @@ function Live({
             </label>
             <div className="live-pair">
               <label>
-                Component
-                <select
-                  value={part.sku}
-                  onChange={(e) => {
-                    setPart(
-                      product.parts.find((p) => p.sku === e.target.value)!,
-                    );
-                    setMissing(false);
-                  }}
-                >
-                  {product.parts.map((p) => (
-                    <option key={p.sku} value={p.sku}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                Reported on
+                <input
+                  type="date"
+                  required
+                  value={reported}
+                  onChange={(e) => setReported(e.target.value)}
+                />
               </label>
               <label>
                 Claim order ID
@@ -338,33 +344,52 @@ function Live({
               What happened?
               <textarea
                 rows={2}
-                maxLength={800}
+                maxLength={3000}
                 value={notes}
-                placeholder="Describe the damage or missing part"
+                placeholder="e.g. The front left leg arrived cracked."
                 onChange={(e) => setNotes(e.target.value)}
               />
             </label>
-            <label className="live-check">
-              <input
-                type="checkbox"
-                checked={missing}
-                onChange={(e) => setMissing(e.target.checked)}
-              />{" "}
-              This component is missing
-            </label>
+            {product.parts.length > 0 ? (
+              <label>
+                Simulated stock
+                <select
+                  value={stock}
+                  onChange={(e) => setStock(e.target.value)}
+                >
+                  <option value="catalog">Catalog stock</option>
+                  <option value="restocked">Original parts restocked</option>
+                  <option value="service">Original parts unavailable</option>
+                  <option value="unit">Whole products only</option>
+                  <option value="empty">No stock available</option>
+                </select>
+              </label>
+            ) : (
+              <small>
+                Merchant sample. Attach a matching invoice for specialist
+                review.
+              </small>
+            )}
             <div className="live-pair">
               <Upload
                 photo
-                file={photo}
-                onChange={(file) => attach(file, true)}
+                file={photos}
+                onChange={(files) => attach(files, true)}
               />
-              <Upload file={invoice} onChange={(file) => attach(file, false)} />
+              <Upload
+                file={invoice ? [invoice] : []}
+                onChange={(files) => attach(files, false)}
+              />
             </div>
             <small>
-              Up to 4 MB each. English invoices, up to 3 pages. Look for Order
-              ID, SKU and Date (YYYY-MM-DD) on separate lines.
+              Up to three distinct photos, 4 MB per file. English invoices, up
+              to 3 pages. Look for Order ID, SKU and Date (YYYY-MM-DD) on
+              separate lines.
             </small>
-            <button className="primary" disabled={!photo && !invoice}>
+            <button
+              className="primary"
+              disabled={!photos.length && !invoice && !notes.trim()}
+            >
               <ScanSearch /> Run investigation
             </button>
           </fieldset>
@@ -386,8 +411,9 @@ function Live({
             </p>
           )}
           <small>
-            The first photo check loads about 104 MB of AI files. Use Wi-Fi.
-            Processing speed depends on your device.
+            The first photo check loads about 88 MB including the decision
+            engine. OCR loads separately. Processing speed depends on your
+            device.
           </small>
         </form>
         <section
@@ -456,133 +482,5 @@ function Live({
         <a href="https://github.com/LegendaryAkshat/ResolveIQ">GitHub</a>
       </footer>
     </main>
-  );
-}
-
-function Results({
-  run,
-  catalog,
-  preview,
-}: {
-  run: Run;
-  catalog: Catalog;
-  preview: string;
-}) {
-  const { claim, evidence, seconds } = run;
-  const { part, product } = claim;
-  const { invoice, photo } = evidence;
-  const verdict = decide(claim, evidence, catalog);
-  return (
-    <>
-      <section className="panel tour-verdict" aria-live="polite">
-        <div className="line">
-          <small>RECOMMENDATION</small>
-          <small>{seconds.toFixed(1)} s on device</small>
-        </div>
-        <h2>{verdict.title}</h2>
-        <p>{verdict.reason}</p>
-        {"cost" in verdict && typeof verdict.cost === "number" && (
-          <div className="tour-cost">
-            <div>
-              <small>Whole item</small>
-              <strong>{money(product.replacement_cost)}</strong>
-            </div>
-            <div>
-              <small>Part</small>
-              <strong>{money(verdict.cost)}</strong>
-            </div>
-            <div>
-              <small>Difference</small>
-              <strong>{money(product.replacement_cost - verdict.cost)}</strong>
-            </div>
-          </div>
-        )}
-        <small>
-          Illustrative guidance only. Check the evidence before acting. No claim
-          or reservation was created.
-        </small>
-      </section>
-      <section className="panel tour-claim live-evidence">
-        <h3>Photo analysis</h3>
-        {photo && preview && (
-          <div className="tour-photos">
-            <figure>
-              <Image
-                unoptimized
-                src={"/ResolveIQ/" + product.image + ".webp"}
-                alt={product.name}
-                width={340}
-                height={230}
-              />
-              <figcaption>Catalog · {product.sku}</figcaption>
-            </figure>
-            <figure>
-              <Image
-                unoptimized
-                src={preview}
-                alt="Claim evidence"
-                width={340}
-                height={230}
-              />
-              <figcaption>Claim photo</figcaption>
-            </figure>
-          </div>
-        )}
-        {photo ? (
-          <>
-            <p>
-              {signals[photo.label]} ·{" "}
-              {photo.mismatch
-                ? "Possible product mismatch"
-                : photo.damage
-                  ? "Consistent damage signals"
-                  : "Needs visual verification"}
-            </p>
-            <dl>
-              <dt>Catalog similarity</dt>
-              <dd>{(photo.similarity * 100).toFixed(1)}%</dd>
-              <dt>CLIP prompt</dt>
-              <dd>{signals[photo.prompt]}</dd>
-              <dt>Classifier margin</dt>
-              <dd>{photo.margin.toFixed(2)}</dd>
-            </dl>
-            <small>
-              CLIP compares a full view and center crop. Similarity measures
-              resemblance to the catalog. The margin is the gap between the top
-              two defect scores.
-            </small>
-          </>
-        ) : (
-          <p>No product photo supplied.</p>
-        )}
-        <h3>Invoice {invoice && "· " + invoice.method}</h3>
-        {invoice ? (
-          <dl>
-            <dt>Order ID</dt>
-            <dd>{invoice.order || "Unverified"}</dd>
-            <dt>Product SKU</dt>
-            <dd>{invoice.sku || "Unverified"}</dd>
-            <dt>Purchase date</dt>
-            <dd>{invoice.purchased || "Unverified"}</dd>
-          </dl>
-        ) : (
-          <p>No invoice supplied.</p>
-        )}
-        <h3>Part and warranty</h3>
-        <p>
-          {part.sku} · {part.initial_stock} in stock. {part.step}
-        </p>
-        {catalog.policies
-          .filter((p) => verdict.refs.includes(p.ref))
-          .map((p) => (
-            <details key={p.ref}>
-              <summary>
-                {p.ref} · {p.title}
-              </summary>
-              <p>{p.text}</p>
-            </details>
-          ))}
-      </section>
-    </>
   );
 }

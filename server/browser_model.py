@@ -1,5 +1,7 @@
 """Build the public image encoder and reference vectors from the pinned CLIP weights."""
 
+import gzip
+import hashlib
 import json
 import shutil
 import sys
@@ -10,7 +12,8 @@ import numpy as np
 import onnx
 
 from . import vision
-from .catalog import POLICIES, PRODUCTS, SUBSTITUTES
+from .browser_rules import ROOT, export_rules
+from .catalog import POLICIES, PRODUCTS
 
 
 def export(directory: Path) -> None:
@@ -41,8 +44,19 @@ def export(directory: Path) -> None:
         shutil.copyfile(path, public / path.name)
         references[product.image] = vision.reference_vector(path).tolist()
     weights, bias = vision.load_defect_model()
+    weights_path = public / "clip-vision-q8.onnx"
+    raw = weights_path.read_bytes()
+    compressed = gzip.compress(raw, compresslevel=6, mtime=0)
+    if gzip.decompress(compressed) != raw:
+        raise RuntimeError("Photo model changed while packing the browser build.")
+    digest = hashlib.sha256(raw).hexdigest()
+    filename = f"clip-{digest[:16]}.bin"
+    (public / filename).write_bytes(compressed)
+    weights_path.unlink()
     model = {
-        "bytes": (public / "clip-vision-q8.onnx").stat().st_size,
+        "bytes": len(raw),
+        "file": filename,
+        "sha256": digest,
         "references": references,
         "prompts": dict(zip(vision.PROMPTS, text.tolist(), strict=True)),
         "classes": vision.CLASSES,
@@ -53,9 +67,10 @@ def export(directory: Path) -> None:
     catalog = {
         "products": [asdict(p) for p in PRODUCTS],
         "policies": [asdict(p) for p in POLICIES],
-        "substitutes": [asdict(s) for s in SUBSTITUTES],
+        "merchants": json.loads((ROOT / "tests/fixtures/catalog/products.json").read_text()),
     }
     (directory / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+    export_rules(directory)
 
 
 if __name__ == "__main__":

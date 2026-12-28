@@ -267,6 +267,20 @@ def service_stock() -> dict[str, int]:
     }
 
 
+def lab_stock(product: str, mode: str) -> dict[str, int]:
+    """Apply the selected test scenario to an isolated stock snapshot."""
+    stock = service_stock()
+    if mode != "catalog" and product in CATALOG:
+        for part in CATALOG[product].parts:
+            stock[part.sku] = int(mode == "restocked")
+        if mode in {"unit", "empty"}:
+            for alt in SUBSTITUTES:
+                stock[alt.sku] = 0
+        if mode == "empty":
+            stock[product] = 0
+    return stock
+
+
 @dataclass(frozen=True)
 class Clause:
     ref: str

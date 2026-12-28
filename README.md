@@ -2,9 +2,11 @@
 
 A customer opens a box and finds a split in the front leg of a dining chair. Should the retailer collect the whole chair? ResolveIQ gives a support agent the invoice match, photo signal, compatible part, warranty clause and stock count in one place. The agent can approve a part, ask for evidence or escalate.
 
-**[Investigate your own files](https://legendaryakshat.github.io/ResolveIQ/)** without signing in. Select **Load sample files → Run investigation** or choose a catalog product, enter your claim order ID and attach a photo and invoice. The browser runs CLIP, the defect classifier and invoice extraction locally. Compare the photo with a different product or change the order ID and run it again.
+**[Investigate your own files](https://legendaryakshat.github.io/ResolveIQ/)** without signing in. Select **Load sample files → Run investigation** or choose a product, enter the order ID, describe the issue and attach your evidence. Change **Simulated stock** to see when the workspace rules recommend a compatible part, supplier sourcing or a manager review.
 
-Use JPEG, PNG or WebP photos and English PDF, image or text invoices. Limit each file to 4 MB and PDFs to three pages. Put **Order ID**, **SKU** and **Date** (YYYY-MM-DD) on separate lines. Unrecognized fields require verification. Evidence stays in your tab. The first photo run loads about 104 MB of model and runtime files, so use a recent browser on Wi-Fi.
+Attach up to three different JPEG, PNG or WebP photos and an English PDF, image or text invoice. Limit each file to 4 MB and PDFs to three pages. Put **Order ID**, **SKU** and **Date** (YYYY-MM-DD) on separate lines. Unrecognized fields require verification.
+
+The [public demo](docs/deployment.md) runs on GitHub Pages. CLIP, invoice extraction and the Python decision rules run in your browser. Files stay on your device. The first photo investigation loads about 88 MB including the decision engine. Later checks can reuse the cached model. Invoice-only checks skip CLIP. OCR and PDF support load on demand.
 
 **Guided examples** opens four recorded investigations without downloading the photo model. Try a simulated approval or explore the evidence and reports.
 

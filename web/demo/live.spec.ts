@@ -1,20 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { resolve } from "node:path";
-import { decide, parseInvoice, type Catalog, type Claim } from "./app/decision";
 import { readFileSync } from "node:fs";
 
-const catalog: Catalog = JSON.parse(
-  readFileSync(resolve(__dirname, "catalog.json"), "utf8"),
-);
-const product = catalog.products[0];
-const chair: Claim = {
-  product,
-  part: product.parts[0],
-  notes: "",
-  order: "ORD-65664",
-  reported: "2026-12-28",
-  missing: true,
-};
+async function claim(page: Page, order = "ORD-65664") {
+  await page.getByLabel("Claim order ID").fill(order);
+  await page.getByLabel("Reported on").fill("2026-12-28");
+  await page
+    .getByLabel("What happened?")
+    .fill("The front left leg is cracked.");
+}
 const bill = "Order ID: ORD-65664\nSKU: AAR-01\nOrder date: 2026-12-14";
 const submit = (page: Page) =>
   page.getByRole("button", { name: "Run investigation" }).click();
@@ -28,38 +22,87 @@ const receipt = (text: string) => ({
   buffer: Buffer.from(text),
 });
 
-test("coverage, missing information, ambiguous and unsafe claims remain conservative", () => {
-  const verdict = (text: string, claim = chair) =>
-    decide(
-      claim,
-      { invoice: { ...parseInvoice(text), method: "Text" } },
-      catalog,
-    ).title;
-  expect(verdict(bill)).toBe("Recommend a part replacement");
-  expect(verdict(bill.replace("12-14", "12-13"))).toBe("Specialist review");
-  expect(verdict(bill.replace("12-14", "12-29"))).toBe("Specialist review");
-  expect(verdict(bill.replace("12-14", "02-30"))).toBe("Request evidence");
-  expect(verdict(bill.replace("2026-12-14", "03/04/2026"))).toBe(
-    "Request evidence",
+test("the browser and workspace agree on all 620 routing cases", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const examples = JSON.parse(
+    readFileSync(resolve(__dirname, "workspace-cases.json"), "utf8"),
   );
-  expect(verdict(bill + "\nSKU: LYN-02")).toBe("Specialist review");
-  expect(verdict(bill + "\nOrder ID: ORD-64260")).toBe("Specialist review");
-  expect(verdict(bill, { ...chair, missing: false })).toBe("Request evidence");
-  for (const notes of [
-    "I got hurt",
-    "The leg is cracked",
-    "Missing bolts too",
-  ]) {
-    expect(verdict(bill, { ...chair, notes })).toBe("Specialist review");
-  }
-  const sofa = catalog.products.find((p) => p.sku === "NOL-03")!;
-  expect(
-    verdict(bill.replace("AAR-01", "NOL-03"), {
-      ...chair,
-      product: sofa,
-      part: sofa.parts[0],
-    }),
-  ).toBe("Request manager approval");
+  expect(examples).toHaveLength(620);
+  await page.goto("./");
+  const failures = await page.evaluate(async (cases) => {
+    const worker = new Worker("./runtime/policy-worker.mjs", {
+      type: "module",
+    });
+    const failed: string[] = [];
+    try {
+      for (const row of cases) {
+        const actual = await new Promise((resolve, reject) => {
+          worker.onerror = () => reject(new Error("Failed to start worker"));
+          worker.onmessage = ({ data }) => {
+            if (data.error || data.result?.error) {
+              reject(new Error(data.error ?? data.result.error));
+              return;
+            }
+            const f = data.result.finding;
+            resolve({
+              part: f.part,
+              issue: f.issue,
+              outcome: f.outcome,
+              options: f.options.map((o: { kind: string; sku: string }) => [
+                o.kind,
+                o.sku,
+              ]),
+              checks: f.checks.map((c: { passed: boolean }) => c.passed),
+              followUp: !!f.photo_request,
+            });
+          };
+          worker.postMessage(row.data);
+        });
+        if (JSON.stringify(actual) !== JSON.stringify(row.expected))
+          failed.push(row.data.order);
+      }
+    } finally {
+      worker.terminate();
+    }
+    return failed;
+  }, examples);
+  expect(failures).toEqual([]);
+});
+
+test("stock modes offer only eligible routes and never bypass a safety review", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("./");
+  await claim(page);
+  await page.getByLabel("What happened?").fill("The front leg was missing.");
+  await invoice(page).setInputFiles(receipt(bill));
+  const result = page.locator(".tour-verdict");
+  const stock = page.getByLabel("Simulated stock");
+  await stock.selectOption("service");
+  await submit(page);
+  await expect(result).toContainText("Request manager approval", {
+    timeout: 30000,
+  });
+  await expect(result).toContainText("AAR-FL-03");
+  await expect(result).not.toContainText("Exchange exception");
+  await stock.selectOption("unit");
+  await submit(page);
+  await expect(result).toContainText("Exchange exception", { timeout: 20000 });
+  await stock.selectOption("empty");
+  await submit(page);
+  await expect(result).toContainText("Source the original part", {
+    timeout: 20000,
+  });
+  await expect(result).not.toContainText("Exchange exception");
+  await page
+    .getByLabel("What happened?")
+    .fill("The front leg is missing. My hand was cut.");
+  await submit(page);
+  await expect(result).toContainText("Urgent priority", { timeout: 20000 });
+  await expect(result).not.toContainText("Source the original part");
 });
 
 test("live CLIP distinguishes files with identical names without transmitting claims", async ({
@@ -86,7 +129,9 @@ test("live CLIP distinguishes files with identical names without transmitting cl
   await page.goto("./");
   await sample(page);
   await expect(page.getByText("chair-invoice.txt")).toBeVisible();
-  expect(urls.some((url) => url.endsWith(".onnx"))).toBe(false);
+  expect(
+    urls.some((url) => url.includes("/clip-") && url.endsWith(".bin")),
+  ).toBe(false);
   await submit(page);
   const result = page.locator(".tour-verdict");
   await expect(result).toContainText("Recommend a part replacement", {
@@ -97,7 +142,12 @@ test("live CLIP distinguishes files with identical names without transmitting cl
     "Crack or broken component",
   );
   await expect(page.getByAltText("Claim evidence")).toBeVisible();
-  expect(urls.some((url) => url.endsWith(".onnx"))).toBe(true);
+  expect(
+    urls.some((url) => url.includes("/clip-") && url.endsWith(".bin")),
+  ).toBe(true);
+  // A second run must work from the verified cache, even with HTTP cache disabled.
+  await context.route("**/*.bin", (route) => route.abort());
+  await context.route("**/pyodide.asm.wasm", (route) => route.abort());
   await photo(page).setInputFiles({
     name: "split-leg.webp",
     mimeType: "image/webp",
@@ -109,7 +159,44 @@ test("live CLIP distinguishes files with identical names without transmitting cl
   await expect(page.locator(".live-evidence")).toContainText(
     "Possible product mismatch",
   );
+  const split = resolve(__dirname, "../public/products/split.webp");
+  const sofa = resolve(__dirname, "../public/products/sofa.webp");
+  await photo(page).setInputFiles([split, sofa]);
+  await submit(page);
+  await expect(result).toContainText("Specialist review", { timeout: 60000 });
+  await expect(result).toContainText("At least one view");
+  await expect(page.getByAltText("Claim evidence")).toHaveCount(2);
+  expect(urls.filter((url) => url.endsWith(".bin"))).toHaveLength(2);
+  expect(urls.filter((url) => url.endsWith("pyodide.asm.wasm"))).toHaveLength(
+    1,
+  );
   expect(unexpected).toEqual([]);
+});
+
+test("a merchant invoice requires a matching SKU and specialist review", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("./");
+  await claim(page);
+  await page.locator("select").first().selectOption("BENCH-482-OAK");
+  await invoice(page).setInputFiles(receipt(bill));
+  await submit(page);
+  await expect(page.locator(".live-error")).toContainText(
+    "Select a merchant product",
+    { timeout: 45000 },
+  );
+  await invoice(page).setInputFiles(
+    receipt(bill.replace("AAR-01", "BENCH-482-OAK")),
+  );
+  await submit(page);
+  await expect(page.locator(".tour-verdict")).toContainText(
+    "Specialist review",
+    { timeout: 30000 },
+  );
+  await expect(page.locator(".live-evidence")).toContainText(
+    "merchant must confirm",
+  );
 });
 
 test("a new invoice image goes through OCR and a PDF with no SKU asks for evidence", async ({
@@ -129,6 +216,7 @@ test("a new invoice image goes through OCR and a PDF with no SKU asks for eviden
   });
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("./");
+  await claim(page, "ORD-48291");
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1000;
@@ -160,7 +248,10 @@ test("a new invoice image goes through OCR and a PDF with no SKU asks for eviden
   await expect(proof).toContainText("PDF text", { timeout: 15000 });
   await expect(proof).toContainText("ORD-48291");
   await expect(proof).toContainText("Unverified");
-  await expect(page.locator(".tour-verdict")).toContainText("Request evidence");
+  await expect(page.locator(".tour-verdict")).toContainText(
+    "Request evidence",
+    { timeout: 20000 },
+  );
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(360);
@@ -172,9 +263,13 @@ test("invalid files clear previous evidence and failed inference never replays t
   context,
 }) => {
   await page.goto("./");
+  await claim(page);
   await invoice(page).setInputFiles(receipt(bill));
   await submit(page);
-  await expect(page.locator(".tour-verdict")).toContainText("Request evidence");
+  await expect(page.locator(".tour-verdict")).toContainText(
+    "Request evidence",
+    { timeout: 20000 },
+  );
   await invoice(page).setInputFiles(receipt(""));
   await expect(page.locator(".live-error")).toContainText("nonempty");
   await expect(page.locator(".tour-verdict")).toHaveCount(0);
@@ -191,7 +286,11 @@ test("invalid files clear previous evidence and failed inference never replays t
   });
   await submit(page);
   await expect(page.locator(".live-error")).toContainText("readable");
-  await context.route("**/*.onnx", (r) => r.fulfill({ status: 503 }));
+  const file = resolve(__dirname, "../public/products/split.webp");
+  await photo(page).setInputFiles([file, file]);
+  await submit(page);
+  await expect(page.locator(".live-error")).toContainText("distinct photos");
+  await context.route("**/clip-*.bin", (r) => r.fulfill({ status: 503 }));
   await sample(page);
   await submit(page);
   await expect(page.locator(".live-error")).toContainText("photo model", {

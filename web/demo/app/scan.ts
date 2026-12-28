@@ -1,5 +1,5 @@
 import type { Worker as OcrWorker } from "tesseract.js";
-import type { PhotoResult } from "./decision";
+import type { Measurement } from "./decision";
 
 export const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 export const maxBytes = 4 * 1024 * 1024;
@@ -48,33 +48,62 @@ function checkContrast(image: ImageBitmap) {
 }
 
 export async function inspect(
-  file: File,
+  files: File[],
   category: string,
   progress: Progress,
   signal: AbortSignal,
 ) {
-  const image = await bitmap(file);
-  checkContrast(image);
-  signal.throwIfAborted();
+  if (!files.length) return [];
+  if (files.length > 1) {
+    const seen = new Set<string>();
+    for (const file of files) {
+      signal.throwIfAborted();
+      const hash = await crypto.subtle.digest(
+        "SHA-256",
+        await file.arrayBuffer(),
+      );
+      const id = String(new Uint8Array(hash));
+      if (seen.has(id))
+        throw new Error("Choose distinct photos. This view is attached twice.");
+      seen.add(id);
+    }
+  }
   const worker = new Worker("./runtime/vision-worker.mjs", { type: "module" });
+  const results: Measurement[] = [];
   try {
-    return await new Promise<PhotoResult>((resolve, reject) => {
-      signal.addEventListener("abort", () => reject(signal.reason), {
-        once: true,
+    for (const file of files) {
+      signal.throwIfAborted();
+      const image = await bitmap(file);
+      checkContrast(image);
+      signal.throwIfAborted();
+      const result = await new Promise<Measurement>((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
+        worker.onmessage = ({ data }) => {
+          if (data.progress)
+            progress(
+              "Photo " +
+                (results.length + 1) +
+                " of " +
+                files.length +
+                " · " +
+                data.progress,
+            );
+          else if (data.error) reject(new Error(data.error));
+          else resolve(data.result);
+        };
+        worker.onerror = () =>
+          reject(
+            new Error(
+              "Photo analysis couldn’t start. Try a recent browser with WebAssembly.",
+            ),
+          );
+        worker.postMessage({ image, category }, [image]);
       });
-      worker.onmessage = ({ data }) => {
-        if (data.progress) progress(data.progress);
-        else if (data.error) reject(new Error(data.error));
-        else resolve(data.result);
-      };
-      worker.onerror = () =>
-        reject(
-          new Error(
-            "Photo analysis couldn’t start. Try again in a modern browser with WebAssembly.",
-          ),
-        );
-      worker.postMessage({ image, category }, [image]);
-    });
+      results.push(result);
+    }
+    return results;
   } finally {
     worker.terminate();
   }
@@ -103,6 +132,19 @@ async function readDocument(
   progress("Reading your invoice…");
   const runtime = new URL("./runtime/", location.href).href;
   let worker: OcrWorker | undefined;
+  type Span = {
+    text: string;
+    x: number;
+    y: number;
+    size: number;
+    bold: boolean;
+  };
+  const pages: {
+    spans: Span[];
+    width: number;
+    height: number;
+    ocr: boolean;
+  }[] = [];
   async function recognize(canvas: HTMLCanvasElement) {
     signal.throwIfAborted();
     progress("Reading the printed text on this device…");
@@ -121,7 +163,30 @@ async function readDocument(
         once: true,
       });
     }
-    const { data } = await worker.recognize(canvas);
+    const { data } = await worker.recognize(
+      canvas,
+      {},
+      { text: true, blocks: true },
+    );
+    const spans: Span[] = [];
+    for (const block of data.blocks ?? [])
+      for (const para of block.paragraphs)
+        for (const line of para.lines) {
+          const { x0, y0, y1 } = line.bbox;
+          spans.push({
+            text: line.text.trim(),
+            x: x0,
+            y: y0,
+            size: Math.max(1, y1 - y0),
+            bold: false,
+          });
+        }
+    pages.push({
+      spans,
+      width: canvas.width,
+      height: canvas.height,
+      ocr: true,
+    });
     return data.text;
   }
   try {
@@ -142,7 +207,7 @@ async function readDocument(
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
       image.close();
-      return { text: await recognize(canvas), method: "English OCR" };
+      return { text: await recognize(canvas), method: "English OCR", pages };
     }
     const pdf = await import("pdfjs-dist");
     pdf.GlobalWorkerOptions.workerSrc = runtime + "pdf.worker.min.mjs";
@@ -160,7 +225,7 @@ async function readDocument(
       const doc = await task.promise;
       if (doc.numPages > 3)
         throw new Error("Choose an invoice with at most 3 pages.");
-      const pages = [];
+      const headers = [];
       for (let n = 1; n <= doc.numPages; n++) {
         signal.throwIfAborted();
         const page = await doc.getPage(n);
@@ -170,21 +235,41 @@ async function readDocument(
             "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
           )
           .join("");
-        if (text.trim()) pages.push(text);
-        else {
-          const base = page.getViewport({ scale: 1 });
+        const base = page.getViewport({ scale: 1 });
+        if (text.trim()) {
+          headers.push(text);
+          const spans: Span[] = [];
+          for (const item of items)
+            if ("str" in item && item.str.trim()) {
+              const [, , , , x, y] = item.transform;
+              spans.push({
+                text: item.str.trim(),
+                x,
+                y: base.height - y,
+                size: Math.max(1, item.height),
+                bold: /bold/i.test(item.fontName),
+              });
+            }
+          pages.push({
+            spans,
+            width: base.width,
+            height: base.height,
+            ocr: false,
+          });
+        } else {
           const scale = Math.min(3, 2000 / Math.max(base.width, base.height));
           const viewport = page.getViewport({ scale });
           const canvas = document.createElement("canvas");
           canvas.width = viewport.width;
           canvas.height = viewport.height;
           await page.render({ canvas, viewport }).promise;
-          pages.push(await recognize(canvas));
+          headers.push(await recognize(canvas));
         }
         page.cleanup();
       }
       return {
-        text: pages.join("\n"),
+        text: headers.join("\n"),
+        pages,
         method: worker ? "PDF + English OCR" : "PDF text",
       };
     } finally {

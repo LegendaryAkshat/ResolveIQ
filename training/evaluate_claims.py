@@ -69,7 +69,7 @@ def check_repeat(row, claim, bill, result):
         raise ValueError(f"{row['id']} unexpected duplicate flags {found}")
 
 
-def evaluate(row):
+def inputs(row):
     claim = Claim(
         customer="Test buyer", order=row["id"], product=row["sku"], complaint=row["complaint"]
     )
@@ -95,7 +95,12 @@ def evaluate(row):
     else:
         # The fixture specifies which inventory bin to vary, independently of the matcher.
         stock[row["part"]] = int(row["stock"] == "in")
-    result = investigate(claim, bill, evidence(row["photo"]), REPORT_DATE, stock, local_only=True)
+    return claim, bill, evidence(row["photo"]), stock
+
+
+def evaluate(row):
+    claim, bill, photo, stock = inputs(row)
+    result = investigate(claim, bill, photo, REPORT_DATE, stock, local_only=True)
     if "repeat" in row:
         check_repeat(row, claim, bill, result)
     first = ""
