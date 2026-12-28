@@ -7,6 +7,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      site: ${{ steps.site.outputs.artifact_id }}
     services:
       postgres:
         image: postgres:17
@@ -74,7 +76,8 @@ jobs:
           cd web
           npm run build:demo
           npx playwright test --config demo/playwright.config.ts
-      - uses: actions/upload-pages-artifact@v5
+      - id: site
+        uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: web/demo/out/ResolveIQ
@@ -92,5 +95,30 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Publish the tested artifact through the Pages API
+        id: deployment
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_ID: ${{ needs.verify.outputs.site }}
+        with:
+          script: |
+            const path = "/repos/{owner}/{repo}/pages/deployments"
+            const { data } = await github.request("POST " + path, {
+              ...context.repo,
+              artifact_id: Number(process.env.ARTIFACT_ID),
+              pages_build_version: context.sha,
+              oidc_token: await core.getIDToken(),
+            })
+            core.setOutput("page_url", data.page_url)
+            const failed = ["deployment_failed", "deployment_content_failed", "deployment_cancelled", "deployment_lost"]
+            for (let attempt = 0; attempt < 55; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 10000))
+              const response = await github.request("GET " + path + "/{id}", {
+                ...context.repo, id: data.id
+              })
+              const { status } = response.data
+              core.info("Pages status: " + status)
+              if (status === "succeed") return
+              if (failed.includes(status)) throw new Error(status)
+            }
+            throw new Error("Timed out waiting for GitHub Pages")
