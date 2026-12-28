@@ -40,5 +40,9 @@
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
     }
+  },
+  "allowScripts": {
+    "tesseract.js": false,
+    "protobufjs": false
   }
 }
