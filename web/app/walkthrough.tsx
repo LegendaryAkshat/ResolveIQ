@@ -21,6 +21,7 @@ import {
 } from "./data";
 import { Citations } from "./citations";
 import { recordTrial, Timings } from "./impact";
+import { ReportLink, Timings as StageTimes } from "./review";
 
 const examples = [
   ["repair", "Original claim"],
@@ -283,7 +284,12 @@ function Example({
                     : "See why the routes differ below."}
                 </div>
               )}
-              <Decision sample={s} route={route} reset={reset} />
+              <Decision
+                sample={s}
+                scenario={scenario}
+                route={route}
+                reset={reset}
+              />
             </>
           )}
           <section className="panel tour-timing">
@@ -297,10 +303,12 @@ function Example({
 
 function Decision({
   sample: s,
+  scenario,
   route,
   reset,
 }: {
   sample: Sample;
+  scenario: Scenario;
   route: Route;
   reset: () => void;
 }) {
@@ -351,7 +359,10 @@ function Decision({
         </small>
       </section>
       <section className="panel tour-proof">
-        <h3>Investigation trace</h3>
+        <div className="line case-report">
+          <h3>Investigation trace</h3>
+          <ReportLink path={"demo/" + scenario + "/report"} />
+        </div>
         <p>
           {s.photo.signal
             ? "CLIP + defect classifier"
@@ -379,6 +390,7 @@ function Decision({
             </details>
           );
         })}
+        <StageTimes report={report} />
       </section>
       <section className="panel tour-draft">
         <h3>

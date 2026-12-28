@@ -25,6 +25,9 @@ export function CaseAssistant({ item }: { item: Case }) {
     "What should I say?",
     "What would change this decision?",
     "How much could we save?",
+    "Cheapest compliant alternative?",
+    "What if the supplier cannot deliver?",
+    "How much have we saved this month?",
   ];
   async function ask(value: string) {
     const prompt = value.trim();

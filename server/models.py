@@ -38,6 +38,7 @@ InvoiceField = Literal["order", "product", "purchased"]
 
 
 class Invoice(BaseModel):
+    number: str | None = None
     order: str | None = None
     product: str | None = None
     purchased: date | None = None
@@ -50,6 +51,8 @@ class Invoice(BaseModel):
 
 
 class Photo(BaseModel):
+    views: list["Photo"] = Field(default_factory=list)
+    conflict: str | None = None
     result: Literal["missing", "damage", "unclear", "unavailable"] = "missing"
     detail: str = "No photo supplied."
     score: float | None = None
@@ -105,6 +108,7 @@ class EvidenceStep(BaseModel):
 
 
 class EvidenceReport(BaseModel):
+    timings_ms: dict[str, float] = Field(default_factory=dict)
     summary: str
     conflicts: list[str]
     steps: list[EvidenceStep]

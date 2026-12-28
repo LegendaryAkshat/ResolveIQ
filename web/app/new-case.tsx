@@ -17,18 +17,21 @@ export function Attachment({
   accept,
   description,
   onSelect,
+  multiple = false,
 }: {
   name: string;
   label: string;
   accept: string;
   description: string;
-  onSelect?: (file: File | null) => void;
+  onSelect?: (file: File | null, files: File[]) => void;
+  multiple?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [filename, setFilename] = useState("");
   function select(file: File | null) {
-    setFilename(file?.name || "");
-    onSelect?.(file);
+    const count = input.current?.files?.length ?? 0;
+    setFilename(count > 1 ? count + " views selected" : file?.name || "");
+    onSelect?.(file, file ? Array.from(input.current?.files ?? []) : []);
   }
   return (
     <div className="upload-field">
@@ -39,6 +42,7 @@ export function Attachment({
         <input
           ref={input}
           type="file"
+          multiple={multiple}
           name={name}
           aria-label={label}
           accept={accept}
@@ -136,6 +140,17 @@ export function CaseForm({
     if (existing) form.set("version", String(existing.version));
     if (sample) form.set("example", "true");
     if (!(form.get("photo") as File)?.size) form.delete("photo");
+    const images = form.getAll("photo");
+    if (images.length > 3) {
+      setError("Choose up to three product photos.");
+      return;
+    }
+    if (
+      images.some((file) => file instanceof File && file.size > 4 * 1024 * 1024)
+    ) {
+      setError("Each photo must be at most 4 MB.");
+      return;
+    }
     if (!invoice) {
       form.delete("invoice");
       if (sample) {
@@ -297,10 +312,11 @@ export function CaseForm({
           ) : (
             <Attachment
               name="photo"
+              multiple
               label="Product photo"
               onSelect={(file) => setHasPhoto(!!file)}
               accept="image/png,image/jpeg,image/webp"
-              description="PNG, JPEG or WebP"
+              description="Up to 3 angles · 4 MB each"
             />
           )}
           <Attachment

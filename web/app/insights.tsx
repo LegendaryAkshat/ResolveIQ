@@ -17,6 +17,7 @@ import {
 import { byPriority, deadline, elapsed, ist } from "./service";
 import { Badge } from "./shared";
 import { Impact } from "./impact";
+import { ServiceTrends } from "./service-trends";
 
 const filters = [
   "Open cases",
@@ -196,6 +197,7 @@ export function Insights({
         </section>
       </div>
       <Impact cases={cases} data={data} />
+      <ServiceTrends cases={cases} data={data} range={range} />
       <div className="insight-charts">
         <section className="panel activity">
           <div className="line">

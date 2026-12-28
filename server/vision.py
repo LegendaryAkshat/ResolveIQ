@@ -279,6 +279,13 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
 
 @memory_slot(load_model.cache_clear)
 def inspect_photo(raw: bytes | None, sku: str | None = None) -> Photo:
+    from .photos import combine, views
+
+    # On the free instance reuse one model session across angles of the same claim.
+    return combine([inspect_view(image, sku) for image in views(raw)])
+
+
+def inspect_view(raw: bytes, sku: str | None) -> Photo:
     if not raw:
         return Photo()
     if ready():
@@ -289,6 +296,13 @@ def inspect_photo(raw: bytes | None, sku: str | None = None) -> Photo:
                         result="unclear",
                         signal="uncertain",
                         detail="Too little contrast. Request a clearer photo.",
+                    )
+                gray = np.asarray(image.convert("L").resize((256, 256)), dtype=np.float32)
+                if max(np.max(np.abs(np.diff(gray, axis=i))) for i in (0, 1)) < 9:
+                    return Photo(
+                        result="unclear",
+                        signal="uncertain",
+                        detail="Edges are too soft to verify damage. Request a focused close-up.",
                     )
                 logits, vector = encode(image)
                 photo = classify(image, vector, logits)

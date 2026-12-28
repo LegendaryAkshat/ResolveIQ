@@ -4,7 +4,7 @@ Use a fresh demo database for experiments. In PowerShell, set `$env:RESOLVEIQ_DB
 
 ## Breakpoints for the first run
 
-Open the API explorer at `/docs` or choose New case in the inbox. Submit a Lynx desk claim with the message “The hardware kit is missing.” Leave both attachments blank.
+Choose New case in the inbox. Submit a Lynx desk claim with the message “The hardware kit is missing.” Leave both attachments blank. The [API guide](engineering.md) lists the equivalent requests.
 
 1. In `server/main.py`, stop in `create`. The claim contains the customer’s words and an explicit catalogue SKU. Files are read separately.
 2. In `server/investigation.py`, inspect `matches` in `identify`. The text maps to LYN-HW-01. An unknown part can produce a manual suggestion from MiniLM, but it leaves the actionable SKU empty.

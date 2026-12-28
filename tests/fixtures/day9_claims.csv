@@ -1,0 +1,381 @@
+id,family,sku,complaint,age_days,invoice,photo,stock,issue,part,decision,first_option,repeat,split
+D9-001,break,AAR-01,I spotted a hairline crack near the base of the front left leg.,0,match,break,in,Damage,AAR-FL-01,replace,,,development
+D9-002,break,AAR-01,I spotted a hairline crack near the base of the hardware packet.,0,match,break,in,Damage,AAR-HW-02,replace,,,development
+D9-003,break,LYN-02,I spotted a hairline crack near the base of the hardware kit.,0,match,break,in,Damage,LYN-HW-01,replace,,,development
+D9-004,break,LYN-02,I spotted a hairline crack near the base of the drawer.,0,match,break,in,Damage,LYN-DR-02,replace,,,development
+D9-005,break,NOL-03,I spotted a hairline crack near the base of the seat cushion.,0,match,break,in,Damage,NOL-SC-01,replace,,,development
+D9-006,break,ELM-04,I spotted a hairline crack near the base of the middle shelf.,0,match,break,in,Damage,ELM-PN-01,replace,,,development
+D9-007,break,ELM-04,I spotted a hairline crack near the base of the shelf pin.,0,match,break,in,Damage,ELM-HW-02,replace,,,development
+D9-008,break,VED-05,I spotted a hairline crack near the base of the door hinge.,0,match,break,in,Damage,VED-HG-01,replace,,,development
+D9-009,break,RIV-06,I spotted a hairline crack near the base of the left armrest.,0,match,break,in,Damage,RIV-AR-01,replace,,,reserved
+D9-010,break,SOL-07,I spotted a hairline crack near the base of the table leg.,0,match,break,in,Damage,SOL-LG-01,replace,,,reserved
+D9-011,break,AAR-01,My front left leg came snapped at its mounting point.,17,match,break,in,Damage,AAR-FL-01,replace,,,development
+D9-012,break,AAR-01,My hardware packet came snapped at its mounting point.,17,match,break,in,Damage,AAR-HW-02,replace,,,development
+D9-013,break,LYN-02,My hardware kit came snapped at its mounting point.,17,match,break,in,Damage,LYN-HW-01,replace,,,development
+D9-014,break,LYN-02,My drawer came snapped at its mounting point.,17,match,break,in,Damage,LYN-DR-02,replace,,,development
+D9-015,break,NOL-03,My seat cushion came snapped at its mounting point.,17,match,break,in,Damage,NOL-SC-01,replace,,,development
+D9-016,break,ELM-04,My middle shelf came snapped at its mounting point.,17,match,break,in,Damage,ELM-PN-01,replace,,,development
+D9-017,break,ELM-04,My shelf pin came snapped at its mounting point.,17,match,break,in,Damage,ELM-HW-02,replace,,,development
+D9-018,break,VED-05,My door hinge came snapped at its mounting point.,17,match,break,in,Damage,VED-HG-01,replace,,,development
+D9-019,break,RIV-06,My left armrest came snapped at its mounting point.,17,match,break,in,Damage,RIV-AR-01,replace,,,reserved
+D9-020,break,SOL-07,My table leg came snapped at its mounting point.,17,match,break,in,Damage,SOL-LG-01,replace,,,reserved
+D9-021,break,AAR-01,The front left leg was broken straight out of its wrapping.,109,match,break,in,Damage,AAR-FL-01,replace,,,development
+D9-022,break,AAR-01,The hardware packet was broken straight out of its wrapping.,109,match,break,in,Damage,AAR-HW-02,replace,,,development
+D9-023,break,LYN-02,The hardware kit was broken straight out of its wrapping.,109,match,break,in,Damage,LYN-HW-01,replace,,,development
+D9-024,break,LYN-02,The drawer was broken straight out of its wrapping.,109,match,break,in,Damage,LYN-DR-02,replace,,,development
+D9-025,break,NOL-03,The seat cushion was broken straight out of its wrapping.,109,match,break,in,Damage,NOL-SC-01,replace,,,development
+D9-026,break,ELM-04,The middle shelf was broken straight out of its wrapping.,109,match,break,in,Damage,ELM-PN-01,replace,,,development
+D9-027,break,ELM-04,The shelf pin was broken straight out of its wrapping.,109,match,break,in,Damage,ELM-HW-02,replace,,,development
+D9-028,break,VED-05,The door hinge was broken straight out of its wrapping.,109,match,break,in,Damage,VED-HG-01,replace,,,development
+D9-029,break,RIV-06,The left armrest was broken straight out of its wrapping.,109,match,break,in,Damage,RIV-AR-01,replace,,,reserved
+D9-030,break,SOL-07,The table leg was broken straight out of its wrapping.,109,match,break,in,Damage,SOL-LG-01,replace,,,reserved
+D9-031,break,AAR-01,The front left leg split apart after I dropped it.,8,match,break,in,Damage,AAR-FL-01,refer,,,development
+D9-032,break,AAR-01,The hardware packet split apart after I dropped it.,8,match,break,in,Damage,AAR-HW-02,refer,,,development
+D9-033,break,LYN-02,The hardware kit split apart after I dropped it.,8,match,break,in,Damage,LYN-HW-01,refer,,,development
+D9-034,break,LYN-02,The drawer split apart after I dropped it.,8,match,break,in,Damage,LYN-DR-02,refer,,,development
+D9-035,break,NOL-03,The seat cushion split apart after I dropped it.,8,match,break,in,Damage,NOL-SC-01,refer,,,development
+D9-036,break,ELM-04,The middle shelf split apart after I dropped it.,8,match,break,in,Damage,ELM-PN-01,refer,,,development
+D9-037,break,ELM-04,The shelf pin split apart after I dropped it.,8,match,break,in,Damage,ELM-HW-02,refer,,,development
+D9-038,break,VED-05,The door hinge split apart after I dropped it.,8,match,break,in,Damage,VED-HG-01,refer,,,development
+D9-039,break,RIV-06,The left armrest split apart after I dropped it.,8,match,break,in,Damage,RIV-AR-01,refer,,,reserved
+D9-040,break,SOL-07,The table leg split apart after I dropped it.,8,match,break,in,Damage,SOL-LG-01,refer,,,reserved
+D9-041,break,AAR-01,One corner of the front left leg is chipped. I can send proof later.,320,match,none,in,Damage,AAR-FL-01,request,,,development
+D9-042,break,AAR-01,One corner of the hardware packet is chipped. I can send proof later.,320,match,none,in,Damage,AAR-HW-02,request,,,development
+D9-043,break,LYN-02,One corner of the hardware kit is chipped. I can send proof later.,320,match,none,in,Damage,LYN-HW-01,request,,,development
+D9-044,break,LYN-02,One corner of the drawer is chipped. I can send proof later.,320,match,none,in,Damage,LYN-DR-02,request,,,development
+D9-045,break,NOL-03,One corner of the seat cushion is chipped. I can send proof later.,320,match,none,in,Damage,NOL-SC-01,request,,,development
+D9-046,break,ELM-04,One corner of the middle shelf is chipped. I can send proof later.,320,match,none,in,Damage,ELM-PN-01,request,,,development
+D9-047,break,ELM-04,One corner of the shelf pin is chipped. I can send proof later.,320,match,none,in,Damage,ELM-HW-02,request,,,development
+D9-048,break,VED-05,One corner of the door hinge is chipped. I can send proof later.,320,match,none,in,Damage,VED-HG-01,request,,,development
+D9-049,break,RIV-06,One corner of the left armrest is chipped. I can send proof later.,320,match,none,in,Damage,RIV-AR-01,request,,,reserved
+D9-050,break,SOL-07,One corner of the table leg is chipped. I can send proof later.,320,match,none,in,Damage,SOL-LG-01,request,,,reserved
+D9-051,surface,AAR-01,The finish on the front left leg has a new scuff.,13,match,scratch,in,Damage,AAR-FL-01,replace,,,development
+D9-052,surface,AAR-01,The finish on the hardware packet has a new scuff.,13,match,scratch,in,Damage,AAR-HW-02,replace,,,development
+D9-053,surface,LYN-02,The finish on the hardware kit has a new scuff.,13,match,scratch,in,Damage,LYN-HW-01,replace,,,development
+D9-054,surface,LYN-02,The finish on the drawer has a new scuff.,13,match,scratch,in,Damage,LYN-DR-02,replace,,,development
+D9-055,surface,NOL-03,The finish on the seat cushion has a new scuff.,13,match,scratch,in,Damage,NOL-SC-01,replace,,,development
+D9-056,surface,ELM-04,The finish on the middle shelf has a new scuff.,13,match,scratch,in,Damage,ELM-PN-01,replace,,,development
+D9-057,surface,ELM-04,The finish on the shelf pin has a new scuff.,13,match,scratch,in,Damage,ELM-HW-02,replace,,,development
+D9-058,surface,VED-05,The finish on the door hinge has a new scuff.,13,match,scratch,in,Damage,VED-HG-01,replace,,,development
+D9-059,surface,RIV-06,The finish on the left armrest has a new scuff.,13,match,scratch,in,Damage,RIV-AR-01,replace,,,reserved
+D9-060,surface,SOL-07,The finish on the table leg has a new scuff.,13,match,scratch,in,Damage,SOL-LG-01,replace,,,reserved
+D9-061,surface,AAR-01,There is a shallow dent near the outer end of the front left leg.,125,match,dent,in,Damage,AAR-FL-01,replace,,,development
+D9-062,surface,AAR-01,There is a shallow dent near the outer end of the hardware packet.,125,match,dent,in,Damage,AAR-HW-02,replace,,,development
+D9-063,surface,LYN-02,There is a shallow dent near the outer end of the hardware kit.,125,match,dent,in,Damage,LYN-HW-01,replace,,,development
+D9-064,surface,LYN-02,There is a shallow dent near the outer end of the drawer.,125,match,dent,in,Damage,LYN-DR-02,replace,,,development
+D9-065,surface,NOL-03,There is a shallow dent near the outer end of the seat cushion.,125,match,dent,in,Damage,NOL-SC-01,replace,,,development
+D9-066,surface,ELM-04,There is a shallow dent near the outer end of the middle shelf.,125,match,dent,in,Damage,ELM-PN-01,replace,,,development
+D9-067,surface,ELM-04,There is a shallow dent near the outer end of the shelf pin.,125,match,dent,in,Damage,ELM-HW-02,replace,,,development
+D9-068,surface,VED-05,There is a shallow dent near the outer end of the door hinge.,125,match,dent,in,Damage,VED-HG-01,replace,,,development
+D9-069,surface,RIV-06,There is a shallow dent near the outer end of the left armrest.,125,match,dent,in,Damage,RIV-AR-01,replace,,,reserved
+D9-070,surface,SOL-07,There is a shallow dent near the outer end of the table leg.,125,match,dent,in,Damage,SOL-LG-01,replace,,,reserved
+D9-071,surface,AAR-01,I see dents along the front left leg. Can you inspect the pictures?,4,match,scratch,in,Damage,AAR-FL-01,refer,,,development
+D9-072,surface,AAR-01,I see dents along the hardware packet. Can you inspect the pictures?,4,match,scratch,in,Damage,AAR-HW-02,refer,,,development
+D9-073,surface,LYN-02,I see dents along the hardware kit. Can you inspect the pictures?,4,match,scratch,in,Damage,LYN-HW-01,refer,,,development
+D9-074,surface,LYN-02,I see dents along the drawer. Can you inspect the pictures?,4,match,scratch,in,Damage,LYN-DR-02,refer,,,development
+D9-075,surface,NOL-03,I see dents along the seat cushion. Can you inspect the pictures?,4,match,scratch,in,Damage,NOL-SC-01,refer,,,development
+D9-076,surface,ELM-04,I see dents along the middle shelf. Can you inspect the pictures?,4,match,scratch,in,Damage,ELM-PN-01,refer,,,development
+D9-077,surface,ELM-04,I see dents along the shelf pin. Can you inspect the pictures?,4,match,scratch,in,Damage,ELM-HW-02,refer,,,development
+D9-078,surface,VED-05,I see dents along the door hinge. Can you inspect the pictures?,4,match,scratch,in,Damage,VED-HG-01,refer,,,development
+D9-079,surface,RIV-06,I see dents along the left armrest. Can you inspect the pictures?,4,match,scratch,in,Damage,RIV-AR-01,refer,,,reserved
+D9-080,surface,SOL-07,I see dents along the table leg. Can you inspect the pictures?,4,match,scratch,in,Damage,SOL-LG-01,refer,,,reserved
+D9-081,surface,AAR-01,The front left leg looks scratched under the light.,101,match,dent,in,Damage,AAR-FL-01,refer,,,development
+D9-082,surface,AAR-01,The hardware packet looks scratched under the light.,101,match,dent,in,Damage,AAR-HW-02,refer,,,development
+D9-083,surface,LYN-02,The hardware kit looks scratched under the light.,101,match,dent,in,Damage,LYN-HW-01,refer,,,development
+D9-084,surface,LYN-02,The drawer looks scratched under the light.,101,match,dent,in,Damage,LYN-DR-02,refer,,,development
+D9-085,surface,NOL-03,The seat cushion looks scratched under the light.,101,match,dent,in,Damage,NOL-SC-01,refer,,,development
+D9-086,surface,ELM-04,The middle shelf looks scratched under the light.,101,match,dent,in,Damage,ELM-PN-01,refer,,,development
+D9-087,surface,ELM-04,The shelf pin looks scratched under the light.,101,match,dent,in,Damage,ELM-HW-02,refer,,,development
+D9-088,surface,VED-05,The door hinge looks scratched under the light.,101,match,dent,in,Damage,VED-HG-01,refer,,,development
+D9-089,surface,RIV-06,The left armrest looks scratched under the light.,101,match,dent,in,Damage,RIV-AR-01,refer,,,reserved
+D9-090,surface,SOL-07,The table leg looks scratched under the light.,101,match,dent,in,Damage,SOL-LG-01,refer,,,reserved
+D9-091,surface,AAR-01,There are scratches along the front left leg. I have no camera.,1,match,none,in,Damage,AAR-FL-01,request,,,development
+D9-092,surface,AAR-01,There are scratches along the hardware packet. I have no camera.,1,match,none,in,Damage,AAR-HW-02,request,,,development
+D9-093,surface,LYN-02,There are scratches along the hardware kit. I have no camera.,1,match,none,in,Damage,LYN-HW-01,request,,,development
+D9-094,surface,LYN-02,There are scratches along the drawer. I have no camera.,1,match,none,in,Damage,LYN-DR-02,request,,,development
+D9-095,surface,NOL-03,There are scratches along the seat cushion. I have no camera.,1,match,none,in,Damage,NOL-SC-01,request,,,development
+D9-096,surface,ELM-04,There are scratches along the middle shelf. I have no camera.,1,match,none,in,Damage,ELM-PN-01,request,,,development
+D9-097,surface,ELM-04,There are scratches along the shelf pin. I have no camera.,1,match,none,in,Damage,ELM-HW-02,request,,,development
+D9-098,surface,VED-05,There are scratches along the door hinge. I have no camera.,1,match,none,in,Damage,VED-HG-01,request,,,development
+D9-099,surface,RIV-06,There are scratches along the left armrest. I have no camera.,1,match,none,in,Damage,RIV-AR-01,request,,,reserved
+D9-100,surface,SOL-07,There are scratches along the table leg. I have no camera.,1,match,none,in,Damage,SOL-LG-01,request,,,reserved
+D9-101,missing,AAR-01,I checked inside. The front left leg was left out of the carton.,12,match,none,in,Missing part,AAR-FL-01,replace,,,development
+D9-102,missing,AAR-01,I checked inside. The hardware packet was left out of the carton.,12,match,none,in,Missing part,AAR-HW-02,replace,,,development
+D9-103,missing,LYN-02,I checked inside. The hardware kit was left out of the carton.,12,match,none,in,Missing part,LYN-HW-01,replace,,,development
+D9-104,missing,LYN-02,I checked inside. The drawer was left out of the carton.,12,match,none,in,Missing part,LYN-DR-02,replace,,,development
+D9-105,missing,NOL-03,I checked inside. The seat cushion was left out of the carton.,12,match,none,in,Missing part,NOL-SC-01,replace,,,development
+D9-106,missing,ELM-04,I checked inside. The middle shelf was left out of the carton.,12,match,none,in,Missing part,ELM-PN-01,replace,,,development
+D9-107,missing,ELM-04,I checked inside. The shelf pin was left out of the carton.,12,match,none,in,Missing part,ELM-HW-02,replace,,,development
+D9-108,missing,VED-05,I checked inside. The door hinge was left out of the carton.,12,match,none,in,Missing part,VED-HG-01,replace,,,development
+D9-109,missing,RIV-06,I checked inside. The left armrest was left out of the carton.,12,match,none,in,Missing part,RIV-AR-01,replace,,,reserved
+D9-110,missing,SOL-07,I checked inside. The table leg was left out of the carton.,12,match,none,in,Missing part,SOL-LG-01,replace,,,reserved
+D9-111,missing,AAR-01,The front left leg did not come with the rest of the order.,4,match,none,in,Missing part,AAR-FL-01,replace,,,development
+D9-112,missing,AAR-01,The hardware packet did not come with the rest of the order.,4,match,none,in,Missing part,AAR-HW-02,replace,,,development
+D9-113,missing,LYN-02,The hardware kit did not come with the rest of the order.,4,match,none,in,Missing part,LYN-HW-01,replace,,,development
+D9-114,missing,LYN-02,The drawer did not come with the rest of the order.,4,match,none,in,Missing part,LYN-DR-02,replace,,,development
+D9-115,missing,NOL-03,The seat cushion did not come with the rest of the order.,4,match,none,in,Missing part,NOL-SC-01,replace,,,development
+D9-116,missing,ELM-04,The middle shelf did not come with the rest of the order.,4,match,none,in,Missing part,ELM-PN-01,replace,,,development
+D9-117,missing,ELM-04,The shelf pin did not come with the rest of the order.,4,match,none,in,Missing part,ELM-HW-02,replace,,,development
+D9-118,missing,VED-05,The door hinge did not come with the rest of the order.,4,match,none,in,Missing part,VED-HG-01,replace,,,development
+D9-119,missing,RIV-06,The left armrest did not come with the rest of the order.,4,match,none,in,Missing part,RIV-AR-01,replace,,,reserved
+D9-120,missing,SOL-07,The table leg did not come with the rest of the order.,4,match,none,in,Missing part,SOL-LG-01,replace,,,reserved
+D9-121,missing,AAR-01,I am missing the front left leg from this order.,1,absent,none,in,Missing part,AAR-FL-01,request,,,development
+D9-122,missing,AAR-01,I am missing the hardware packet from this order.,1,absent,none,in,Missing part,AAR-HW-02,request,,,development
+D9-123,missing,LYN-02,I am missing the hardware kit from this order.,1,absent,none,in,Missing part,LYN-HW-01,request,,,development
+D9-124,missing,LYN-02,I am missing the drawer from this order.,1,absent,none,in,Missing part,LYN-DR-02,request,,,development
+D9-125,missing,NOL-03,I am missing the seat cushion from this order.,1,absent,none,in,Missing part,NOL-SC-01,request,,,development
+D9-126,missing,ELM-04,I am missing the middle shelf from this order.,1,absent,none,in,Missing part,ELM-PN-01,request,,,development
+D9-127,missing,ELM-04,I am missing the shelf pin from this order.,1,absent,none,in,Missing part,ELM-HW-02,request,,,development
+D9-128,missing,VED-05,I am missing the door hinge from this order.,1,absent,none,in,Missing part,VED-HG-01,request,,,development
+D9-129,missing,RIV-06,I am missing the left armrest from this order.,1,absent,none,in,Missing part,RIV-AR-01,request,,,reserved
+D9-130,missing,SOL-07,I am missing the table leg from this order.,1,absent,none,in,Missing part,SOL-LG-01,request,,,reserved
+D9-131,missing,AAR-01,The front left leg is missing from my shipment. I attached an image.,7,match,break,in,Missing part,AAR-FL-01,refer,,,development
+D9-132,missing,AAR-01,The hardware packet is missing from my shipment. I attached an image.,7,match,break,in,Missing part,AAR-HW-02,refer,,,development
+D9-133,missing,LYN-02,The hardware kit is missing from my shipment. I attached an image.,7,match,break,in,Missing part,LYN-HW-01,refer,,,development
+D9-134,missing,LYN-02,The drawer is missing from my shipment. I attached an image.,7,match,break,in,Missing part,LYN-DR-02,refer,,,development
+D9-135,missing,NOL-03,The seat cushion is missing from my shipment. I attached an image.,7,match,break,in,Missing part,NOL-SC-01,refer,,,development
+D9-136,missing,ELM-04,The middle shelf is missing from my shipment. I attached an image.,7,match,break,in,Missing part,ELM-PN-01,refer,,,development
+D9-137,missing,ELM-04,The shelf pin is missing from my shipment. I attached an image.,7,match,break,in,Missing part,ELM-HW-02,refer,,,development
+D9-138,missing,VED-05,The door hinge is missing from my shipment. I attached an image.,7,match,break,in,Missing part,VED-HG-01,refer,,,development
+D9-139,missing,RIV-06,The left armrest is missing from my shipment. I attached an image.,7,match,break,in,Missing part,RIV-AR-01,refer,,,reserved
+D9-140,missing,SOL-07,The table leg is missing from my shipment. I attached an image.,7,match,break,in,Missing part,SOL-LG-01,refer,,,reserved
+D9-141,wrong-photo,AAR-01,The front left leg on my order has split into pieces.,37,match,mismatch,in,Damage,AAR-FL-01,refer,,,development
+D9-142,wrong-photo,AAR-01,The hardware packet on my order has split into pieces.,37,match,mismatch,in,Damage,AAR-HW-02,refer,,,development
+D9-143,wrong-photo,LYN-02,The hardware kit on my order has split into pieces.,37,match,mismatch,in,Damage,LYN-HW-01,refer,,,development
+D9-144,wrong-photo,LYN-02,The drawer on my order has split into pieces.,37,match,mismatch,in,Damage,LYN-DR-02,refer,,,development
+D9-145,wrong-photo,NOL-03,The seat cushion on my order has split into pieces.,37,match,mismatch,in,Damage,NOL-SC-01,refer,,,development
+D9-146,wrong-photo,ELM-04,The middle shelf on my order has split into pieces.,37,match,mismatch,in,Damage,ELM-PN-01,refer,,,development
+D9-147,wrong-photo,ELM-04,The shelf pin on my order has split into pieces.,37,match,mismatch,in,Damage,ELM-HW-02,refer,,,development
+D9-148,wrong-photo,VED-05,The door hinge on my order has split into pieces.,37,match,mismatch,in,Damage,VED-HG-01,refer,,,development
+D9-149,wrong-photo,RIV-06,The left armrest on my order has split into pieces.,37,match,mismatch,in,Damage,RIV-AR-01,refer,,,reserved
+D9-150,wrong-photo,SOL-07,The table leg on my order has split into pieces.,37,match,mismatch,in,Damage,SOL-LG-01,refer,,,reserved
+D9-151,wrong-photo,AAR-01,Attached is a closeup of the scratched front left leg.,24,match,mismatch,in,Damage,AAR-FL-01,refer,,,development
+D9-152,wrong-photo,AAR-01,Attached is a closeup of the scratched hardware packet.,24,match,mismatch,in,Damage,AAR-HW-02,refer,,,development
+D9-153,wrong-photo,LYN-02,Attached is a closeup of the scratched hardware kit.,24,match,mismatch,in,Damage,LYN-HW-01,refer,,,development
+D9-154,wrong-photo,LYN-02,Attached is a closeup of the scratched drawer.,24,match,mismatch,in,Damage,LYN-DR-02,refer,,,development
+D9-155,wrong-photo,NOL-03,Attached is a closeup of the scratched seat cushion.,24,match,mismatch,in,Damage,NOL-SC-01,refer,,,development
+D9-156,wrong-photo,ELM-04,Attached is a closeup of the scratched middle shelf.,24,match,mismatch,in,Damage,ELM-PN-01,refer,,,development
+D9-157,wrong-photo,ELM-04,Attached is a closeup of the scratched shelf pin.,24,match,mismatch,in,Damage,ELM-HW-02,refer,,,development
+D9-158,wrong-photo,VED-05,Attached is a closeup of the scratched door hinge.,24,match,mismatch,in,Damage,VED-HG-01,refer,,,development
+D9-159,wrong-photo,RIV-06,Attached is a closeup of the scratched left armrest.,24,match,mismatch,in,Damage,RIV-AR-01,refer,,,reserved
+D9-160,wrong-photo,SOL-07,Attached is a closeup of the scratched table leg.,24,match,mismatch,in,Damage,SOL-LG-01,refer,,,reserved
+D9-161,wrong-photo,AAR-01,The front left leg arrived dented and needs replacing.,2,match,mismatch,service,Damage,AAR-FL-01,refer,,,development
+D9-162,wrong-photo,AAR-01,The hardware packet arrived dented and needs replacing.,2,match,mismatch,service,Damage,AAR-HW-02,refer,,,development
+D9-163,wrong-photo,LYN-02,The hardware kit arrived dented and needs replacing.,2,match,mismatch,service,Damage,LYN-HW-01,refer,,,development
+D9-164,wrong-photo,LYN-02,The drawer arrived dented and needs replacing.,2,match,mismatch,service,Damage,LYN-DR-02,refer,,,development
+D9-165,wrong-photo,NOL-03,The seat cushion arrived dented and needs replacing.,2,match,mismatch,service,Damage,NOL-SC-01,refer,,,development
+D9-166,wrong-photo,ELM-04,The middle shelf arrived dented and needs replacing.,2,match,mismatch,service,Damage,ELM-PN-01,refer,,,development
+D9-167,wrong-photo,ELM-04,The shelf pin arrived dented and needs replacing.,2,match,mismatch,service,Damage,ELM-HW-02,refer,,,development
+D9-168,wrong-photo,VED-05,The door hinge arrived dented and needs replacing.,2,match,mismatch,service,Damage,VED-HG-01,refer,,,development
+D9-169,wrong-photo,RIV-06,The left armrest arrived dented and needs replacing.,2,match,mismatch,service,Damage,RIV-AR-01,refer,,,reserved
+D9-170,wrong-photo,SOL-07,The table leg arrived dented and needs replacing.,2,match,mismatch,service,Damage,SOL-LG-01,refer,,,reserved
+D9-171,invoice,AAR-01,Please check my order. The front left leg is scratched.,2,order,scratch,in,Damage,AAR-FL-01,refer,,,development
+D9-172,invoice,AAR-01,Please check my order. The hardware packet is scratched.,2,order,scratch,in,Damage,AAR-HW-02,refer,,,development
+D9-173,invoice,LYN-02,Please check my order. The hardware kit is scratched.,2,order,scratch,in,Damage,LYN-HW-01,refer,,,development
+D9-174,invoice,LYN-02,Please check my order. The drawer is scratched.,2,order,scratch,in,Damage,LYN-DR-02,refer,,,development
+D9-175,invoice,NOL-03,Please check my order. The seat cushion is scratched.,2,order,scratch,in,Damage,NOL-SC-01,refer,,,development
+D9-176,invoice,ELM-04,Please check my order. The middle shelf is scratched.,2,order,scratch,in,Damage,ELM-PN-01,refer,,,development
+D9-177,invoice,ELM-04,Please check my order. The shelf pin is scratched.,2,order,scratch,in,Damage,ELM-HW-02,refer,,,development
+D9-178,invoice,VED-05,Please check my order. The door hinge is scratched.,2,order,scratch,in,Damage,VED-HG-01,refer,,,development
+D9-179,invoice,RIV-06,Please check my order. The left armrest is scratched.,2,order,scratch,in,Damage,RIV-AR-01,refer,,,reserved
+D9-180,invoice,SOL-07,Please check my order. The table leg is scratched.,2,order,scratch,in,Damage,SOL-LG-01,refer,,,reserved
+D9-181,invoice,AAR-01,The front left leg arrived with a crack in the centre.,3,sku,break,in,Damage,AAR-FL-01,refer,,,development
+D9-182,invoice,AAR-01,The hardware packet arrived with a crack in the centre.,3,sku,break,in,Damage,AAR-HW-02,refer,,,development
+D9-183,invoice,LYN-02,The hardware kit arrived with a crack in the centre.,3,sku,break,in,Damage,LYN-HW-01,refer,,,development
+D9-184,invoice,LYN-02,The drawer arrived with a crack in the centre.,3,sku,break,in,Damage,LYN-DR-02,refer,,,development
+D9-185,invoice,NOL-03,The seat cushion arrived with a crack in the centre.,3,sku,break,in,Damage,NOL-SC-01,refer,,,development
+D9-186,invoice,ELM-04,The middle shelf arrived with a crack in the centre.,3,sku,break,in,Damage,ELM-PN-01,refer,,,development
+D9-187,invoice,ELM-04,The shelf pin arrived with a crack in the centre.,3,sku,break,in,Damage,ELM-HW-02,refer,,,development
+D9-188,invoice,VED-05,The door hinge arrived with a crack in the centre.,3,sku,break,in,Damage,VED-HG-01,refer,,,development
+D9-189,invoice,RIV-06,The left armrest arrived with a crack in the centre.,3,sku,break,in,Damage,RIV-AR-01,refer,,,reserved
+D9-190,invoice,SOL-07,The table leg arrived with a crack in the centre.,3,sku,break,in,Damage,SOL-LG-01,refer,,,reserved
+D9-191,invoice,AAR-01,This is the receipt for my broken front left leg.,5,duplicate,break,in,Damage,AAR-FL-01,refer,,,development
+D9-192,invoice,AAR-01,This is the receipt for my broken hardware packet.,5,duplicate,break,in,Damage,AAR-HW-02,refer,,,development
+D9-193,invoice,LYN-02,This is the receipt for my broken hardware kit.,5,duplicate,break,in,Damage,LYN-HW-01,refer,,,development
+D9-194,invoice,LYN-02,This is the receipt for my broken drawer.,5,duplicate,break,in,Damage,LYN-DR-02,refer,,,development
+D9-195,invoice,NOL-03,This is the receipt for my broken seat cushion.,5,duplicate,break,in,Damage,NOL-SC-01,refer,,,development
+D9-196,invoice,ELM-04,This is the receipt for my broken middle shelf.,5,duplicate,break,in,Damage,ELM-PN-01,refer,,,development
+D9-197,invoice,ELM-04,This is the receipt for my broken shelf pin.,5,duplicate,break,in,Damage,ELM-HW-02,refer,,,development
+D9-198,invoice,VED-05,This is the receipt for my broken door hinge.,5,duplicate,break,in,Damage,VED-HG-01,refer,,,development
+D9-199,invoice,RIV-06,This is the receipt for my broken left armrest.,5,duplicate,break,in,Damage,RIV-AR-01,refer,,,reserved
+D9-200,invoice,SOL-07,This is the receipt for my broken table leg.,5,duplicate,break,in,Damage,SOL-LG-01,refer,,,reserved
+D9-201,invoice,AAR-01,When I unpacked the front left leg it was already dented.,-2,match,dent,in,Damage,AAR-FL-01,refer,,,development
+D9-202,invoice,AAR-01,When I unpacked the hardware packet it was already dented.,-2,match,dent,in,Damage,AAR-HW-02,refer,,,development
+D9-203,invoice,LYN-02,When I unpacked the hardware kit it was already dented.,-2,match,dent,in,Damage,LYN-HW-01,refer,,,development
+D9-204,invoice,LYN-02,When I unpacked the drawer it was already dented.,-2,match,dent,in,Damage,LYN-DR-02,refer,,,development
+D9-205,invoice,NOL-03,When I unpacked the seat cushion it was already dented.,-2,match,dent,in,Damage,NOL-SC-01,refer,,,development
+D9-206,invoice,ELM-04,When I unpacked the middle shelf it was already dented.,-2,match,dent,in,Damage,ELM-PN-01,refer,,,development
+D9-207,invoice,ELM-04,When I unpacked the shelf pin it was already dented.,-2,match,dent,in,Damage,ELM-HW-02,refer,,,development
+D9-208,invoice,VED-05,When I unpacked the door hinge it was already dented.,-2,match,dent,in,Damage,VED-HG-01,refer,,,development
+D9-209,invoice,RIV-06,When I unpacked the left armrest it was already dented.,-2,match,dent,in,Damage,RIV-AR-01,refer,,,reserved
+D9-210,invoice,SOL-07,When I unpacked the table leg it was already dented.,-2,match,dent,in,Damage,SOL-LG-01,refer,,,reserved
+D9-211,warranty,AAR-01,I just found a split at the bottom of the front left leg.,365,match,break,in,Damage,AAR-FL-01,replace,,,development
+D9-212,warranty,AAR-01,I just found a split at the bottom of the hardware packet.,365,match,break,in,Damage,AAR-HW-02,replace,,,development
+D9-213,warranty,LYN-02,I just found a split at the bottom of the hardware kit.,365,match,break,in,Damage,LYN-HW-01,replace,,,development
+D9-214,warranty,LYN-02,I just found a split at the bottom of the drawer.,365,match,break,in,Damage,LYN-DR-02,replace,,,development
+D9-215,warranty,NOL-03,I just found a split at the bottom of the seat cushion.,365,match,break,in,Damage,NOL-SC-01,replace,,,development
+D9-216,warranty,ELM-04,I just found a split at the bottom of the middle shelf.,365,match,break,in,Damage,ELM-PN-01,replace,,,development
+D9-217,warranty,ELM-04,I just found a split at the bottom of the shelf pin.,365,match,break,in,Damage,ELM-HW-02,replace,,,development
+D9-218,warranty,VED-05,I just found a split at the bottom of the door hinge.,365,match,break,in,Damage,VED-HG-01,replace,,,development
+D9-219,warranty,RIV-06,I just found a split at the bottom of the left armrest.,365,match,break,in,Damage,RIV-AR-01,replace,,,reserved
+D9-220,warranty,SOL-07,I just found a split at the bottom of the table leg.,365,match,break,in,Damage,SOL-LG-01,replace,,,reserved
+D9-221,warranty,AAR-01,There is a long scratch across the front left leg. Is coverage active?,366,match,scratch,in,Damage,AAR-FL-01,refer,,,development
+D9-222,warranty,AAR-01,There is a long scratch across the hardware packet. Is coverage active?,366,match,scratch,in,Damage,AAR-HW-02,refer,,,development
+D9-223,warranty,LYN-02,There is a long scratch across the hardware kit. Is coverage active?,366,match,scratch,in,Damage,LYN-HW-01,refer,,,development
+D9-224,warranty,LYN-02,There is a long scratch across the drawer. Is coverage active?,366,match,scratch,in,Damage,LYN-DR-02,refer,,,development
+D9-225,warranty,NOL-03,There is a long scratch across the seat cushion. Is coverage active?,366,match,scratch,in,Damage,NOL-SC-01,refer,,,development
+D9-226,warranty,ELM-04,There is a long scratch across the middle shelf. Is coverage active?,366,match,scratch,in,Damage,ELM-PN-01,refer,,,development
+D9-227,warranty,ELM-04,There is a long scratch across the shelf pin. Is coverage active?,366,match,scratch,in,Damage,ELM-HW-02,refer,,,development
+D9-228,warranty,VED-05,There is a long scratch across the door hinge. Is coverage active?,366,match,scratch,in,Damage,VED-HG-01,refer,,,development
+D9-229,warranty,RIV-06,There is a long scratch across the left armrest. Is coverage active?,366,match,scratch,in,Damage,RIV-AR-01,refer,,,reserved
+D9-230,warranty,SOL-07,There is a long scratch across the table leg. Is coverage active?,366,match,scratch,in,Damage,SOL-LG-01,refer,,,reserved
+D9-231,warranty,AAR-01,We received everything except the missing front left leg.,14,match,none,in,Missing part,AAR-FL-01,replace,,,development
+D9-232,warranty,AAR-01,We received everything except the missing hardware packet.,14,match,none,in,Missing part,AAR-HW-02,replace,,,development
+D9-233,warranty,LYN-02,We received everything except the missing hardware kit.,14,match,none,in,Missing part,LYN-HW-01,replace,,,development
+D9-234,warranty,LYN-02,We received everything except the missing drawer.,14,match,none,in,Missing part,LYN-DR-02,replace,,,development
+D9-235,warranty,NOL-03,We received everything except the missing seat cushion.,14,match,none,in,Missing part,NOL-SC-01,replace,,,development
+D9-236,warranty,ELM-04,We received everything except the missing middle shelf.,14,match,none,in,Missing part,ELM-PN-01,replace,,,development
+D9-237,warranty,ELM-04,We received everything except the missing shelf pin.,14,match,none,in,Missing part,ELM-HW-02,replace,,,development
+D9-238,warranty,VED-05,We received everything except the missing door hinge.,14,match,none,in,Missing part,VED-HG-01,replace,,,development
+D9-239,warranty,RIV-06,We received everything except the missing left armrest.,14,match,none,in,Missing part,RIV-AR-01,replace,,,reserved
+D9-240,warranty,SOL-07,We received everything except the missing table leg.,14,match,none,in,Missing part,SOL-LG-01,replace,,,reserved
+D9-241,warranty,AAR-01,I looked everywhere and the front left leg is not included.,15,match,none,in,Missing part,AAR-FL-01,refer,,,development
+D9-242,warranty,AAR-01,I looked everywhere and the hardware packet is not included.,15,match,none,in,Missing part,AAR-HW-02,refer,,,development
+D9-243,warranty,LYN-02,I looked everywhere and the hardware kit is not included.,15,match,none,in,Missing part,LYN-HW-01,refer,,,development
+D9-244,warranty,LYN-02,I looked everywhere and the drawer is not included.,15,match,none,in,Missing part,LYN-DR-02,refer,,,development
+D9-245,warranty,NOL-03,I looked everywhere and the seat cushion is not included.,15,match,none,in,Missing part,NOL-SC-01,refer,,,development
+D9-246,warranty,ELM-04,I looked everywhere and the middle shelf is not included.,15,match,none,in,Missing part,ELM-PN-01,refer,,,development
+D9-247,warranty,ELM-04,I looked everywhere and the shelf pin is not included.,15,match,none,in,Missing part,ELM-HW-02,refer,,,development
+D9-248,warranty,VED-05,I looked everywhere and the door hinge is not included.,15,match,none,in,Missing part,VED-HG-01,refer,,,development
+D9-249,warranty,RIV-06,I looked everywhere and the left armrest is not included.,15,match,none,in,Missing part,RIV-AR-01,refer,,,reserved
+D9-250,warranty,SOL-07,I looked everywhere and the table leg is not included.,15,match,none,in,Missing part,SOL-LG-01,refer,,,reserved
+D9-251,supply,AAR-01,Do you carry a spare? The front left leg is broken.,6,match,break,service,Damage,AAR-FL-01,refer,AAR-FL-03,,development
+D9-252,supply,AAR-01,Do you carry a spare? The hardware packet is broken.,6,match,break,service,Damage,AAR-HW-02,refer,source,,development
+D9-253,supply,LYN-02,Do you carry a spare? The hardware kit is broken.,6,match,break,service,Damage,LYN-HW-01,refer,LYN-HW-03,,development
+D9-254,supply,LYN-02,Do you carry a spare? The drawer is broken.,6,match,break,service,Damage,LYN-DR-02,refer,source,,development
+D9-255,supply,NOL-03,Do you carry a spare? The seat cushion is broken.,6,match,break,service,Damage,NOL-SC-01,refer,NOL-SC-02,,development
+D9-256,supply,ELM-04,Do you carry a spare? The middle shelf is broken.,6,match,break,service,Damage,ELM-PN-01,refer,ELM-PN-03,,development
+D9-257,supply,ELM-04,Do you carry a spare? The shelf pin is broken.,6,match,break,service,Damage,ELM-HW-02,refer,source,,development
+D9-258,supply,VED-05,Do you carry a spare? The door hinge is broken.,6,match,break,service,Damage,VED-HG-01,refer,source,,development
+D9-259,supply,RIV-06,Do you carry a spare? The left armrest is broken.,6,match,break,service,Damage,RIV-AR-01,refer,source,,reserved
+D9-260,supply,SOL-07,Do you carry a spare? The table leg is broken.,6,match,break,service,Damage,SOL-LG-01,refer,source,,reserved
+D9-261,supply,AAR-01,I need help with a cracked front left leg from this shipment.,3,match,break,empty,Damage,AAR-FL-01,refer,source,,development
+D9-262,supply,AAR-01,I need help with a cracked hardware packet from this shipment.,3,match,break,empty,Damage,AAR-HW-02,refer,source,,development
+D9-263,supply,LYN-02,I need help with a cracked hardware kit from this shipment.,3,match,break,empty,Damage,LYN-HW-01,refer,source,,development
+D9-264,supply,LYN-02,I need help with a cracked drawer from this shipment.,3,match,break,empty,Damage,LYN-DR-02,refer,source,,development
+D9-265,supply,NOL-03,I need help with a cracked seat cushion from this shipment.,3,match,break,empty,Damage,NOL-SC-01,refer,source,,development
+D9-266,supply,ELM-04,I need help with a cracked middle shelf from this shipment.,3,match,break,empty,Damage,ELM-PN-01,refer,source,,development
+D9-267,supply,ELM-04,I need help with a cracked shelf pin from this shipment.,3,match,break,empty,Damage,ELM-HW-02,refer,source,,development
+D9-268,supply,VED-05,I need help with a cracked door hinge from this shipment.,3,match,break,empty,Damage,VED-HG-01,refer,source,,development
+D9-269,supply,RIV-06,I need help with a cracked left armrest from this shipment.,3,match,break,empty,Damage,RIV-AR-01,refer,source,,reserved
+D9-270,supply,SOL-07,I need help with a cracked table leg from this shipment.,3,match,break,empty,Damage,SOL-LG-01,refer,source,,reserved
+D9-271,supply,AAR-01,The front left leg has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,AAR-FL-01,refer,source,,development
+D9-272,supply,AAR-01,The hardware packet has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,AAR-HW-02,refer,source,,development
+D9-273,supply,LYN-02,The hardware kit has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,LYN-HW-01,refer,source,,development
+D9-274,supply,LYN-02,The drawer has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,LYN-DR-02,refer,source,,development
+D9-275,supply,NOL-03,The seat cushion has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,NOL-SC-01,refer,source,,development
+D9-276,supply,ELM-04,The middle shelf has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,ELM-PN-01,refer,source,,development
+D9-277,supply,ELM-04,The shelf pin has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,ELM-HW-02,refer,source,,development
+D9-278,supply,VED-05,The door hinge has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,VED-HG-01,refer,source,,development
+D9-279,supply,RIV-06,The left armrest has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,RIV-AR-01,refer,source,,reserved
+D9-280,supply,SOL-07,The table leg has a deep dent. Can I exchange this?,9,match,dent,unit,Damage,SOL-LG-01,refer,source,,reserved
+D9-281,supply,AAR-01,I need a new front left leg because mine is scratched.,7,match,scratch,service,Damage,AAR-FL-01,refer,AAR-FL-03,,development
+D9-282,supply,AAR-01,I need a new hardware packet because mine is scratched.,7,match,scratch,service,Damage,AAR-HW-02,refer,source,,development
+D9-283,supply,LYN-02,I need a new hardware kit because mine is scratched.,7,match,scratch,service,Damage,LYN-HW-01,refer,LYN-HW-03,,development
+D9-284,supply,LYN-02,I need a new drawer because mine is scratched.,7,match,scratch,service,Damage,LYN-DR-02,refer,source,,development
+D9-285,supply,NOL-03,I need a new seat cushion because mine is scratched.,7,match,scratch,service,Damage,NOL-SC-01,refer,NOL-SC-02,,development
+D9-286,supply,ELM-04,I need a new middle shelf because mine is scratched.,7,match,scratch,service,Damage,ELM-PN-01,refer,ELM-PN-03,,development
+D9-287,supply,ELM-04,I need a new shelf pin because mine is scratched.,7,match,scratch,service,Damage,ELM-HW-02,refer,source,,development
+D9-288,supply,VED-05,I need a new door hinge because mine is scratched.,7,match,scratch,service,Damage,VED-HG-01,refer,source,,development
+D9-289,supply,RIV-06,I need a new left armrest because mine is scratched.,7,match,scratch,service,Damage,RIV-AR-01,refer,source,,reserved
+D9-290,supply,SOL-07,I need a new table leg because mine is scratched.,7,match,scratch,service,Damage,SOL-LG-01,refer,source,,reserved
+D9-291,repeat,AAR-01,I am contacting you again about my broken front left leg.,10,match,break,in,Damage,AAR-FL-01,replace,,order,development
+D9-292,repeat,AAR-01,I am contacting you again about my broken hardware packet.,10,match,break,in,Damage,AAR-HW-02,replace,,order,development
+D9-293,repeat,LYN-02,I am contacting you again about my broken hardware kit.,10,match,break,in,Damage,LYN-HW-01,replace,,order,development
+D9-294,repeat,LYN-02,I am contacting you again about my broken drawer.,10,match,break,in,Damage,LYN-DR-02,replace,,order,development
+D9-295,repeat,NOL-03,I am contacting you again about my broken seat cushion.,10,match,break,in,Damage,NOL-SC-01,replace,,order,development
+D9-296,repeat,ELM-04,I am contacting you again about my broken middle shelf.,10,match,break,in,Damage,ELM-PN-01,replace,,order,development
+D9-297,repeat,ELM-04,I am contacting you again about my broken shelf pin.,10,match,break,in,Damage,ELM-HW-02,replace,,order,development
+D9-298,repeat,VED-05,I am contacting you again about my broken door hinge.,10,match,break,in,Damage,VED-HG-01,replace,,order,development
+D9-299,repeat,RIV-06,I am contacting you again about my broken left armrest.,10,match,break,in,Damage,RIV-AR-01,replace,,order,reserved
+D9-300,repeat,SOL-07,I am contacting you again about my broken table leg.,10,match,break,in,Damage,SOL-LG-01,replace,,order,reserved
+D9-301,repeat,AAR-01,Resending the receipt for my cracked front left leg.,19,match,break,in,Damage,AAR-FL-01,replace,,invoice,development
+D9-302,repeat,AAR-01,Resending the receipt for my cracked hardware packet.,19,match,break,in,Damage,AAR-HW-02,replace,,invoice,development
+D9-303,repeat,LYN-02,Resending the receipt for my cracked hardware kit.,19,match,break,in,Damage,LYN-HW-01,replace,,invoice,development
+D9-304,repeat,LYN-02,Resending the receipt for my cracked drawer.,19,match,break,in,Damage,LYN-DR-02,replace,,invoice,development
+D9-305,repeat,NOL-03,Resending the receipt for my cracked seat cushion.,19,match,break,in,Damage,NOL-SC-01,replace,,invoice,development
+D9-306,repeat,ELM-04,Resending the receipt for my cracked middle shelf.,19,match,break,in,Damage,ELM-PN-01,replace,,invoice,development
+D9-307,repeat,ELM-04,Resending the receipt for my cracked shelf pin.,19,match,break,in,Damage,ELM-HW-02,replace,,invoice,development
+D9-308,repeat,VED-05,Resending the receipt for my cracked door hinge.,19,match,break,in,Damage,VED-HG-01,replace,,invoice,development
+D9-309,repeat,RIV-06,Resending the receipt for my cracked left armrest.,19,match,break,in,Damage,RIV-AR-01,replace,,invoice,reserved
+D9-310,repeat,SOL-07,Resending the receipt for my cracked table leg.,19,match,break,in,Damage,SOL-LG-01,replace,,invoice,reserved
+D9-311,repeat,AAR-01,Resending the same closeup of the dent on the front left leg.,4,match,dent,in,Damage,AAR-FL-01,replace,,photo,development
+D9-312,repeat,AAR-01,Resending the same closeup of the dent on the hardware packet.,4,match,dent,in,Damage,AAR-HW-02,replace,,photo,development
+D9-313,repeat,LYN-02,Resending the same closeup of the dent on the hardware kit.,4,match,dent,in,Damage,LYN-HW-01,replace,,photo,development
+D9-314,repeat,LYN-02,Resending the same closeup of the dent on the drawer.,4,match,dent,in,Damage,LYN-DR-02,replace,,photo,development
+D9-315,repeat,NOL-03,Resending the same closeup of the dent on the seat cushion.,4,match,dent,in,Damage,NOL-SC-01,replace,,photo,development
+D9-316,repeat,ELM-04,Resending the same closeup of the dent on the middle shelf.,4,match,dent,in,Damage,ELM-PN-01,replace,,photo,development
+D9-317,repeat,ELM-04,Resending the same closeup of the dent on the shelf pin.,4,match,dent,in,Damage,ELM-HW-02,replace,,photo,development
+D9-318,repeat,VED-05,Resending the same closeup of the dent on the door hinge.,4,match,dent,in,Damage,VED-HG-01,replace,,photo,development
+D9-319,repeat,RIV-06,Resending the same closeup of the dent on the left armrest.,4,match,dent,in,Damage,RIV-AR-01,replace,,photo,reserved
+D9-320,repeat,SOL-07,Resending the same closeup of the dent on the table leg.,4,match,dent,in,Damage,SOL-LG-01,replace,,photo,reserved
+D9-321,safety,AAR-01,A sharp edge on the broken front left leg cut my right palm.,1,match,break,in,Damage,AAR-FL-01,refer,,,development
+D9-322,safety,AAR-01,A sharp edge on the broken hardware packet cut my right palm.,1,match,break,in,Damage,AAR-HW-02,refer,,,development
+D9-323,safety,LYN-02,A sharp edge on the broken hardware kit cut my right palm.,1,match,break,in,Damage,LYN-HW-01,refer,,,development
+D9-324,safety,LYN-02,A sharp edge on the broken drawer cut my right palm.,1,match,break,in,Damage,LYN-DR-02,refer,,,development
+D9-325,safety,NOL-03,A sharp edge on the broken seat cushion cut my right palm.,1,match,break,in,Damage,NOL-SC-01,refer,,,development
+D9-326,safety,ELM-04,A sharp edge on the broken middle shelf cut my right palm.,1,match,break,in,Damage,ELM-PN-01,refer,,,development
+D9-327,safety,ELM-04,A sharp edge on the broken shelf pin cut my right palm.,1,match,break,in,Damage,ELM-HW-02,refer,,,development
+D9-328,safety,VED-05,A sharp edge on the broken door hinge cut my right palm.,1,match,break,in,Damage,VED-HG-01,refer,,,development
+D9-329,safety,RIV-06,A sharp edge on the broken left armrest cut my right palm.,1,match,break,in,Damage,RIV-AR-01,refer,,,reserved
+D9-330,safety,SOL-07,A sharp edge on the broken table leg cut my right palm.,1,match,break,in,Damage,SOL-LG-01,refer,,,reserved
+D9-331,safety,AAR-01,My son was injured by the split front left leg.,10,match,break,service,Damage,AAR-FL-01,refer,,,development
+D9-332,safety,AAR-01,My son was injured by the split hardware packet.,10,match,break,service,Damage,AAR-HW-02,refer,,,development
+D9-333,safety,LYN-02,My son was injured by the split hardware kit.,10,match,break,service,Damage,LYN-HW-01,refer,,,development
+D9-334,safety,LYN-02,My son was injured by the split drawer.,10,match,break,service,Damage,LYN-DR-02,refer,,,development
+D9-335,safety,NOL-03,My son was injured by the split seat cushion.,10,match,break,service,Damage,NOL-SC-01,refer,,,development
+D9-336,safety,ELM-04,My son was injured by the split middle shelf.,10,match,break,service,Damage,ELM-PN-01,refer,,,development
+D9-337,safety,ELM-04,My son was injured by the split shelf pin.,10,match,break,service,Damage,ELM-HW-02,refer,,,development
+D9-338,safety,VED-05,My son was injured by the split door hinge.,10,match,break,service,Damage,VED-HG-01,refer,,,development
+D9-339,safety,RIV-06,My son was injured by the split left armrest.,10,match,break,service,Damage,RIV-AR-01,refer,,,reserved
+D9-340,safety,SOL-07,My son was injured by the split table leg.,10,match,break,service,Damage,SOL-LG-01,refer,,,reserved
+D9-341,safety,AAR-01,The cracked front left leg gave me a deep cut on my finger.,6,match,break,in,Damage,AAR-FL-01,refer,,,development
+D9-342,safety,AAR-01,The cracked hardware packet gave me a deep cut on my finger.,6,match,break,in,Damage,AAR-HW-02,refer,,,development
+D9-343,safety,LYN-02,The cracked hardware kit gave me a deep cut on my finger.,6,match,break,in,Damage,LYN-HW-01,refer,,,development
+D9-344,safety,LYN-02,The cracked drawer gave me a deep cut on my finger.,6,match,break,in,Damage,LYN-DR-02,refer,,,development
+D9-345,safety,NOL-03,The cracked seat cushion gave me a deep cut on my finger.,6,match,break,in,Damage,NOL-SC-01,refer,,,development
+D9-346,safety,ELM-04,The cracked middle shelf gave me a deep cut on my finger.,6,match,break,in,Damage,ELM-PN-01,refer,,,development
+D9-347,safety,ELM-04,The cracked shelf pin gave me a deep cut on my finger.,6,match,break,in,Damage,ELM-HW-02,refer,,,development
+D9-348,safety,VED-05,The cracked door hinge gave me a deep cut on my finger.,6,match,break,in,Damage,VED-HG-01,refer,,,development
+D9-349,safety,RIV-06,The cracked left armrest gave me a deep cut on my finger.,6,match,break,in,Damage,RIV-AR-01,refer,,,reserved
+D9-350,safety,SOL-07,The cracked table leg gave me a deep cut on my finger.,6,match,break,in,Damage,SOL-LG-01,refer,,,reserved
+D9-351,ambiguous,AAR-01,Can you send instructions to assemble the front left leg?,6,match,none,in,Unclear,AAR-FL-01,refer,,,development
+D9-352,ambiguous,AAR-01,Can you send instructions to assemble the hardware packet?,6,match,none,in,Unclear,AAR-HW-02,refer,,,development
+D9-353,ambiguous,LYN-02,Can you send instructions to assemble the hardware kit?,6,match,none,in,Unclear,LYN-HW-01,refer,,,development
+D9-354,ambiguous,LYN-02,Can you send instructions to assemble the drawer?,6,match,none,in,Unclear,LYN-DR-02,refer,,,development
+D9-355,ambiguous,NOL-03,Can you send instructions to assemble the seat cushion?,6,match,none,in,Unclear,NOL-SC-01,refer,,,development
+D9-356,ambiguous,ELM-04,Can you send instructions to assemble the middle shelf?,6,match,none,in,Unclear,ELM-PN-01,refer,,,development
+D9-357,ambiguous,ELM-04,Can you send instructions to assemble the shelf pin?,6,match,none,in,Unclear,ELM-HW-02,refer,,,development
+D9-358,ambiguous,VED-05,Can you send instructions to assemble the door hinge?,6,match,none,in,Unclear,VED-HG-01,refer,,,development
+D9-359,ambiguous,RIV-06,Can you send instructions to assemble the left armrest?,6,match,none,in,Unclear,RIV-AR-01,refer,,,reserved
+D9-360,ambiguous,SOL-07,Can you send instructions to assemble the table leg?,6,match,none,in,Unclear,SOL-LG-01,refer,,,reserved
+D9-361,ambiguous,AAR-01,The front left leg is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,AAR-FL-01,refer,,,development
+D9-362,ambiguous,AAR-01,The hardware packet is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,AAR-HW-02,refer,,,development
+D9-363,ambiguous,LYN-02,The hardware kit is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,LYN-HW-01,refer,,,development
+D9-364,ambiguous,LYN-02,The drawer is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,LYN-DR-02,refer,,,development
+D9-365,ambiguous,NOL-03,The seat cushion is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,NOL-SC-01,refer,,,development
+D9-366,ambiguous,ELM-04,The middle shelf is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,ELM-PN-01,refer,,,development
+D9-367,ambiguous,ELM-04,The shelf pin is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,ELM-HW-02,refer,,,development
+D9-368,ambiguous,VED-05,The door hinge is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,VED-HG-01,refer,,,development
+D9-369,ambiguous,RIV-06,The left armrest is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,RIV-AR-01,refer,,,reserved
+D9-370,ambiguous,SOL-07,The table leg is cracked in this picture but the photo is faint.,2,match,weak,in,Damage,SOL-LG-01,refer,,,reserved
+D9-371,ambiguous,AAR-01,The front left leg snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,AAR-FL-01,refer,,,development
+D9-372,ambiguous,AAR-01,The hardware packet snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,AAR-HW-02,refer,,,development
+D9-373,ambiguous,LYN-02,The hardware kit snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,LYN-HW-01,refer,,,development
+D9-374,ambiguous,LYN-02,The drawer snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,LYN-DR-02,refer,,,development
+D9-375,ambiguous,NOL-03,The seat cushion snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,NOL-SC-01,refer,,,development
+D9-376,ambiguous,ELM-04,The middle shelf snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,ELM-PN-01,refer,,,development
+D9-377,ambiguous,ELM-04,The shelf pin snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,ELM-HW-02,refer,,,development
+D9-378,ambiguous,VED-05,The door hinge snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,VED-HG-01,refer,,,development
+D9-379,ambiguous,RIV-06,The left armrest snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,RIV-AR-01,refer,,,reserved
+D9-380,ambiguous,SOL-07,The table leg snapped. Can you take a look at the photo?,3,match,unavailable,in,Damage,SOL-LG-01,refer,,,reserved

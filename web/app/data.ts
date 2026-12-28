@@ -48,6 +48,7 @@ export type Source = {
   product: string | null;
 };
 export type EvidenceReport = {
+  timings_ms?: Record<string, number>;
   summary: string;
   conflicts: string[];
   steps: {
@@ -104,6 +105,7 @@ export type Case = {
   document: string | null;
   invoice: Invoice;
   photo: {
+    views?: Case["photo"][];
     result: string;
     detail: string;
     score: number | null;
@@ -156,7 +158,12 @@ export type Service = {
   savings: number;
 };
 export type Workspace = {
-  operations: { as_of: string; today: string; cases: Record<number, Service> };
+  operations: {
+    as_of: string;
+    today: string;
+    cases: Record<number, Service>;
+    flags?: Record<number, string[]>;
+  };
   catalog_size: number;
   products: Product[];
   inventory: Record<string, number>;

@@ -58,6 +58,7 @@ def finish(db: Connection, record: dict, state: str) -> None:
         datetime.fromisoformat(record["created"]).date(),
         store.inventory(db),
         local_only=True,
+        record_times=True,
     )
     if finding.part != record["supply"]["sku"]:
         raise Conflict("The original part needs specialist verification.")

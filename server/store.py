@@ -4,7 +4,9 @@ import json
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import perf_counter
 
+from . import photos
 from .catalog import CATALOG, service_stock
 from .database import Connection, Database, Postgres, begin_write, connection, create_tables
 from .investigation import investigate
@@ -77,13 +79,20 @@ def create_case(
     example: bool = False,
 ) -> dict:
     created = sample_time or now()
+    start = perf_counter()
     bill, document, kind = read_invoice(*invoice) if invoice else (Invoice(), None, None)
+    read = perf_counter()
     photo = inspect_photo(image, claim.product)
+    checked = perf_counter()
     if sample_time and image and photo.result == "unavailable":
         photo = Photo(
             result="damage", detail="Sample annotation · split in the wood below the seat."
         )
-    finding = investigate(claim, bill, photo, created.date(), inventory(db))
+    finding = investigate(claim, bill, photo, created.date(), inventory(db), record_times=True)
+    if invoice:
+        finding.report.timings_ms["Invoice extraction"] = round((read - start) * 1000, 3)
+    if image:
+        finding.report.timings_ms["Photo"] = round((checked - read) * 1000, 3)
     status = STATUS[finding.outcome]
     record = {
         **claim.model_dump(),
@@ -94,6 +103,7 @@ def create_case(
         "sample": bool(sample_time) or example,
         "invoice": bill.model_dump(mode="json"),
         "document": kind,
+        "photo_ids": photos.fingerprints(image),
         "photo": photo.model_dump(),
         "finding": finding.model_dump(),
         "reply": finding.reply,
@@ -144,19 +154,20 @@ def add_evidence(
         bill, document, kind = stored_invoice(db, case_id, record), None, record["document"]
     photo = inspect_photo(image, claim.product) if image else Photo(**record["photo"])
     reported = datetime.fromisoformat(record["created"]).date()
-    finding = investigate(claim, bill, photo, reported, inventory(db))
+    finding = investigate(claim, bill, photo, reported, inventory(db), record_times=True)
 
     # OCR and generation can be slow. Take the write lock only after they finish.
     begin_write(db)
     if get_case(db, case_id)["version"] != version:
         raise Conflict("Another reviewer updated this case. Refresh to continue.")
     if record.get("photo_requested"):
-        duplicate = db.execute(
-            """SELECT 1 FROM cases WHERE id=? AND photo=?
-               UNION ALL SELECT 1 FROM previous_photos WHERE case_id=? AND photo=? LIMIT 1""",
-            (case_id, image, case_id, image),
-        ).fetchone()
-        if duplicate:
+        prior = db.execute(
+            """SELECT photo FROM cases WHERE id=?
+               UNION ALL SELECT photo FROM previous_photos WHERE case_id=?""",
+            (case_id, case_id),
+        )
+        supplied = set(photos.fingerprints(image))
+        if any(supplied.intersection(photos.fingerprints(row["photo"])) for row in prior):
             raise ValueError("This photo is already on file. Choose a different view.")
     reviewed_at = now()
     if image and record["photo"]["result"] != "missing":
@@ -174,6 +185,10 @@ def add_evidence(
                 "photo": record["photo"],
                 "outcome": record["finding"]["outcome"],
             }
+        )
+    if image:
+        record["photo_ids"] = list(
+            dict.fromkeys(record.get("photo_ids", []) + photos.fingerprints(image))
         )
     db.execute(
         "UPDATE cases SET invoice=COALESCE(?, invoice), photo=COALESCE(?, photo) WHERE id=?",

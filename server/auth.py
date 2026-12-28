@@ -1,11 +1,13 @@
 """Server-side sessions and the access boundary for workspace routes."""
 
 import secrets
+import sqlite3
 import time
 from collections.abc import AsyncIterator
 from hashlib import sha256
 from typing import Annotated
 
+import psycopg
 from argon2.exceptions import VerificationError
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -118,6 +120,17 @@ def authenticate(
 
 def install(app: FastAPI, path: Database, *, local_http: bool) -> None:
     app.state.database = path
+
+    @app.exception_handler(sqlite3.OperationalError)
+    @app.exception_handler(psycopg.OperationalError)
+    async def connection_interrupted(request: Request, exc: Exception):
+        # A write may already have committed. Never replay it without confirmation.
+        return JSONResponse(
+            {
+                "detail": "Database temporarily unavailable. Refresh and check the case before retrying."
+            },
+            status_code=503,
+        )
 
     @app.middleware("http")
     async def guard_request(request: Request, call_next):

@@ -292,7 +292,10 @@ function Desk({ user }: { user: User }) {
                         viewer ? undefined : () => setDialog("evidence")
                       }
                     />
-                    <Investigation item={item} />
+                    <Investigation
+                      item={item}
+                      flags={data.operations.flags?.[item.id]}
+                    />
                   </div>
                   {viewer ? (
                     <section className="viewer-history">

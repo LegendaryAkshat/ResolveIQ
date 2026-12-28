@@ -9,6 +9,8 @@ A customer opens a box and finds a split in the front leg of a dining chair. Sho
 3. Try **No stock**. Send the compatible leg to the demo manager, simulate approval and compare the customer updates.
 4. Choose **Missing photo** to see what evidence the agent should request.
 
+Open **Stage timings** to inspect processing time, or [download the sample investigation PDF](https://resolveiq-cuqw.onrender.com/api/demo/repair/report). The PDF includes the photo, the proposed remedy, the cost comparison and the guide and warranty references.
+
 ![The public walkthrough compares a damaged chair leg with a whole chair](docs/walkthrough.png)
 
 The sample chair costs ₹6,490 to replace. The compatible leg costs ₹650. **₹5,840 is the estimated difference for this fictional order.** Actual savings would depend on shipping, labor and the outcome of the claim.
@@ -16,6 +18,16 @@ The sample chair costs ₹6,490 to replace. The compatible leg costs ₹650. **�
 In the [signed-in workspace](docs/inbox.png), [Insights](docs/impact.png) compares the estimated cost of approved parts with whole replacements. It excludes exchanges from potential returns avoided. The referral rate counts cases whose latest recommendation requires a specialist. All approvals need a human.
 
 **Start timed review** records a manual choice in the current tab. The first server run is timed separately. See the [240-claim evaluation and independent review sheet](docs/day8-evaluation.md) for the safety regression, scope and measurement limits.
+
+## What happens when the evidence changes?
+
+Upload up to three distinct product photos in **New case** or **Test lab**. A mismatched product, conflicting defect or weak image prevents a part recommendation. The agent can inspect each view separately. Repeated order and invoice numbers, identical normalized photographs and frequent claims surface as review prompts. A match alone never denies a claim.
+
+In **Insights → Service performance**, compare the last 7 or 30 days with the preceding period. Check which parts were reserved, why claims were referred and which suppliers have delayed requests.
+
+The [Day 9 evaluation](docs/day9-evaluation.md) covers 380 new synthetic cases, including 76 reserved for a separate run. It distinguishes controlled routing tests from model inference and documents the initial misses. Independent human validation remains open.
+
+See the [architecture, investigation graph and API](docs/engineering.md), [deployment and restore guide](docs/deployment.md) and [debugging walkthrough](docs/debugging.md).
 
 ## Run locally
 
@@ -178,6 +190,7 @@ uv run ruff check server tests training
 uv run ruff format --check server tests training
 uv run pytest -q -W error
 uv run python -m training.evaluate_claims
+uv run python -m training.evaluate_claims --day9
 cd web
 npm run lint
 npm run typecheck

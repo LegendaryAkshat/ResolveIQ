@@ -12,14 +12,16 @@ from server.catalog import service_stock
 from server.investigation import investigate
 from server.invoice import read_invoice
 from server.models import Claim, Invoice, Photo
+from server.review import flags_for
 
 SOURCE = Path(__file__).resolve().parents[1] / "tests/fixtures/day8_claims.csv"
 REPORT_DATE = date(2026, 12, 28)
 LABELS = ("issue", "part", "decision", "first_option")
 
 
-def examples():
-    with SOURCE.open(encoding="utf-8") as f:
+def examples(day9=False):
+    path = SOURCE.with_name("day9_claims.csv") if day9 else SOURCE
+    with path.open(encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -41,6 +43,32 @@ def evidence(signal: str) -> Photo:
     )
 
 
+def check_repeat(row, claim, bill, result):
+    """Pair the claim with an earlier record. Check alerts separately from routing."""
+    repeat = row["repeat"]
+    case = {
+        "status": "In review",
+        "finding": result.model_dump(),
+        "created": "2026-12-28T00:00:00+00:00",
+        "order": claim.order,
+        "invoice": bill.model_dump(mode="json"),
+        "id": 2,
+        "photo_ids": ["view"] if row["photo"] != "none" else [],
+    }
+    prior = case | {
+        "id": 1,
+        "created": "2026-12-27T00:00:00+00:00",
+        "order": claim.order if repeat == "order" else "ORD-BASE",
+        "invoice": case["invoice"] if repeat == "invoice" else {},
+        "photo_ids": ["view"] if repeat == "photo" else [],
+    }
+    notes = flags_for([case, prior])[2]
+    kinds = {"order": "Same order", "invoice": "Invoice number", "photo": "Identical photo"}
+    found = {k for k, prefix in kinds.items() if any(note.startswith(prefix) for note in notes)}
+    if found != ({repeat} if repeat else set()):
+        raise ValueError(f"{row['id']} unexpected duplicate flags {found}")
+
+
 def evaluate(row):
     claim = Claim(
         customer="Test buyer", order=row["id"], product=row["sku"], complaint=row["complaint"]
@@ -56,6 +84,8 @@ def evaluate(row):
         )
         purchased = REPORT_DATE - timedelta(days=int(row["age_days"]))
         text = f"Order ID: {order}\nSKU: {sku}\nDate: {purchased}"
+        if row.get("repeat") == "invoice":
+            text += "\nInvoice No: INV-70001"
         if mode == "duplicate":
             text += "\nOrder ID: ORD-99999"
         bill, _, _ = read_invoice(text.encode(), "sample.txt")
@@ -66,6 +96,8 @@ def evaluate(row):
         # The fixture specifies which inventory bin to vary, independently of the matcher.
         stock[row["part"]] = int(row["stock"] == "in")
     result = investigate(claim, bill, evidence(row["photo"]), REPORT_DATE, stock, local_only=True)
+    if "repeat" in row:
+        check_repeat(row, claim, bill, result)
     first = ""
     if result.options:
         choice = result.options[0]
@@ -105,8 +137,14 @@ def review_sheet(path: Path, rows: list[dict]):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--review-sheet", type=Path)
+    parser.add_argument("--day9", action="store_true")
+    parser.add_argument("--split", choices=["development", "reserved"])
     args = parser.parse_args()
-    rows = examples()
+    rows = examples(args.day9)
+    if args.split:
+        if not args.day9:
+            parser.error("--split requires --day9")
+        rows = [row for row in rows if row["split"] == args.split]
     if args.review_sheet:
         review_sheet(args.review_sheet, rows)
     metrics = Counter()

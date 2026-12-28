@@ -21,6 +21,7 @@ import {
 import { InvoiceItems } from "./invoice-items";
 import { Dialog } from "./shared";
 import { Citations } from "./citations";
+import { ReportLink, ReviewFlags, Timings, Views } from "./review";
 
 export function Complaint({
   item,
@@ -38,10 +39,15 @@ export function Complaint({
   const bill = item.invoice;
   return (
     <section className="panel">
-      <h3>
-        <MessageSquareText />
-        Customer complaint
-      </h3>
+      <div className="line case-report">
+        <h3>
+          <MessageSquareText />
+          Customer complaint
+        </h3>
+        <ReportLink
+          path={"cases/" + item.id + "/report?version=" + item.version}
+        />
+      </div>
       <p className="quote">{item.complaint}</p>
       {hasHistory ? (
         <>
@@ -108,7 +114,10 @@ export function Complaint({
         <b>·</b>
         {product.sku}
       </div>
-      {!hasHistory && item.photo.signal && <PhotoSummary photo={item.photo} />}
+      <Views key={item.version} photo={item.photo} src={photo} />
+      {!hasHistory && item.photo.signal && !item.photo.views?.length && (
+        <PhotoSummary photo={item.photo} />
+      )}
       {addEvidence &&
         !item.photo_requested &&
         (item.status === "Needs info" || item.status === "Waiting") && (
@@ -222,6 +231,11 @@ function PhotoHistory({ item }: { item: Case }) {
           );
         })}
       </div>
+      <Views
+        key={previous.version}
+        photo={previous.photo}
+        src={photos.previous.src}
+      />
       {view && (
         <Dialog title={photos[view].name} close={() => setView(undefined)}>
           <Image
@@ -284,8 +298,10 @@ export function PhotoSummary({ photo }: { photo: Case["photo"] }) {
 
 export function Investigation({
   item,
+  flags,
 }: {
   item: Pick<Case, "finding" | "photo">;
+  flags?: string[];
 }) {
   const checks = item.finding.checks;
   const report = item.finding.report;
@@ -302,6 +318,7 @@ export function Investigation({
           {passed} of {checks.length} checks passed
         </small>
       </div>
+      <ReviewFlags flags={flags} />
       {report && decision && (
         <div
           className="finding-note"
@@ -391,6 +408,7 @@ export function Investigation({
           </li>
         )}
       </ol>
+      {report && <Timings report={report} />}
       {report && (
         <small className="rubric">
           Confidence is a rule-based rating of the evidence behind each check.

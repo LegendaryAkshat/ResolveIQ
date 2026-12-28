@@ -53,6 +53,27 @@ def check_models(client: httpx.Client) -> None:
         .json()
     )
     assert result["photo"]["result"] == "damage" and result["photo"]["compared"] >= 1
+    folder = Path(__file__).resolve().parents[1] / "web/public/products"
+    pair = (
+        client.post(
+            "/api/lab/run",
+            data={
+                "order": "ORD-48291",
+                "product": "AAR-01",
+                "reported": "2026-12-22",
+                "complaint": "The front left leg has a deep crack.",
+            },
+            files=[
+                ("invoice", ("bill.txt", b"Order ID: ORD-48291\nSKU: AAR-01\nDate: 2026-12-19")),
+                ("photo", ("one.webp", (folder / "split.webp").read_bytes())),
+                ("photo", ("two.webp", (folder / "chair.webp").read_bytes())),
+            ],
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert len(pair["photo"]["views"]) == 2 and pair["finding"]["outcome"] == "refer"
+    print("Mixed photo views referred for review.")
     print("MiniLM, invoice OCR and catalog photo analysis passed.")
 
 
@@ -81,6 +102,9 @@ def smoke(base: str, username: str, password: str, expected: int) -> None:
                 assert preview["photo"]["signal"] == "break"
             assert ("manager" in preview["drafts"]) == (mode == "shortage")
         assert "resolveiq_session" not in client.cookies
+        sample = client.get("/api/demo/repair/report").raise_for_status()
+        assert sample.content.startswith(b"%PDF-")
+        assert client.get("/api/cases/1/report?version=1").status_code == 401
         print("Four isolated walkthroughs passed before sign-in.")
         assert client.get("/api/workspace").status_code == 401
         result = client.post("/api/auth/login", json={"username": username, "password": password})
@@ -95,6 +119,12 @@ def smoke(base: str, username: str, password: str, expected: int) -> None:
             data = client.get("/api/workspace").raise_for_status().json()
             assert len(data["cases"]) == expected and not data["manager_enabled"] and data["vision"]
             assert data["catalog_size"] >= 2
+            case = data["cases"][0]
+            pdf = client.get(
+                f"/api/cases/{case['id']}/report?version={case['version']}"
+            ).raise_for_status()
+            assert pdf.content.startswith(b"%PDF-") and "no-store" in pdf.headers["cache-control"]
+            print("Public and private PDF checks passed.")
             check_models(client)
             after = client.get("/api/workspace").raise_for_status().json()
             assert data["inventory"] == after["inventory"] and data["cases"] == after["cases"]

@@ -60,7 +60,13 @@ def decide(db: Connection, case_id: int, action: PlanAction, *, at: datetime | N
     # Use the original evidence, the original report date and today's stock.
     # No external calls while holding the lock.
     finding = investigate(
-        claim, invoice, Photo(**record["photo"]), reported, store.inventory(db), local_only=True
+        claim,
+        invoice,
+        Photo(**record["photo"]),
+        reported,
+        store.inventory(db),
+        local_only=True,
+        record_times=True,
     )
     if finding.part != prior["part"] or claim.product not in CATALOG:
         raise Conflict("The original part could not be verified. Refer for specialist review.")

@@ -59,7 +59,15 @@ def inventory_answer(case: dict, stock: dict[str, int]) -> str:
     return result + "Recheck the plan before making a commitment."
 
 
-def answer(case_id: int, case: dict, question: str, stock: dict[str, int], now: datetime) -> dict:
+def answer(
+    case_id: int,
+    case: dict,
+    question: str,
+    stock: dict[str, int],
+    now: datetime,
+    *,
+    totals: dict | None = None,
+) -> dict:
     """Never execute a requested action or retrieve a second case."""
     text = " ".join(question.casefold().split())
     status, finding = case["status"], case["finding"]
@@ -94,6 +102,58 @@ def answer(case_id: int, case: dict, question: str, stock: dict[str, int], now: 
             "I can explain this case. Use the review controls for any action. No changes were made.",
         )
 
+    if "this month" in text and re.search("sav|cost", text):
+        if totals is None:
+            return result("Monthly estimate", "Open Insights for approved item costs this month.")
+        return result(
+            "Monthly estimate",
+            f"Workspace for {totals['month']} IST. Estimated item cost difference ₹{totals['amount']:,} across {totals['count']} approvals, including {totals['samples']} marked samples. Based on approval history and catalog costs, excluding delivery and labor.",
+        )
+    if re.search(r"cheapest|lowest.cost|least expensive", text):
+        if status in {"Approved", "Closed"} or case.get("contact", {}).get("pending"):
+            return result(
+                "Decision review",
+                "No new offer is available. " + service.get("next", "The decision is complete."),
+                "Decision",
+            )
+        options = [
+            o
+            for o in finding.get("options", [])
+            if o["kind"] == "substitute" and stock.get(o["sku"], 0)
+        ]
+        if options and not stock.get(finding["part"], 0):
+            option = min(options, key=lambda o: o["cost"])
+            return result(
+                "Inventory",
+                f"{option['name']} ({option['sku']}) is the lowest-cost stocked substitute at ₹{option['cost']:,}. {option['policy']} requires manager approval. Recheck stock first.",
+                "Inventory",
+                "Decision",
+            )
+        if status == "In review" and finding["outcome"] == "replace":
+            return result("Inventory", inventory_answer(case, stock), "Inventory", "Decision")
+        return result(
+            "Inventory",
+            "No stocked substitute is confirmed by the current plan. Recheck evidence and inventory before making an offer.",
+            "Inventory",
+            "Decision",
+        )
+    if "supplier" in text and re.search(r"cannot|can't|can’t|fails?|unable|won't|won’t", text):
+        if status in {"Approved", "Closed"}:
+            return result(
+                "Supplier",
+                "This decision is already complete. No new supply request is pending.",
+                "Decision",
+            )
+        if not finding.get("options") and status != "Sourcing":
+            return result(
+                "Supplier", "There is no verified sourcing plan. " + service["next"], "Decision"
+            )
+        return result(
+            "Supplier",
+            "Record the supplier update and recheck stock. If sourcing fails, ask a manager to review permitted substitutes or an eligible exchange. Do not promise delivery.",
+            "Inventory",
+            "Decision",
+        )
     if re.search(
         r"what (?:can|should) (?:i|we) (?:say|tell|write)|\b(draft|reply to|tell the customer)\b",
         text,

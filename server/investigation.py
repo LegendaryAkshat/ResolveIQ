@@ -8,7 +8,10 @@ import logging
 import os
 import re
 from datetime import date
-from typing import TypedDict
+from functools import wraps
+from operator import or_
+from time import perf_counter_ns
+from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -32,9 +35,7 @@ from .operations import SAFETY
 from .retrieval import suggest_part
 
 DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s)?|wobbly|bent|shattered|ripped)\b"
-MISSING_WORDS = (
-    r"\b(missing|not included|without|not in the box|didn['’]t (come|receive)|short of|left out)\b"
-)
+MISSING_WORDS = r"\b(missing|not included|without|not in the box|(?:didn['’]t|did not) (come|receive)|short of|left out)\b"
 MISSING_DISPUTED = (
     r"\b(?:no|none|nothing|never|found|located|recovered|turned up|"
     r"already received|all present|weren['’]t)\b"
@@ -62,6 +63,7 @@ PART_CONFLICTS = {
 
 
 class State(TypedDict, total=False):
+    timings: Annotated[dict[str, float], or_]
     claim: Claim
     invoice: Invoice
     photo: Photo
@@ -86,14 +88,14 @@ def reported_missing(text: str, part: Part) -> bool:
     name = rf"\b(?:{names})\b"
     # "Missing one of the bolts" or "arrived without the hardware kit".
     before = (
-        r"\b(?:missing|without|didn['’]t receive|short of|left out) "
+        r"\b(?:missing|without|(?:didn['’]t|did not) receive|short of|left out) "
         r"(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf )?"
     )
     # "A washer was missing from the bag". Avoid matching a different
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
     after = (
         r" (?:(?:is|are|was|were|seems|appears) )?"
-        r"(?:missing|not included|not in the box|didn['’]t come|left out)\b"
+        r"(?:missing|not included|not in the box|(?:didn['’]t|did not) come(?! with (?!the rest\b))|left out)\b"
         r"(?=$|[.,!?;:]| (?:from|of|in|on|with|when|at|and|for|today|please)\b)"
     )
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
@@ -455,16 +457,29 @@ def draft(state: State) -> dict:
     return {}
 
 
+def timed(label, task):
+    """LangGraph merges independent node timings even when checks run in parallel."""
+
+    @wraps(task)
+    def run(state: State):
+        start = perf_counter_ns()
+        output = task(state)
+        elapsed = (perf_counter_ns() - start) / 1_000_000
+        return {**output, "timings": {label: round(elapsed, 3)}}
+
+    return run
+
+
 def build_graph():
     graph = StateGraph(State)
-    graph.add_node("identify", identify)
-    graph.add_node("validate_invoice", validate_invoice)
-    graph.add_node("check_coverage", check_coverage)
-    graph.add_node("check_stock", check_stock)
-    graph.add_node("reconcile", reconcile)
-    graph.add_node("plan", plan)
-    graph.add_node("document", document)
-    graph.add_node("draft", draft)
+    graph.add_node("identify", timed("Component", identify))
+    graph.add_node("validate_invoice", timed("Invoice", validate_invoice))
+    graph.add_node("check_coverage", timed("Coverage", check_coverage))
+    graph.add_node("check_stock", timed("Inventory", check_stock))
+    graph.add_node("reconcile", timed("Evidence reconciliation", reconcile))
+    graph.add_node("plan", timed("Decision", plan))
+    graph.add_node("document", timed("References", document))
+    graph.add_node("draft", timed("Draft", draft))
     graph.add_edge(START, "identify")
     graph.add_edge(START, "validate_invoice")
     graph.add_edge("identify", "check_stock")
@@ -538,6 +553,7 @@ def investigate(
     inventory: dict[str, int],
     *,
     local_only: bool = False,
+    record_times: bool = False,
 ) -> Finding:
     if claim.product not in CATALOG:
         return review_merchant_product(claim, invoice, today, photo)
@@ -551,4 +567,7 @@ def investigate(
             "local_only": local_only,
         }
     )
-    return result["finding"]
+    finding = result["finding"]
+    if record_times:
+        finding.report.timings_ms = result["timings"]
+    return finding

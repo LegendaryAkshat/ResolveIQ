@@ -10,6 +10,7 @@ export type TestInput = {
   samplePdf?: boolean;
   invoice?: File;
   photo?: File;
+  morePhotos?: File[];
   samplePhoto?: string;
 };
 
@@ -166,8 +167,10 @@ export async function runTest(input: TestInput) {
   form.set("complaint", input.complaint);
   form.set("reported", input.reported);
   if (input.stockMode) form.set("stock_mode", input.stockMode);
-  if (input.photo) form.set("photo", input.photo);
-  else if (input.samplePhoto) {
+  if (input.photo) {
+    form.set("photo", input.photo);
+    for (const extra of input.morePhotos ?? []) form.append("photo", extra);
+  } else if (input.samplePhoto) {
     form.set("photo", await loadSample(input.samplePhoto), "sample.webp");
   }
   if (input.invoice) {

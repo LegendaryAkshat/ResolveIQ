@@ -445,11 +445,16 @@ function ClaimFields({
         />
         <Attachment
           name="photo"
+          multiple
           label="Product photo"
-          description="PNG, JPEG or WebP"
+          description="Up to 3 angles · 4 MB each"
           accept="image/png,image/jpeg,image/webp"
-          onSelect={(file) =>
-            change({ photo: file ?? undefined, samplePhoto: undefined })
+          onSelect={(file, files) =>
+            change({
+              photo: file ?? undefined,
+              morePhotos: files.slice(1),
+              samplePhoto: undefined,
+            })
           }
         />
       </div>
@@ -555,6 +560,14 @@ function LabResult({
           />
         )}
       </section>
+      {result.photo.views?.map((view, i) => (
+        <p key={i}>
+          <strong>
+            View {i + 1} · {view.comparison}
+          </strong>{" "}
+          {view.detail}
+        </p>
+      ))}
       {upload && (
         <PhotoComparison
           source={upload}

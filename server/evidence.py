@@ -51,6 +51,8 @@ def identity_conflicts(claim: Claim, bill: Invoice) -> list[str]:
 
 
 def photo_conflicts(photo: Photo, issue: str, complaint: str) -> list[str]:
+    if photo.conflict:
+        return [photo.conflict]
     if photo.comparison == "mismatch":
         return [
             "The photo appears to show a different product. Verify the item before assessing damage."

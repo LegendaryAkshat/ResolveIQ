@@ -7,7 +7,7 @@ from threading import Lock
 from time import perf_counter
 from typing import Literal
 
-from . import assistant, communication, vision
+from . import assistant, communication, report, vision
 from .catalog import CATALOG, COMPATIBLE, DAMAGE, PROOF, REVIEW, STOCK, service_stock
 from .investigation import investigate
 from .invoice import read_invoice
@@ -19,10 +19,38 @@ REPORTED = datetime(2026, 12, 28, 9, tzinfo=UTC)
 _lock = Lock()
 
 
+def pdf(scenario: Scenario) -> bytes:
+    with _lock:
+        return _pdf(scenario)
+
+
+@lru_cache(maxsize=4)
+def _pdf(scenario: Scenario) -> bytes:
+    data = _run(scenario)
+    case = {
+        **data,
+        "product": data["sku"],
+        "created": REPORTED.isoformat(),
+        "status": "Simulated review",
+        "finding": data["finding"].model_dump(),
+        "photo": data["photo"].model_dump(),
+        "events": [],
+    }
+    return report.render(
+        case, None if scenario == "no-photo" else SPLIT.read_bytes(), [], sample=True
+    )
+
+
 def walkthrough(scenario: Scenario) -> dict:
     # Only one cold inference per scenario, even if several judges open it together.
     with _lock:
         return _run(scenario)
+
+
+@lru_cache(maxsize=1)
+def _sample_photo(inspect):
+    # Same immutable chair, SKU and photo across the three pictured scenarios.
+    return inspect(SPLIT.read_bytes(), "AAR-01")
 
 
 @lru_cache(maxsize=4)
@@ -43,14 +71,23 @@ def _run(scenario: Scenario) -> dict:
     if scenario == "shortage":
         stock[leg.sku] = 0
     photo = Photo()
+    started_photo = perf_counter()
+    hits = _sample_photo.cache_info().hits
     if scenario != "no-photo":
-        photo = vision.inspect_photo(SPLIT.read_bytes(), product.sku)
+        photo = _sample_photo(vision.inspect_photo)
         if photo.result == "unavailable":
             # This specific sample has a known label. Never infer a pass for a user upload.
             photo = Photo(
                 result="damage", detail="Labeled sample crack. Live photo model unavailable."
             )
-    finding = investigate(claim, bill, photo, REPORTED.date(), stock, local_only=True)
+    photo_ms = round((perf_counter() - started_photo) * 1000, 3)
+    finding = investigate(
+        claim, bill, photo, REPORTED.date(), stock, local_only=True, record_times=True
+    )
+    if scenario != "no-photo":
+        finding.report.timings_ms[
+            "Photo" if _sample_photo.cache_info().hits == hits else "Saved photo lookup"
+        ] = photo_ms
     elapsed = round((perf_counter() - start) * 1000, 1)
     status = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}[
         finding.outcome

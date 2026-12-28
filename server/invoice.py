@@ -82,7 +82,9 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
     if len(dates) > 1 or (None in dates and len(raw_dates) > 1):
         conflicts.append("purchased")
     purchased = dates.pop() if len(dates) == 1 else None
+    numbers = values(r"INVOICE(?:[ \t]*(?:ID|NO\.?|NUMBER))?", r"[A-Z0-9][A-Z0-9/-]{2,47}")
     return Invoice(
+        number=next(iter(numbers)) if len(numbers) == 1 else None,
         order=order,
         product=product,
         purchased=purchased,

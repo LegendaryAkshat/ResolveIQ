@@ -1,0 +1,178 @@
+.case-report {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.case-report h3 {
+  margin: 0;
+}
+.report-link,
+.review-flags h3,
+.stage-times summary,
+.service-trends summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.report-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 7px 0;
+  min-height: 34px;
+}
+.report-link:hover {
+  text-decoration: underline;
+}
+.report-link svg,
+.stage-times summary svg,
+.service-trends summary svg {
+  width: 17px;
+  height: 17px;
+}
+.review-flags {
+  margin: 14px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #75410d;
+  border: 1px solid #efd49f;
+  font-size: 14px;
+}
+.review-flags ul {
+  padding-left: 19px;
+  margin: 9px 0;
+}
+.review-flags small {
+  color: inherit;
+}
+.stage-times,
+.tour-proof .stage-times {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.stage-times summary,
+.tour-proof .stage-times summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 12px 0;
+  justify-content: flex-start;
+}
+.stage-times > div {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) minmax(24px, 1fr) minmax(64px, auto);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.stage-times strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stage-track {
+  background: #efeefb;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.stage-track span {
+  display: block;
+  height: 6px;
+  background: var(--accent);
+  min-width: 2px;
+}
+.claim-angles {
+  margin-top: 14px;
+  font-size: 14px;
+}
+.claim-angles p {
+  margin: 4px 0 10px;
+}
+.claim-angles > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  gap: 12px;
+  line-height: 1.5;
+}
+.claim-angles > button b {
+  display: block;
+}
+.claim-angles > button:hover {
+  color: var(--accent);
+}
+.claim-angles img {
+  border-radius: 7px;
+  object-fit: cover;
+}
+.service-trends summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 650;
+}
+.service-trends summary:after {
+  content: "+";
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 21px;
+}
+.service-trends[open] summary:after {
+  content: "−";
+}
+.service-trends summary small {
+  font-weight: 450;
+  margin-left: 10px;
+}
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin: 16px 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--line);
+}
+.trend-grid h3 {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.trend-grid p,
+.trend-grid article {
+  font-size: 13px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.trend-grid p {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.trend-grid p + h3 {
+  margin-top: 18px;
+}
+.trend-grid b {
+  color: var(--accent);
+  white-space: nowrap;
+}
+@media (max-width: 960px) {
+  .trend-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .trend-grid {
+    grid-template-columns: 1fr;
+  }
+  .service-trends summary {
+    flex-wrap: wrap;
+  }
+  .service-trends summary small {
+    order: 3;
+    width: 100%;
+    margin-left: 24px;
+  }
+}

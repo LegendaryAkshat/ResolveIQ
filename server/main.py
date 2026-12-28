@@ -10,7 +10,20 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import assistant, auth, communication, demo, operations, resolutions, sourcing, store, vision
+from . import (
+    assistant,
+    auth,
+    communication,
+    demo,
+    operations,
+    photos,
+    report,
+    resolutions,
+    review,
+    sourcing,
+    store,
+    vision,
+)
 from .accounts import Accounts, load_accounts
 from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
 from .database import Database, begin_snapshot
@@ -44,6 +57,19 @@ def read_upload(upload: UploadFile) -> bytes:
     return data
 
 
+def read_photos(uploads: list[UploadFile] | None) -> bytes | None:
+    if len(uploads or []) > photos.MAX_VIEWS:
+        raise ValueError("Choose up to three product photos.")
+    return photos.bundle([clean_image(read_upload(f)) for f in uploads or []])
+
+
+def view_at(raw: bytes, index: int) -> bytes:
+    images = photos.views(raw)
+    if not 0 <= index < len(images):
+        raise HTTPException(404, "Photo view not found.")
+    return images[index]
+
+
 def create_app(
     path: Database, *, seed: bool = True, accounts: Accounts | None = None, local_http: bool = False
 ) -> FastAPI:
@@ -62,6 +88,40 @@ def create_app(
     @app.get("/api/demo/{scenario}")
     def public_demo(scenario: demo.Scenario):
         return demo.walkthrough(scenario)
+
+    def download_pdf(content: bytes, name: str):
+        return Response(
+            content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}.pdf"',
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    @app.get("/api/demo/{scenario}/report")
+    def sample_pdf(scenario: demo.Scenario):
+        return download_pdf(demo.pdf(scenario), "ResolveIQ-" + scenario)
+
+    @workspace_api.get("/api/cases/{case_id}/report")
+    def case_pdf(case_id: int, version: int):
+        try:
+            with store.connection(path) as db:
+                begin_snapshot(db)
+                case = communication.load(db, case_id, version)
+                case["id"] = case_id
+                flags = review.flags_for(store.cases(db))[case_id]
+                image = db.execute("SELECT photo FROM cases WHERE id=?", (case_id,)).fetchone()[
+                    "photo"
+                ]
+            return download_pdf(
+                report.render(case, image, flags), f"ResolveIQ-{case_id}-v{version}"
+            )
+        except KeyError as exc:
+            raise HTTPException(404, "Case not found.") from exc
+        except store.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @workspace_api.get("/api/catalog/images/{key}")
     def catalog_image(key: str):
@@ -92,6 +152,7 @@ def create_app(
                     if not case["finding"].get("report") and case["product"] in CATALOG:
                         case["finding"]["report"] = saved_report(case)
                 result["operations"] = operations.snapshot(cases, store.now())
+                result["operations"]["flags"] = review.flags_for(cases)
             return result
 
     @workspace_api.post("/api/knowledge")
@@ -136,7 +197,7 @@ def create_app(
             Literal["catalog", "restocked", "service", "unit", "empty"], Form()
         ] = "catalog",
         invoice: UploadFile | None = None,
-        photo: UploadFile | None = None,
+        photo: list[UploadFile] | None = None,
     ) -> TestResult:
         """Run the real checks with catalogue stock, no writes and no external draft calls."""
         response.headers["Cache-Control"] = "no-store"
@@ -145,7 +206,7 @@ def create_app(
             bill = Invoice()
             if invoice:
                 bill, _, _ = read_invoice(read_upload(invoice), invoice.filename or "")
-            image = clean_image(read_upload(photo)) if photo else None
+            image = read_photos(photo)
         except ValidationError as exc:
             raise HTTPException(422, "Check the order ID, product and complaint.") from exc
         except ValueError as exc:
@@ -171,12 +232,12 @@ def create_app(
         complaint: Annotated[str, Form()],
         example: Annotated[bool, Form()] = False,
         invoice: UploadFile | None = None,
-        photo: UploadFile | None = None,
+        photo: list[UploadFile] | None = None,
     ):
         try:
             claim = Claim(customer=customer, order=order, product=product, complaint=complaint)
             document = (read_upload(invoice), invoice.filename or "") if invoice else None
-            image = clean_image(read_upload(photo)) if photo else None
+            image = read_photos(photo)
             with store.connection(path) as db:
                 return store.create_case(db, claim, document, image, example=example)
         except ValidationError as exc:
@@ -189,11 +250,11 @@ def create_app(
         case_id: int,
         version: Annotated[int, Form(ge=1)],
         invoice: UploadFile | None = None,
-        photo: UploadFile | None = None,
+        photo: list[UploadFile] | None = None,
     ):
         try:
             document = (read_upload(invoice), invoice.filename or "") if invoice else None
-            image = clean_image(read_upload(photo)) if photo else None
+            image = read_photos(photo)
             with store.connection(path) as db:
                 return store.add_evidence(db, case_id, version, document, image)
         except KeyError as exc:
@@ -234,7 +295,13 @@ def create_app(
                 begin_snapshot(db)
                 case = communication.load(db, case_id, request.version)
                 stock = store.inventory(db)
-            return assistant.answer(case_id, case, request.question, stock, store.now())
+                now = store.now()
+                totals = (
+                    review.monthly_costs(store.cases(db), now)
+                    if "month" in request.question.casefold()
+                    else None
+                )
+            return assistant.answer(case_id, case, request.question, stock, now, totals=totals)
         except KeyError as exc:
             raise HTTPException(404, "Case not found.") from exc
         except store.Conflict as exc:
@@ -291,7 +358,7 @@ def create_app(
             raise HTTPException(422, str(exc)) from exc
 
     @workspace_api.get("/api/cases/{case_id}/photos/{version}")
-    def previous_photo(case_id: int, version: int):
+    def previous_photo(case_id: int, version: int, view: int = 0):
         with store.connection(path) as db:
             row = db.execute(
                 "SELECT photo FROM previous_photos WHERE case_id=? AND version=?",
@@ -300,13 +367,13 @@ def create_app(
         if not row:
             raise HTTPException(404, "Previous photo not found.")
         return Response(
-            row["photo"],
+            view_at(row["photo"], view),
             media_type="image/jpeg",
             headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
         )
 
     @workspace_api.get("/api/cases/{case_id}/files/{kind}")
-    def attachment(case_id: int, kind: str):
+    def attachment(case_id: int, kind: str, view: int = 0):
         if kind not in {"photo", "invoice"}:
             raise HTTPException(404, "Attachment not found.")
         with store.connection(path) as db:
@@ -320,7 +387,7 @@ def create_app(
         if kind == "invoice":
             headers["Content-Disposition"] = f'attachment; filename="invoice-{case_id}.{suffix}"'
         return Response(
-            row[kind],
+            view_at(row[kind], view) if kind == "photo" else row[kind],
             headers=headers,
             media_type="image/jpeg" if kind == "photo" else "application/octet-stream",
         )

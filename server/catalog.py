@@ -1,4 +1,4 @@
-"""Fictional retailer terms. Prices are in whole INR, including delivery."""
+"""Fictional retailer terms. Catalog item estimates are in whole INR."""
 
 from dataclasses import dataclass
 
