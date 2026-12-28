@@ -67,9 +67,11 @@ type Sample = {
 export default function Walkthrough({
   samples,
   signedIn,
+  onLive,
 }: {
   samples?: Record<Scenario, Sample>;
   signedIn?: boolean;
+  onLive?: () => void;
 }) {
   const [scenario, setScenario] = useState<Scenario>("repair");
   const [attempt, setAttempt] = useState(0);
@@ -77,13 +79,10 @@ export default function Walkthrough({
     <main className="walk">
       <header>
         <Brand />
-        {samples ? (
-          <a
-            className="secondary"
-            href="https://github.com/LegendaryAkshat/ResolveIQ"
-          >
-            View on GitHub <ArrowUpRight />
-          </a>
+        {onLive ? (
+          <button className="secondary" onClick={onLive}>
+            Investigate files <ArrowUpRight />
+          </button>
         ) : (
           <a className="secondary" href="#">
             <ArrowLeft /> {signedIn ? "Workspace" : "Sign in"}

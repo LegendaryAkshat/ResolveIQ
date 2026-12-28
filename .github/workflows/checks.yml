@@ -73,6 +73,9 @@ jobs:
         run: |
           docker run --network none --name samples resolveiq:test python -m server.export_demo /tmp/demo
           docker cp samples:/tmp/demo/. web/demo/
+          mkdir -p .models
+          docker cp samples:/app/.models/. .models/
+          uv run --frozen --group demo python -m server.browser_model web/demo
           cd web
           npm run build:demo
           npx playwright test --config demo/playwright.config.ts

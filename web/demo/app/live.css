@@ -1,0 +1,182 @@
+.live-form,
+.live .live-intro,
+.live .live-guide {
+  align-self: start;
+}
+.live fieldset,
+.live fieldset label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.live fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 15px;
+}
+.live fieldset label {
+  font-weight: 550;
+  font-size: 13px;
+}
+.live fieldset input:not([type="file"], [type="checkbox"]),
+.live fieldset select,
+.live fieldset textarea {
+  width: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  border: 1px solid #d7dbea;
+  padding: 10px;
+  background: white;
+  font-weight: 400;
+  font-size: 14px;
+}
+.live fieldset textarea {
+  resize: vertical;
+}
+.live fieldset .live-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-check input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.live-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.live .attachment {
+  min-width: 0;
+  position: relative;
+  background: #f8f7ff;
+  border-radius: 12px;
+  border: 1px dashed #bab0ed;
+  color: var(--accent);
+}
+.live .attachment:hover {
+  background: var(--soft);
+}
+.live .attachment:focus-within {
+  outline: 2px solid #afa2ff;
+}
+.live .attachment label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 17px 12px;
+  min-height: 82px;
+  cursor: pointer;
+}
+.live .attachment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.live .attachment label span {
+  min-width: 0;
+  color: var(--ink);
+}
+.live .attachment label small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+  font-weight: 400;
+}
+.live .attachment button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 5px;
+}
+.live .attachment button svg {
+  width: 15px;
+  height: 15px;
+}
+.live .live-link {
+  color: var(--accent);
+  justify-self: start;
+  font-size: 13px;
+}
+.live .live-link:hover {
+  text-decoration: underline;
+}
+.live-status {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+.live-error {
+  color: #a03222;
+  background: #fff4ef;
+  padding: 12px;
+  border-radius: 8px;
+}
+.live-output:focus {
+  outline: none;
+}
+.live-output {
+  scroll-margin-top: 20px;
+}
+.live .live-evidence dd {
+  overflow-wrap: anywhere;
+  max-width: 185px;
+}
+.live .live-evidence dl {
+  grid-template-columns: 1fr minmax(0, 1.2fr);
+}
+.live .live-evidence dd {
+  justify-self: end;
+}
+.live .live-evidence summary {
+  cursor: pointer;
+}
+.live .live-evidence h3:not(:first-child) {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.live .tour-verdict .line small:last-child {
+  letter-spacing: 0;
+  font-weight: 500;
+  color: var(--muted);
+}
+.live footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 22px 0;
+}
+.live footer a {
+  color: var(--accent);
+}
+@media (max-width: 520px) {
+  .live-pair {
+    gap: 8px;
+  }
+  .live .attachment label {
+    display: grid;
+    gap: 6px;
+    padding: 11px;
+  }
+  .live fieldset input:not([type="file"], [type="checkbox"]),
+  .live fieldset select,
+  .live fieldset textarea {
+    font-size: 16px;
+  }
+  .walk.live header .secondary {
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .live .live-evidence dd {
+    max-width: 135px;
+  }
+}

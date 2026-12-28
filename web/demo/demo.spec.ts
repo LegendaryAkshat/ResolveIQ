@@ -17,6 +17,7 @@ test("all four investigations and reports work without a backend", async ({
     return route.abort();
   });
   await page.goto("./");
+  await page.getByRole("button", { name: "Guided examples" }).click();
   await expect(page.getByText(/Recorded results/)).toBeVisible();
   await expect(page.getByRole("img")).toHaveCount(2);
   for (const image of await page.getByRole("img").all()) {
@@ -61,6 +62,7 @@ test("mobile review and evidence still work after disconnecting", async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("./");
+  await page.getByRole("button", { name: "Guided examples" }).click();
   await page.getByRole("button", { name: "Start timed review" }).click();
   await context.setOffline(true);
   await page.getByRole("button", { name: "Replace one part" }).click();

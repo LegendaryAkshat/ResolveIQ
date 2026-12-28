@@ -1,0 +1,202 @@
+import type { Worker as OcrWorker } from "tesseract.js";
+import type { PhotoResult } from "./decision";
+
+export const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+export const maxBytes = 4 * 1024 * 1024;
+type Progress = (text: string) => void;
+
+async function bitmap(file: File) {
+  const image = await createImageBitmap(file).catch(() => null);
+  if (!image) throw new Error("Use a readable JPEG, PNG or WebP image.");
+  if (
+    image.width * image.height > 16_000_000 ||
+    Math.min(image.width, image.height) < 64
+  ) {
+    image.close();
+    throw new Error(
+      "Use images at least 64 pixels per side and up to 16 megapixels.",
+    );
+  }
+  return image;
+}
+
+function checkContrast(image: ImageBitmap) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(image, 0, 0, 128, 128);
+  const data = ctx.getImageData(0, 0, 128, 128).data;
+  let sum = 0,
+    squares = 0,
+    edge = 0;
+  const gray = new Float32Array(128 * 128);
+  for (let i = 0; i < gray.length; i++) {
+    const value =
+      0.299 * data[4 * i] + 0.587 * data[4 * i + 1] + 0.114 * data[4 * i + 2];
+    sum += value;
+    squares += value * value;
+    if (i % 128) edge = Math.max(edge, Math.abs(value - gray[i - 1]));
+    if (i >= 128) edge = Math.max(edge, Math.abs(value - gray[i - 128]));
+    gray[i] = value;
+  }
+  if (squares / gray.length - (sum / gray.length) ** 2 < 25 || edge < 9) {
+    image.close();
+    throw new Error(
+      "Too little detail in the photo. Use a sharper, well-lit view.",
+    );
+  }
+}
+
+export async function inspect(
+  file: File,
+  category: string,
+  progress: Progress,
+  signal: AbortSignal,
+) {
+  const image = await bitmap(file);
+  checkContrast(image);
+  signal.throwIfAborted();
+  const worker = new Worker("./runtime/vision-worker.mjs", { type: "module" });
+  try {
+    return await new Promise<PhotoResult>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+      worker.onmessage = ({ data }) => {
+        if (data.progress) progress(data.progress);
+        else if (data.error) reject(new Error(data.error));
+        else resolve(data.result);
+      };
+      worker.onerror = () =>
+        reject(
+          new Error(
+            "Photo analysis couldn’t start. Try again in a modern browser with WebAssembly.",
+          ),
+        );
+      worker.postMessage({ image, category }, [image]);
+    });
+  } finally {
+    worker.terminate();
+  }
+}
+
+export function scanInvoice(
+  file: File,
+  progress: Progress,
+  signal: AbortSignal,
+) {
+  return Promise.race([
+    readDocument(file, progress, signal),
+    new Promise<never>((_, reject) =>
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      }),
+    ),
+  ]);
+}
+
+async function readDocument(
+  file: File,
+  progress: Progress,
+  signal: AbortSignal,
+) {
+  progress("Reading your invoice…");
+  const runtime = new URL("./runtime/", location.href).href;
+  let worker: OcrWorker | undefined;
+  async function recognize(canvas: HTMLCanvasElement) {
+    signal.throwIfAborted();
+    progress("Reading the printed text on this device…");
+    if (!worker) {
+      const { createWorker } = await import("tesseract.js");
+      worker = await createWorker("eng", 1, {
+        workerPath: runtime + "worker.min.js",
+        corePath: runtime,
+        langPath: runtime,
+        workerBlobURL: false,
+        cacheMethod: "none",
+        errorHandler: () => progress("Couldn’t read the printed invoice."),
+      });
+      signal.throwIfAborted();
+      signal.addEventListener("abort", () => void worker?.terminate(), {
+        once: true,
+      });
+    }
+    const { data } = await worker.recognize(canvas);
+    return data.text;
+  }
+  try {
+    if (file.type === "text/plain" || /\.txt$/i.test(file.name)) {
+      const text = await file.text();
+      if (text.includes("\0") || text.length > 60_000)
+        throw new Error("Use a short plain-text invoice.");
+      return { text, method: "Text" };
+    }
+    if (imageTypes.includes(file.type)) {
+      const image = await bitmap(file);
+      const scale = Math.min(2, 2000 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width * scale;
+      canvas.height = image.height * scale;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.close();
+      return { text: await recognize(canvas), method: "English OCR" };
+    }
+    const pdf = await import("pdfjs-dist");
+    pdf.GlobalWorkerOptions.workerSrc = runtime + "pdf.worker.min.mjs";
+    const task = pdf.getDocument({
+      data: await file.arrayBuffer(),
+      maxImageSize: 16_000_000,
+      stopAtErrors: true,
+      useWorkerFetch: false,
+      useWasm: false,
+      enableXfa: false,
+      disableWorkerRendering: true,
+    });
+    signal.addEventListener("abort", () => void task.destroy(), { once: true });
+    try {
+      const doc = await task.promise;
+      if (doc.numPages > 3)
+        throw new Error("Choose an invoice with at most 3 pages.");
+      const pages = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        signal.throwIfAborted();
+        const page = await doc.getPage(n);
+        const { items } = await page.getTextContent();
+        const text = items
+          .map((item) =>
+            "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
+          )
+          .join("");
+        if (text.trim()) pages.push(text);
+        else {
+          const base = page.getViewport({ scale: 1 });
+          const scale = Math.min(3, 2000 / Math.max(base.width, base.height));
+          const viewport = page.getViewport({ scale });
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await page.render({ canvas, viewport }).promise;
+          pages.push(await recognize(canvas));
+        }
+        page.cleanup();
+      }
+      return {
+        text: pages.join("\n"),
+        method: worker ? "PDF + English OCR" : "PDF text",
+      };
+    } finally {
+      await task.destroy();
+    }
+  } catch (error) {
+    if (error instanceof Error && /^(Use |Choose )/.test(error.message))
+      throw error;
+    throw new Error(
+      "Couldn’t read the invoice. Try an unlocked PDF, a clearer image or a text file.",
+    );
+  } finally {
+    await worker?.terminate();
+  }
+}

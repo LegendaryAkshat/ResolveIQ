@@ -2,7 +2,15 @@
 
 Share the [public walkthrough](https://legendaryakshat.github.io/ResolveIQ/) for presentations. GitHub Pages serves the walkthrough, photos and reports independently of the [Render workspace](https://resolveiq-cuqw.onrender.com/). The workspace serves the web build and API together. Its sign-in page, sample assets, fixed demo endpoints, session endpoints and database health check are public. Keep the workspace limited to fictional data. All three roles can read every case and its evidence.
 
-## Public walkthrough
+## Public investigations
+
+The default page runs on the visitor's device. The [model exporter](../server/browser_model.py) extracts the image encoder from the pinned CLIP model, encodes the fixed prompts and catalog photos, and exports the defect classifier and fictional policy data. The [browser worker](../web/demo/vision-worker.mjs) runs two image passes with ONNX Runtime Web. PDF.js extracts PDF text. Tesseract.js handles printed English invoices and PDF pages without text. All runtime assets come from this site. The app sends no evidence to an API, stores no case and requires no API key.
+
+The first photo check loads roughly 89 MB of weights and 15 MB of WebAssembly. OCR loads separately. Use a recent browser with WebAssembly SIMD and OffscreenCanvas. Processing time and available memory vary. [GitHub Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) apply, including a soft monthly bandwidth limit of 100 GB. This is a public hackathon demonstration.
+
+The [browser rules](../web/demo/app/decision.ts) check the selected product and component, invoice fields, date window, visual evidence and fictional stock. They use a subset of the workspace checks. OCR can misread a value, a close-up may obscure the product and a text description may be ambiguous. Review the evidence before acting. Custom uploads do not run the Python workflow or create PDF reports. The signed-in workspace handles those tasks.
+
+### Guided examples
 
 GitHub Actions runs the [exporter](../server/export_demo.py) in a fresh container with networking disabled and no database credentials. It runs the same four fictional cases as the public API and renders each PDF. Next.js includes the recorded evidence in the page. Choices, simulated approvals and timings stay in the browser. Opening the walkthrough never wakes Render. The original Render link can still [sleep after 15 idle minutes](https://render.com/docs/free#spinning-down-on-idle).
 
@@ -12,6 +20,7 @@ After the [local setup](../README.md#run-locally), build and test the same site 
 
 ```sh
 uv run python -m server.export_demo web/demo
+uv run --group demo python -m server.browser_model web/demo
 cd web
 npm run build:demo
 npx playwright test --config demo/playwright.config.ts

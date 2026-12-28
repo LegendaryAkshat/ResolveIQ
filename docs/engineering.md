@@ -113,4 +113,4 @@ For exact payload shapes see [models.py](../server/models.py) and [routes](../se
 
 ## Rehearsal
 
-Start with [the chair](https://legendaryakshat.github.io/ResolveIQ/). Open a reference, review the estimated price difference and download the PDF. Select the invoice conflict, missing image and out-of-stock example in turn. In the shortage example, compare the reply before and after simulated approval. All examples are fictional. See [the test results](day9-evaluation.md) for known limits.
+Open [the demo](https://legendaryakshat.github.io/ResolveIQ/) and choose **Guided examples**. Open a reference, review the estimated price difference and download the PDF. Select the invoice conflict, missing image and out-of-stock example in turn. In the shortage example, compare the reply before and after simulated approval. All examples are fictional. See [the test results](day9-evaluation.md) for known limits.
