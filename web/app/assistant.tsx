@@ -23,6 +23,8 @@ export function CaseAssistant({ item }: { item: Case }) {
     "What is in stock?",
     "When did we last contact the customer?",
     "What should I say?",
+    "What would change this decision?",
+    "How much could we save?",
   ];
   async function ask(value: string) {
     const prompt = value.trim();
@@ -75,7 +77,7 @@ export function CaseAssistant({ item }: { item: Case }) {
                   {caseNumber(item.id)} · {item.finding.title}
                 </strong>
                 <small>
-                  {item.order} · {item.status} · Read only
+                  {item.order} · {item.status} · Read only · Local evidence
                 </small>
               </div>
             </div>

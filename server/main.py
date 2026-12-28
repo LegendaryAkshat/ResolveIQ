@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from . import assistant, auth, communication, operations, resolutions, sourcing, store, vision
+from . import assistant, auth, communication, demo, operations, resolutions, sourcing, store, vision
 from .accounts import Accounts, load_accounts
 from .catalog import CATALOG, POLICIES, PRODUCTS, SUBSTITUTES, service_stock
 from .database import Database, begin_snapshot
@@ -58,6 +58,10 @@ def create_app(
     )
     auth.install(app, path, local_http=local_http)
     workspace_api = APIRouter(dependencies=[Depends(auth.authorize)])
+
+    @app.get("/api/demo/{scenario}")
+    def public_demo(scenario: demo.Scenario):
+        return demo.walkthrough(scenario)
 
     @workspace_api.get("/api/catalog/images/{key}")
     def catalog_image(key: str):

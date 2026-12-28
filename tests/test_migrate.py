@@ -4,6 +4,7 @@ import sqlite3
 import pytest
 
 from server import store
+from server.backup import backup
 from server.migrate import TABLES, migrate
 from tests import test_api as claims
 from tests.client import TestClient, create_app
@@ -45,6 +46,32 @@ def test_import_preserves_rows_files_and_next_id_without_sessions(source):
             assert claims.create(app, "MIG-002")["id"] == 2
             assert app.get("/api/cases/1/photos/1").content == b"archived\x00"
     assert source.read_bytes() == original
+
+
+def test_postgres_backup_round_trip(source, tmp_path):
+    archive = tmp_path / "snapshot.sqlite3"
+    with isolated_postgres() as live, isolated_postgres() as restored:
+        expected = migrate(source, live)
+        with store.connection(live) as db:
+            db.execute("INSERT INTO sessions VALUES('test','agent','stamp',9999999999)")
+            db.execute("INSERT INTO login_attempts VALUES('agent',1,1)")
+        assert backup(live, archive) == expected
+        with pytest.raises(FileExistsError):
+            backup(live, archive)
+        assert migrate(archive, restored) == expected
+        with (
+            store.connection(live) as before,
+            store.connection(restored) as after,
+            store.connection(archive) as saved,
+        ):
+            for name, columns in TABLES.items():
+                query = f"SELECT {columns} FROM {name} ORDER BY 1,2"
+                assert list(before.execute(query)) == list(after.execute(query))
+            for table in ("sessions", "login_attempts"):
+                assert not saved.execute(f"SELECT * FROM {table}").fetchone()
+                assert not after.execute(f"SELECT * FROM {table}").fetchone()
+        with pytest.raises(ValueError):
+            migrate(archive, live)
 
 
 def test_incomplete_archive_rolls_back_entire_import(source):

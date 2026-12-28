@@ -166,13 +166,15 @@ def compose(case: dict, request: ComposeRequest, stock: dict[str, int], now: dat
         message = "Thank you for your patience. " + message
     intro = "Following up on" if follow else "Update on"
     subject = f"{intro} order {case['order']}"
+    product = CATALOG.get(case["product"])
+    context = f" for your {product.name}" if product and request.tone != "Concise" else ""
     if request.channel == "Chat":
-        text = f"{greeting} {'following up' if follow else 'a quick update'} on order {case['order']}. {message}"
+        text = f"{greeting} {'following up' if follow else 'a quick update'} on order {case['order']}{context}. {message}"
     elif request.tone == "Concise":
         text = f"{greeting}\n\n{message}"
     else:
         sign = "Kind regards" if request.tone == "Formal" else "Thanks"
-        text = f"{greeting}\n\n{message}\n\n{sign},\nCustomer Support"
+        text = f"{greeting}\n\n{intro} order {case['order']}{context}. {message}\n\n{sign},\nCustomer Support"
     return {
         "subject": subject if request.channel == "Email" else None,
         "text": text,

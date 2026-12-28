@@ -5,6 +5,7 @@ import "./operations.css";
 import "./investigation.css";
 import "./communication.css";
 import "./session.css";
+import "./walkthrough.css";
 
 export const metadata: Metadata = {
   title: "ResolveIQ · After-sales workspace",

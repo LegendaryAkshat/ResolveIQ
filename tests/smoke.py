@@ -69,6 +69,19 @@ def smoke(base: str, username: str, password: str, expected: int) -> None:
                 raise RuntimeError("Database health check failed")
             sleep(1)
         assert "ResolveIQ" in client.get("/").raise_for_status().text
+        for mode, route in (
+            ("repair", "replace"),
+            ("shortage", "refer"),
+            ("conflict", "refer"),
+            ("no-photo", "request"),
+        ):
+            preview = client.get(f"/api/demo/{mode}").raise_for_status().json()
+            assert preview["finding"]["outcome"] == route
+            if mode != "no-photo":
+                assert preview["photo"]["signal"] == "break"
+            assert ("manager" in preview["drafts"]) == (mode == "shortage")
+        assert "resolveiq_session" not in client.cookies
+        print("Four isolated walkthroughs passed before sign-in.")
         assert client.get("/api/workspace").status_code == 401
         result = client.post("/api/auth/login", json={"username": username, "password": password})
         assert result.raise_for_status().json() == {"username": username, "role": "agent"}

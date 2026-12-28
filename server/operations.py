@@ -6,8 +6,16 @@ from datetime import datetime, timedelta, timezone
 from .catalog import CATALOG
 
 IST = timezone(timedelta(hours=5, minutes=30))
+BODY_PART = (
+    r"(?:hand|finger|thumb|palm|foot|feet|toe|arm|leg|wrist|skin|face|head|knee|ankle|eye)s?"
+)
+INJURY = r"(?:cut|sliced|pinched|punctured|crushed)"
 SAFETY = re.compile(
-    r"\b(injur\w*|hurt|collapsed|unsafe|fire|burn\w*|dangerous|fell|bleeding)\b", re.I
+    r"\b(?:injur\w*|hurt|collapsed|unsafe|fire|burn\w*|dangerous|fell|bleeding|bled|"
+    r"laceration|electric shock|choking hazard|"
+    rf"{INJURY}\s+(?:me|(?:[\w’']+\s+){{0,2}}{BODY_PART})|"
+    rf"{BODY_PART}\s+(?:(?:was|were|got|is)\s+)?{INJURY})\b",
+    re.I,
 )
 TERMINAL = {"Replacement approved", "Manager approved replacement", "Closed after review"}
 

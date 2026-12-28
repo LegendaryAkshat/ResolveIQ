@@ -104,6 +104,53 @@ def answer(case_id: int, case: dict, question: str, stock: dict[str, int], now: 
             draft["text"],
             "Decision",
         )
+    if re.search(
+        r"what (?:would|could|will) change|what.s (?:missing|holding)|what do (?:you|we) need", text
+    ):
+        if status in {"Approved", "Closed"}:
+            return result(
+                "Decision review",
+                "The decision is complete. A new investigation would need a separate review.",
+                "Decision",
+            )
+        if case.get("contact", {}).get("pending"):
+            detail = "Review the new customer reply first. It can change the proposed resolution."
+        elif status in {"Sourcing", "Manager review"}:
+            detail = service["next"]
+        elif status == "In review" and not stock.get(finding["part"], 0):
+            detail = (
+                "The original part is now out of stock. Recheck the plan before making an offer."
+            )
+        elif status == "In review" and finding["outcome"] == "replace":
+            detail = (
+                "A different order, conflicting photo or a stock change can stop this replacement. "
+                "Check the part and quantity before approving."
+            )
+        elif finding.get("options"):
+            detail = "If the original is restocked, recheck the plan. A substitute needs manager approval."
+        else:
+            detail = " ".join(finding["reasons"]) + " " + service["next"]
+        return result("Decision review", detail, "Invoice", "Photo", "Inventory", "Decision")
+    if re.search(r"how much.*(?:save|cheaper)|difference in (?:price|cost)", text):
+        product = CATALOG.get(case["product"])
+        if status == "Approved":
+            return result("Inventory", inventory_answer(case, stock), "Inventory", "Decision")
+        if product and status == "In review" and not case.get("contact", {}).get("pending"):
+            part = next((p for p in product.parts if p.sku == finding["part"]), None)
+            if part and stock.get(part.sku, 0) > 0:
+                return result(
+                    "Inventory",
+                    f"One {part.name.lower()} costs ₹{part.cost:,} versus ₹{product.replacement_cost:,} for the whole product. The estimated difference is ₹{product.replacement_cost - part.cost:,} before approval.",
+                    "Component",
+                    "Inventory",
+                    "Decision",
+                )
+        return result(
+            "Inventory",
+            "There is no confirmed replacement to count yet. Compare the available options before estimating savings.",
+            "Inventory",
+            "Decision",
+        )
     if "§" in text and case["product"] in CATALOG:
         matches, _ = retrieve(question, case["product"])
         if not matches:
@@ -213,7 +260,7 @@ def answer(case_id: int, case: dict, question: str, stock: dict[str, int], now: 
             return result(topic, " ".join(problems), "Invoice", "Photo", "Decision")
         return result(
             topic,
-            " ".join(c["detail"] for c in finding["checks"]),
+            ". ".join(c["detail"].rstrip(".") for c in finding["checks"]) + ".",
             "Component",
             "Coverage",
             "Invoice",

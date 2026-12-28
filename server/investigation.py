@@ -338,6 +338,8 @@ def plan(state: State) -> dict:
     checks = [receipt, component]
     photo_request = None
     refer, request = list(state["conflicts"]), []
+    if SAFETY.search(claim.complaint):
+        refer.append("A safety concern requires priority human review.")
     if not component.passed:
         refer.append("A specialist needs to confirm the issue, part and quantity.")
     if not receipt.passed and not state["invoice_conflicts"]:

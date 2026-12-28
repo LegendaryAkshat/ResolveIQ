@@ -41,6 +41,13 @@ Use a PostgreSQL URL in `DATABASE_URL`. With no URL, a local process uses the SQ
 
 The importer opens the source read-only and copies the rows inside one PostgreSQL transaction. A failed import rolls back. Session data stays behind. To return to the original SQLite snapshot before taking new writes, stop the app, unset the URL and point `RESOLVEIQ_DB` at the source. Later PostgreSQL edits require a separate reconciliation.
 
+### Back up and rehearse a restore
+
+1. Supply the PostgreSQL source through `DATABASE_URL` in a private shell. Choose a new file in an access-controlled directory outside the public web root. Run `uv run python -m server.backup data/rehearsal.sqlite3`. The tool reads a consistent snapshot, checks all five table counts and SQLite integrity, and refuses to overwrite a file.
+2. Treat the archive as sensitive. It includes claim text, evidence, inventory, reservations and receipts. Sessions, login attempts and account configuration are excluded. Encrypt the archive before moving it off the machine.
+3. In a **separate shell**, point `DATABASE_URL` at a disposable empty PostgreSQL database. Verify the destination before running `uv run python -m server.migrate data/rehearsal.sqlite3`. Compare the counts and inspect a restored case, attachment and stock reservation in isolation.
+4. Keep the live service on the original database during a rehearsal. For real recovery, stop writes and reconcile changes since the snapshot before switching. A snapshot alone cannot recover later transactions.
+
 ## Hosted demo on Render and Neon
 
 The [Blueprint](../render.yaml) creates one free Docker web service in Singapore. The database is independent of Render's filesystem. This setup uses [Neon's Free plan](https://neon.com/pricing) to avoid the 30-day expiration of a [free Render database](https://render.com/docs/free). Both services can sleep when idle. Open the demo before a presentation and allow time for startup.

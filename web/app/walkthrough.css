@@ -1,0 +1,356 @@
+.tour-entry,
+.tour-entry span {
+  display: flex;
+}
+.tour-entry {
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  color: white;
+  background: linear-gradient(115deg, #382282, #694bdc);
+  box-shadow: 0 7px 22px #46359222;
+  text-decoration: none;
+}
+.tour-entry:hover {
+  background: #4c36b0;
+}
+.tour-entry span {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.tour-entry strong {
+  font-size: 16px;
+}
+.sign-in .tour-entry small {
+  color: #eeeaff;
+  display: block;
+}
+.tour-entry svg:first-child {
+  width: 30px;
+  height: 30px;
+}
+.walk {
+  width: min(1100px, 94%);
+  margin: auto;
+  padding-bottom: 60px;
+}
+.walk header,
+.tour-intro,
+.walk nav,
+.walk nav button,
+.tour-intro span,
+.tour-proof summary,
+.impact h2,
+.trial-stats strong {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.walk header,
+.tour-intro {
+  justify-content: space-between;
+}
+.walk header {
+  height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.walk .brand {
+  margin: 0;
+}
+.tour-intro {
+  margin: 32px 0 24px;
+  flex-wrap: wrap;
+}
+.tour-intro h1 {
+  margin: 5px 0 9px;
+}
+.tour-intro small,
+.tour-verdict .line small {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.tour-intro span {
+  font-size: 13px;
+  color: var(--good);
+}
+.walk nav {
+  display: grid;
+  height: auto;
+  overflow: visible;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 16px;
+}
+.walk nav button,
+.tour-ask button {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 42px;
+}
+.walk nav button span {
+  text-align: center;
+  border-radius: 50%;
+  background: var(--wash);
+  width: 24px;
+  line-height: 24px;
+  flex-shrink: 0;
+}
+.walk nav button[aria-pressed="true"],
+.tour-ask button[aria-pressed="true"] {
+  color: #4f37c8;
+  background: #efebff;
+  border-color: #b9acf5;
+}
+.walk nav button[aria-pressed="true"] span {
+  color: white;
+  background: var(--accent);
+}
+.tour-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+}
+.tour-column {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.walk .panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(18px, 2.1vw, 28px);
+}
+.walk .tour-claim {
+  align-content: start;
+}
+.tour-claim blockquote {
+  margin: 6px 0 0;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+  font-weight: 550;
+}
+.tour-photos,
+.tour-cost,
+.impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tour-photos {
+  margin: 10px 0;
+}
+.tour-photos figure {
+  margin: 0;
+  position: relative;
+}
+.tour-photos img,
+.tour-photos figure span {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.18;
+  object-fit: cover;
+  border-radius: 11px;
+  background: #eef0f5;
+  color: var(--muted);
+}
+.tour-photos figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  color: white;
+  background: #1d2035d9;
+  font-size: 11px;
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.tour-claim dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px;
+  font-size: 13px;
+}
+.tour-claim dt {
+  color: var(--muted);
+}
+.tour-claim dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+.walk details {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.walk details p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.walk summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.walk .tour-decision {
+  padding: clamp(23px, 4vw, 52px);
+  gap: 17px;
+}
+.tour-icon {
+  display: grid;
+  place-content: center;
+  background: var(--soft);
+  color: var(--accent);
+  border-radius: 16px;
+  width: 58px;
+  height: 58px;
+}
+.tour-icon svg {
+  width: 30px;
+  height: 30px;
+}
+.tour-decision h2,
+.tour-verdict h2 {
+  font-size: 25px;
+}
+.walk .primary,
+.tour-decision .secondary {
+  min-height: 46px;
+}
+.tour-result {
+  background: #e9e4ff;
+  color: #3c2e83;
+  padding: 16px 20px;
+  border-radius: 12px;
+}
+.tour-proof summary svg {
+  color: var(--good);
+}
+.tour-proof summary .lucide-triangle-alert {
+  color: #bb6507;
+}
+.tour-proof summary small {
+  margin-left: auto;
+}
+.tour-proof summary::after {
+  content: "+";
+  color: var(--accent);
+}
+.tour-proof details[open] summary::after {
+  content: "−";
+}
+.tour-draft p,
+.tour-cost {
+  padding: 16px;
+  background: var(--wash);
+  border-radius: 10px;
+}
+.tour-cost,
+.impact-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.tour-cost strong,
+.impact-grid strong {
+  display: block;
+  font-size: clamp(18px, 1.65vw, 23px);
+  letter-spacing: -0.04em;
+}
+.tour-cost div:last-child strong {
+  color: var(--good);
+}
+.tour-ask > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tour-ask button[aria-pressed] {
+  font-size: 12px;
+  min-height: 34px;
+}
+.impact .line {
+  flex-wrap: wrap;
+}
+.impact a,
+.trial-stats button {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.impact-grid {
+  margin: 18px 0;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  gap: 22px;
+}
+.impact-grid p,
+.trial-stats p {
+  font-size: 13px;
+}
+.impact-grid strong {
+  margin: 5px 0;
+}
+.cost-track {
+  height: 7px;
+  background: #e9e6f8;
+  overflow: hidden;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.cost-track span {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+}
+.trial-stats {
+  display: grid;
+  gap: 6px;
+}
+.trial-stats button {
+  justify-self: start;
+}
+@media (max-width: 800px) {
+  .walk nav {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .walk nav button {
+    font-size: 13px;
+    gap: 6px;
+    white-space: normal;
+    padding: 8px;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .tour-grid,
+  .impact-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .walk header {
+    height: 68px;
+  }
+  .tour-intro {
+    margin: 22px 0;
+  }
+  .tour-intro h1 {
+    font-size: 26px;
+  }
+  .tour-cost {
+    padding: 10px;
+    gap: 8px;
+  }
+  .tour-cost small {
+    font-size: 11px;
+  }
+  .tour-cost strong {
+    font-size: 16px;
+  }
+  .walk header .secondary {
+    padding: 0 11px;
+  }
+}

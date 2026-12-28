@@ -16,6 +16,7 @@ import {
 } from "./data";
 import { byPriority, deadline, elapsed, ist } from "./service";
 import { Badge } from "./shared";
+import { Impact } from "./impact";
 
 const filters = [
   "Open cases",
@@ -194,6 +195,7 @@ export function Insights({
           </small>
         </section>
       </div>
+      <Impact cases={cases} data={data} />
       <div className="insight-charts">
         <section className="panel activity">
           <div className="line">

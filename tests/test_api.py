@@ -156,7 +156,7 @@ def test_hardware_approval_requires_clear_claim_and_proof(client, complaint, sec
     assert units() == initial - int(eligible)
 
 
-@pytest.mark.parametrize("change", ["none", "complaint", "date"])
+@pytest.mark.parametrize("change", ["none", "complaint", "date", "injury"])
 def test_approval_rechecks_older_recommendations(tmp_path, monkeypatch, change):
     monkeypatch.delenv("RESOLVEIQ_DRAFT_MODEL", raising=False)
     path = tmp_path / "previous.db"
@@ -167,6 +167,9 @@ def test_approval_rechecks_older_recommendations(tmp_path, monkeypatch, change):
             del record["checks_version"]
             if change == "complaint":
                 record["complaint"] = "No screws are missing."
+            if change == "injury":
+                record["checks_version"] = 5
+                record["complaint"] = "The assembly kit is missing. The edge cut my left hand."
             if change == "date":
                 proof = (
                     f"Order: ORD-042\nSKU: LYN-02\nDate: {record['created'][:10]}\nDate: 1/1/2020"

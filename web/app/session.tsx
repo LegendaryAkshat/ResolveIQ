@@ -1,9 +1,23 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { ArrowRight, LogOut, ShieldCheck, CirclePlay } from "lucide-react";
+import dynamic from "next/dynamic";
 import { api } from "./data";
 import { Dialog } from "./shared";
+
+const Walkthrough = dynamic(() => import("./walkthrough"));
+
+function watchHash(refresh: () => void) {
+  window.addEventListener("hashchange", refresh);
+  return () => window.removeEventListener("hashchange", refresh);
+}
 
 export type User = { username: string; role: "agent" | "manager" | "viewer" };
 
@@ -29,6 +43,11 @@ export function Session({ children }: { children: (user: User) => ReactNode }) {
   const [user, setUser] = useState<User | null>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const demo = useSyncExternalStore(
+    watchHash,
+    () => location.hash === "#demo",
+    () => false,
+  );
 
   useEffect(() => {
     let active = true;
@@ -77,6 +96,7 @@ export function Session({ children }: { children: (user: User) => ReactNode }) {
     }
   }
 
+  if (demo) return <Walkthrough brand={<Brand />} signedIn={!!user} />;
   if (user === undefined)
     return <div className="loading">Opening ResolveIQ…</div>;
   if (user) return children(user);
@@ -84,6 +104,14 @@ export function Session({ children }: { children: (user: User) => ReactNode }) {
     <main className="sign-in">
       <div className="sign-in-body">
         <Brand />
+        <a className="tour-entry" href="#demo">
+          <CirclePlay />
+          <span>
+            <strong>Try the interactive demo</strong>
+            <small>Investigate a cracked chair leg · No login</small>
+          </span>
+          <ArrowRight />
+        </a>
         <form className="panel" onSubmit={signIn}>
           <div>
             <h1>Sign in</h1>

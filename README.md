@@ -2,9 +2,20 @@
 
 A customer opens a box and finds a split in the front leg of a dining chair. Should the retailer collect the whole chair? ResolveIQ gives a support agent the invoice match, photo signal, compatible part, warranty clause and stock count in one place. The agent can approve a part, ask for evidence or escalate.
 
-![A furniture claim in the ResolveIQ review workspace](docs/inbox.png)
+**[Try the interactive demo](https://resolveiq-cuqw.onrender.com/#demo)** without a sign-in. The free service may take a minute to wake up. All four examples use fictional evidence and isolated stock. No action in the walkthrough changes a saved case or contacts a customer.
+
+1. Choose **Show investigation** and open a step to see its evidence and policy references.
+2. Switch to **Different invoice**. The order number is wrong, so the claim goes to a specialist.
+3. Try **No stock**. Send the compatible leg to the demo manager, simulate approval and compare the customer updates.
+4. Choose **Missing photo** to see what evidence the agent should request.
+
+![The public walkthrough compares a damaged chair leg with a whole chair](docs/walkthrough.png)
 
 The sample chair costs ₹6,490 to replace. The compatible leg costs ₹650. **₹5,840 is the estimated difference for this fictional order.** Actual savings would depend on shipping, labor and the outcome of the claim.
+
+In the [signed-in workspace](docs/inbox.png), [Insights](docs/impact.png) compares the estimated cost of approved parts with whole replacements. It excludes exchanges from potential returns avoided. The referral rate counts cases whose latest recommendation requires a specialist. All approvals need a human.
+
+**Start timed review** records a manual choice in the current tab. The first server run is timed separately. See the [240-claim evaluation and independent review sheet](docs/day8-evaluation.md) for the safety regression, scope and measurement limits.
 
 ## Run locally
 
@@ -165,9 +176,11 @@ The default response writer is a local template. To opt into generated wording, 
 ```sh
 uv run ruff check server tests training
 uv run ruff format --check server tests training
-uv run pytest -q
+uv run pytest -q -W error
+uv run python -m training.evaluate_claims
 cd web
 npm run lint
+npm run typecheck
 npm run build
 npx playwright install chromium
 npx playwright test
