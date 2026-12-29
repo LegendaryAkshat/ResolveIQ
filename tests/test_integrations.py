@@ -10,7 +10,7 @@ from server.database import connection
 from server.knowledge import guide_search
 from server.models import KnowledgeQuery
 from tests.postgres import isolated_postgres
-from training.trace_demo import FIELDS, trace_scenario
+from training.trace_demo import FIELDS, PROJECT, publish, trace_scenario
 
 
 def test_synthetic_trace_omits_case_data(monkeypatch):
@@ -20,12 +20,32 @@ def test_synthetic_trace_omits_case_data(monkeypatch):
     monkeypatch.setattr(RunTree, "post", no_upload)
     run = trace_scenario("no-photo")
     record = json.loads(run.model_dump_json(include=FIELDS))
+    assert record["dotted_order"].endswith(record["id"])
     assert record["inputs"] == {"scenario": "no-photo"}
     assert set(record["outputs"]) == {"outcome", "source_count", "conflict_count", "timings_ms"}
     assert record["outputs"]["timings_ms"]
     assert "ORD-" not in str(record)
     with pytest.raises(ValueError):
         trace_scenario("customer-case")
+
+
+def test_publish_uses_only_exported_fields_and_selected_profile():
+    from unittest.mock import patch
+
+    run = trace_scenario("no-photo")
+    run.extra["metadata"] = {"private": "do not export"}
+    with patch("training.trace_demo.Client", autospec=True) as client:
+        publish([run], "test-profile")
+    client.assert_called_once_with(
+        profile="test-profile",
+        prefer_profile_auth=True,
+        hide_metadata=True,
+        omit_traced_runtime_info=True,
+        auto_batch_tracing=False,
+    )
+    client.return_value.create_run.assert_called_once_with(
+        project_name=PROJECT, **run.model_dump(include=FIELDS)
+    )
 
 
 def test_search_keeps_customer_text_out_of_tracing(tmp_path, monkeypatch):

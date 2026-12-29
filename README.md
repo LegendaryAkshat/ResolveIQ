@@ -10,7 +10,7 @@ In the example, a leg costs **₹650** and a chair costs **₹6,490**. The ₹5,
 
 ## Try the same claim three ways
 
-Open the [public demo](https://legendaryakshat.github.io/ResolveIQ/) without signing in. **Run sample** analyzes the photo and invoice in your browser. To inspect or edit the inputs first, choose **Load sample files**.
+Open the [public demo](https://legendaryakshat.github.io/ResolveIQ/) or its [Vercel mirror](https://resolveiq-demo-mu.vercel.app/) without signing in. **Run sample** analyzes the photo and invoice in your browser. To inspect or edit the inputs first, choose **Load sample files**.
 
 | Try this | What to look for |
 | --- | --- |

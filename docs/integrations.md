@@ -34,10 +34,16 @@ uv run python -m training.trace_demo
 
 [The trace runner](../training/trace_demo.py) records four built-in scenarios with the LangSmith SDK. Inspect the local JSON Lines output in `data/demo-traces.jsonl` for route, source and conflict counts, and measured stage timings. A saved photo lookup is labeled separately. These are machine timings, not measured human effort.
 
-Publishing requires both `--publish` and a separately supplied `LANGSMITH_API_KEY`. Only use a project you control. The default command sends nothing. The workspace graph and guide tool disable automatic tracing around customer inputs. No hosted tracing credential is needed for the application or CI.
+Publishing is opt-in. With a signed-in LangSmith CLI profile, use the following command, substituting your own profile name. It sends just the fields in the local export to the private `resolveiq-synthetic` project. Each invocation generates four new runs.
+
+```sh
+uv run python -m training.trace_demo --publish --profile resolveiq
+```
+
+Alternatively, supply `LANGSMITH_API_KEY` through your secret manager and omit `--profile`. The default local command sends nothing. The workspace graph and guide tool disable automatic tracing around customer inputs. No hosted tracing credential is needed for the application or CI.
 
 ## Prepare the Vercel mirror
 
 Run `npm run package:vercel` from `web` after the standalone demo build. It prepares [Build Output API v3](https://vercel.com/docs/build-output-api/v3/configuration) files in `web/demo/out/mirror/.vercel/output` and enforces a 100 MB static upload budget. Only the public export is packaged. The linked Vercel project, if any, belongs in the `mirror` directory. Never link the repository root or deploy the data directory.
 
-With a linked personal project on the free plan, run `vercel deploy --prebuilt --prod` from `web/demo/out/mirror`. The root redirects to `/ResolveIQ/`. Ensure GitHub Pages serves the same build first. The video, optional review runtime binary and workspace entry use the canonical Pages origin. The core investigation runs on the mirror even if the workspace is asleep. No database, paid function, scheduled job or API key is required on the mirror. CI builds the mirror locally and publishes the public site to Pages. A packaged mirror alone does not establish a live Vercel deployment.
+The [live mirror](https://resolveiq-demo-mu.vercel.app/) uses the `resolveiq-demo` project. From `web/demo/out/mirror`, run `vercel deploy --prebuilt --prod --project resolveiq-demo` with the project owner’s personal Hobby team selected. The root redirects to `/ResolveIQ/`. Ensure GitHub Pages serves the same build first. The video, optional review runtime binary and workspace entry use the canonical Pages origin. The core investigation runs on the mirror even if the workspace is asleep. No database, paid function, scheduled job or API key is required on the mirror. CI builds the mirror and publishes the public site to Pages. Deploy the mirror separately when its files change.
