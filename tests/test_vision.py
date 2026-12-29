@@ -9,7 +9,7 @@ from server import vision
 from server.catalog import CATALOG
 from server.invoice import clean_image
 from server.models import Photo
-from training.evaluate_vision import FOLDERS, examples
+from training.evaluate_vision import FIXTURES, FOLDERS, examples
 from training.train_vision import fit, training_images
 
 SAMPLES = vision.PUBLIC / "inspection"
@@ -35,6 +35,17 @@ def test_benchmark_splits_are_distinct():
 def test_four_bay_tray(name, expected):
     with Image.open(SAMPLES / f"{name}.webp") as image:
         assert vision.empty_bay(image) == expected
+
+
+def test_scattered_fasteners_are_not_a_tray_with_a_vacancy():
+    occupied = (45, 120, 35)
+    gap = (14, 180, 10)
+    loose = (45, 120, 12)
+    assert vision.vacant_slot([occupied, gap, occupied, occupied])
+    assert not vision.vacant_slot([loose, gap, loose, occupied])
+    assert not vision.vacant_slot([occupied, gap, occupied])
+    with Image.open(FIXTURES / "208.webp") as image:
+        assert not vision.empty_bay(image)
 
 
 @pytest.fixture
@@ -262,6 +273,47 @@ def test_borderline_product_mismatch_needs_catalog_support(alternative, signal, 
     assert (photo.comparison == "mismatch") == flagged
 
 
+@pytest.mark.parametrize("claimed, other", [("desk", "table"), ("table", "desk")])
+@pytest.mark.parametrize(
+    "alternative,expected", [(None, "uncertain"), (0.79, "uncertain"), (0.91, "mismatch")]
+)
+def test_desk_and_table_need_catalog_evidence(claimed, other, alternative, expected):
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update({claimed: 24.5, other: 28.0})
+    photo = Photo(signal="intact", similarity=0.84)
+    vision.compare_scores(claimed, photo, logits, {other: alternative}.get)
+    assert photo.comparison == expected
+
+
+@pytest.mark.parametrize(
+    "detail,gap,vacant,expected",
+    [
+        ("dent", 0.2, False, "dent"),
+        ("dent", 0.19, False, "hardware"),
+        ("scratch", 0.4, False, "hardware"),
+        ("dent", 0.4, True, "missing_hardware"),
+    ],
+)
+def test_fitting_near_a_dent_needs_consistent_surface_evidence(detail, gap, vacant, expected):
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update(hardware=27, dent=26.5, intact=26, empty=25)
+    votes = {"scene": ("dent", 0.6), "detail": (detail, gap), "combined": ("dent", 0.4)}
+    photo = vision.classify_scores(
+        logits, vision.rank_prompts(logits), votes.__getitem__, lambda: vacant, lambda: 0
+    )
+    assert photo.signal == expected
+    assert photo.result == "unclear"
+
+
+def test_clear_hardware_skips_extra_surface_classification():
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update(hardware=30, dent=29)
+    photo = vision.classify_scores(
+        logits, vision.rank_prompts(logits), {}.__getitem__, lambda: False, lambda: 0
+    )
+    assert photo.signal == "hardware"
+
+
 def test_a_generic_chair_prompt_does_not_rule_out_an_armchair():
     logits = dict.fromkeys(vision.PROMPTS, 0.0)
     logits.update(chair=31.0, lounge=25.4)
@@ -284,6 +336,7 @@ def test_small_category_advantage_is_inconclusive(model):
         ("fresh", {"39", "45", "50", "51", "52", "56", "60", "63"}),
         ("surface", {"65", "66", "67", "71", "72", "75", "85", "87", "89", "90"}),
         ("holdout", {"98", "101", "113", "122"}),
+        ("blind", {"186", "191"}),
     ],
 )
 def test_previous_false_alerts_and_surface_errors(split, image_ids):

@@ -4,18 +4,27 @@ import pythonRuntime from "./python.mjs";
 import { unpack } from "./compressed.mjs";
 
 async function loadPython() {
-  const wasm = await unpack(pythonRuntime);
+  const [wasm, library] = await Promise.all([
+    unpack(pythonRuntime.interpreter),
+    unpack(pythonRuntime.library),
+  ]);
   const indexURL = new URL("./", import.meta.url).href;
-  const url = new URL("pyodide.asm.wasm", indexURL).href;
-  // Pyodide resolves its interpreter at a fixed URL. Serve only that exact
-  // request from the verified bytes, scoped to startup in this private worker.
+  const interpreterURL = new URL("pyodide.asm.wasm", indexURL).href;
+  const libraryURL = new URL("python_stdlib.zip", indexURL).href;
+  // Resolve only Pyodide's startup requests from verified local bytes.
+  // The override is scoped to this private worker and restored on failure.
   const fetchResource = self.fetch;
-  self.fetch = (resource, options) => {
+  self.fetch = async (resource, options) => {
     const href = resource instanceof Request ? resource.url : String(resource);
-    if (href !== url) return fetchResource.call(self, resource, options);
-    return Promise.resolve(
-      new Response(wasm, { headers: { "Content-Type": "application/wasm" } }),
-    );
+    if (href === interpreterURL)
+      return new Response(wasm, {
+        headers: { "Content-Type": "application/wasm" },
+      });
+    if (href === libraryURL)
+      return new Response(library, {
+        headers: { "Content-Type": "application/zip" },
+      });
+    return fetchResource.call(self, resource, options);
   };
   try {
     return await loadPyodide({ indexURL });

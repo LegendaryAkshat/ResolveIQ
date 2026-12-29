@@ -6,7 +6,7 @@ A customer opens a box and finds a split in the front leg of a dining chair. Sho
 
 Attach up to three different JPEG, PNG or WebP photos and an English PDF, image or text invoice. Limit each file to 4 MB and PDFs to three pages. Put **Order ID**, **SKU** and **Date** (YYYY-MM-DD) on separate lines. Unrecognized fields require verification.
 
-The [public demo](docs/deployment.md) runs on GitHub Pages. CLIP, invoice extraction and the Python decision rules run in your browser. Files stay on your device. The first photo investigation loads about 81 MB including the decision engine. Later checks can reuse the cached model. Invoice-only checks skip CLIP. OCR and PDF support load on demand.
+The [public demo](docs/deployment.md) runs on GitHub Pages. CLIP, invoice extraction and the Python decision rules run in your browser. Files stay on your device. The first photo investigation loads about 78 MB including the decision engine. Later checks can reuse the cached model. Invoice-only checks skip CLIP. OCR and PDF support load on demand.
 
 **Guided examples** opens four recorded investigations without downloading the photo model. Try a simulated approval or explore the evidence and reports.
 

@@ -165,7 +165,8 @@ test("live CLIP distinguishes files with identical names without transmitting cl
   await expect(result).toContainText("Specialist review", { timeout: 60000 });
   await expect(result).toContainText("At least one view");
   await expect(page.getByAltText("Claim evidence")).toHaveCount(2);
-  expect(urls.filter((url) => url.endsWith(".bin"))).toHaveLength(3);
+  expect(urls.filter((url) => url.endsWith(".bin"))).toHaveLength(4);
+  expect(urls.some((url) => url.endsWith("python_stdlib.zip"))).toBe(false);
   expect(
     urls.filter((url) => url.includes("/python-") && url.endsWith(".bin")),
   ).toHaveLength(1);
@@ -173,13 +174,21 @@ test("live CLIP distinguishes files with identical names without transmitting cl
   expect(unexpected).toEqual([]);
 });
 
-test("a filled packet, a small dent and an off-center break stay in review", async ({
+test("ambiguous photos stay in review without false product alerts", async ({
   page,
 }) => {
   test.setTimeout(240000);
   await page.goto("./");
   await claim(page);
   const fixtures = [
+    [
+      "186",
+      "VED-05",
+      "Dent or indentation",
+      "There is a dent beside the drawer knob.",
+    ],
+    ["208", "AAR-01", "Hardware visible", "Are all of the fasteners here?"],
+    ["191", "LYN-02", "No clear damage", "The desk arrived damaged."],
     ["28", "LYN-02", "Hardware visible", "I cannot find the mounting bolts."],
     [
       "90",
@@ -202,40 +211,44 @@ test("a filled packet, a small dent and an off-center break stay in review", asy
       resolve(__dirname, "../../tests/fixtures/vision", id + ".webp"),
     );
     await submit(page);
-    await expect(page.locator(".live-evidence")).toContainText(
+    const evidence = page.locator(".live-evidence");
+    await expect(evidence).toBeVisible({ timeout: 180000 });
+    await expect(evidence).toContainText(
       label + " · Needs visual verification",
-      { timeout: 180000 },
     );
+    await expect(evidence).not.toContainText("Possible product mismatch");
     await expect(page.locator(".tour-verdict")).not.toContainText(
       "Recommend a part replacement",
     );
   }
 });
 
-test("an interrupted interpreter download can be retried with the same claim", async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(90000);
-  await context.route(
-    "**/python-*.bin",
-    (route) => route.fulfill({ status: 200, body: "truncated" }),
-    { times: 1 },
-  );
-  await page.goto("./");
-  await claim(page);
-  await invoice(page).setInputFiles(receipt(bill));
-  await submit(page);
-  await expect(page.locator(".live-error")).toContainText("decision rules", {
-    timeout: 30000,
+for (const asset of ["python", "stdlib"]) {
+  test(`an interrupted ${asset} download can be retried with the same claim`, async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(90000);
+    await context.route(
+      `**/${asset}-*.bin`,
+      (route) => route.fulfill({ status: 200, body: "truncated" }),
+      { times: 1 },
+    );
+    await page.goto("./");
+    await claim(page);
+    await invoice(page).setInputFiles(receipt(bill));
+    await submit(page);
+    await expect(page.locator(".live-error")).toContainText("decision rules", {
+      timeout: 30000,
+    });
+    await expect(page.locator(".tour-verdict")).toHaveCount(0);
+    await submit(page);
+    await expect(page.locator(".tour-verdict")).toContainText(
+      "Request evidence",
+      { timeout: 45000 },
+    );
   });
-  await expect(page.locator(".tour-verdict")).toHaveCount(0);
-  await submit(page);
-  await expect(page.locator(".tour-verdict")).toContainText(
-    "Request evidence",
-    { timeout: 45000 },
-  );
-});
+}
 
 test("a merchant invoice requires a matching SKU and specialist review", async ({
   page,

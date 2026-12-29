@@ -6,7 +6,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { gzipSync, gunzipSync } from "node:zlib";
+import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
+import { unzipSync, zipSync } from "fflate";
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 
@@ -20,7 +21,8 @@ for (const file of [
   "pyodide/pyodide.mjs",
   "pyodide/pyodide.asm.mjs",
   "pyodide/pyodide-lock.json",
-  "pyodide/python_stdlib.zip",
+  "brotli-dec-wasm/pkg/brotli_dec_wasm.js",
+  "brotli-dec-wasm/pkg/brotli_dec_wasm_bg.wasm",
   "tesseract.js/dist/worker.min.js",
   "tesseract.js-core/tesseract-core-lstm.wasm.js",
   "tesseract.js-core/tesseract-core-simd-lstm.wasm.js",
@@ -30,18 +32,47 @@ for (const file of [
 ]) {
   copyFileSync("../node_modules/" + file, runtime + "/" + basename(file));
 }
-function packRuntime(prefix, path) {
-  const wasm = readFileSync("../node_modules/" + path);
-  const packed = gzipSync(wasm, { level: 9 });
-  if (!gunzipSync(packed).equals(wasm))
-    throw new Error(prefix + " runtime changed during compression");
-  const sha256 = createHash("sha256").update(wasm).digest("hex");
-  const file = prefix + "-" + sha256.slice(0, 16) + ".bin";
-  writeFileSync(output + "/" + file, packed);
-  return { file, bytes: wasm.length, sha256 };
+
+// Store the original files without per-file deflate so Brotli can reuse
+// common strings across Python modules. Keep the entire standard library.
+function standardLibrary() {
+  const modules = unzipSync(
+    readFileSync("../node_modules/pyodide/python_stdlib.zip"),
+  );
+  const zip = zipSync(modules, { level: 0, mtime: new Date(2000, 0, 1) });
+  const restored = unzipSync(zip);
+  for (const [name, contents] of Object.entries(modules)) {
+    if (!Buffer.from(contents).equals(restored[name]))
+      throw new Error("Standard library changed: " + name);
+  }
+  return zip;
 }
 
-const python = packRuntime("python", "pyodide/pyodide.asm.wasm");
+function packRuntime(prefix, bytes) {
+  const packed = brotliCompressSync(bytes, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 10 },
+  });
+  if (!brotliDecompressSync(packed).equals(bytes))
+    throw new Error(prefix + " runtime changed during compression");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const file = prefix + "-br-" + sha256.slice(0, 16) + ".bin";
+  writeFileSync(output + "/" + file, packed);
+  return {
+    file,
+    format: "br",
+    packedSize: packed.length,
+    bytes: bytes.length,
+    sha256,
+  };
+}
+
+const python = {
+  interpreter: packRuntime(
+    "python",
+    readFileSync("../node_modules/pyodide/pyodide.asm.wasm"),
+  ),
+  library: packRuntime("stdlib", standardLibrary()),
+};
 writeFileSync(
   runtime + "/python.mjs",
   "export default " + JSON.stringify(python) + ";\n",
@@ -49,7 +80,9 @@ writeFileSync(
 const manifest = JSON.parse(readFileSync(output + "/vision.json", "utf8"));
 manifest.runtime = packRuntime(
   "ort",
-  "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
+  readFileSync(
+    "../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
+  ),
 );
 writeFileSync(output + "/vision.json", JSON.stringify(manifest));
 for (const worker of [
@@ -63,7 +96,8 @@ for (const worker of [
 const investigation = [
   manifest.file,
   manifest.runtime.file,
-  python.file,
+  python.interpreter.file,
+  python.library.file,
   "vision.json",
   "rules.zip",
   ...[
@@ -76,7 +110,8 @@ const investigation = [
     "python.mjs",
     "compressed.mjs",
     "pyodide-lock.json",
-    "python_stdlib.zip",
+    "brotli_dec_wasm.js",
+    "brotli_dec_wasm_bg.wasm",
   ].map((name) => "runtime/" + name),
 ];
 const bytes = investigation.reduce(
@@ -84,11 +119,12 @@ const bytes = investigation.reduce(
   0,
 );
 console.log("First photo investigation assets: " + bytes + " bytes");
-if (bytes > 82_000_000)
-  throw new Error("First photo investigation exceeds 82 MB");
+if (bytes > 79_000_000)
+  throw new Error("First photo investigation exceeds 79 MB");
 
 cpSync("licenses", output + "/licenses", { recursive: true });
 for (const file of [
+  "brotli-dec-wasm/LICENSE-MIT.txt",
   "pdfjs-dist/LICENSE",
   "tesseract.js/LICENSE.md",
   "tesseract.js-core/LICENSE",

@@ -20,6 +20,8 @@ FOLDERS = {
     "browser": FIXTURES,
     "release": FIXTURES,
     "blind": FIXTURES,
+    "generalization": FIXTURES,
+    "unseen": FIXTURES,
 }
 
 

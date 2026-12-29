@@ -6,25 +6,29 @@ The [browser test](../web/demo/benchmark.spec.ts) passes each WebP through the p
 npx playwright test --config demo/playwright.config.ts benchmark.spec.ts
 ```
 
-The previous build was [51518bf](https://github.com/LegendaryAkshat/ResolveIQ/commit/51518bfbd7384185d8c1cb6b91811726dc506fb2). The comparison below uses the same images and SKUs in desktop Chrome. It scores the top visual label and the product mismatch decision separately.
+The baseline is [4ee6df8](https://github.com/LegendaryAkshat/ResolveIQ/commit/4ee6df8c276eb0fe00d565a9b3c798c8169c09f1). Both builds processed the same files and claimed SKUs in desktop Chrome. A correct label means the top visual category matched the fixture. A correct product check means the decision to raise or withhold a mismatch alert matched the fixture. An uncertain comparison counts as withholding the alert. It does not establish product identity.
 
-| Synthetic photos | Previous labels | New labels | Previous product checks | New product checks |
+| Synthetic photos | Previous labels | Updated labels | Previous product checks | Updated product checks |
 | --- | ---: | ---: | ---: | ---: |
-| Original regression set | 157/160 | 160/160 | 160/160 | 160/160 |
-| New development set | 15/16 | 16/16 | 15/16 | 16/16 |
-| Cross-platform regression set | 15/16 | 16/16 | 15/16 | 16/16 |
-| Blind test | 14/16 | 15/16 | 15/16 | 15/16 |
+| Existing regression set | 207/208 | 208/208 | 207/208 | 208/208 |
+| New regression set (193–208) | 15/16 | 16/16 | 15/16 | 16/16 |
+| Unseen test (209–224) | 15/16 | 16/16 | 15/16 | 16/16 |
+| Total | 237/240 | 240/240 | 237/240 | 240/240 |
 
-The 48 new images came from three independently generated 4 × 4 contact sheets. Each cell was extracted as a separate WebP. The [labels](../tests/fixtures/vision/labels.csv) include filled and empty hardware packets, dents, scratches, fractured parts, intact furniture and wrong products. The first two sets (145–176) informed the final decision rules and cross-platform checks. The blind set (177–192) was generated after those changes. No new photo was used to fit the classifier. Some original development images were used in training. Treat the first 192 images as regression checks. Real customer photos still need independent evaluation.
+The 32 added images come from two separately generated 4 × 4 contact sheets. Each cell was saved as a WebP and [labeled](../tests/fixtures/vision/labels.csv) before inference. The first batch exposed a loose-hardware error and became part of the regression set. The second batch was generated after the rules were fixed. Neither was used to fit the classifier. Some early development images were used in training. The final 16 images are a small synthetic test with similar subject matter. Independent validation on real claims is still pending.
 
 ## What changed
 
-- A clear packet can trigger the empty-bag prompt even when bolts are visible. When the prompts are close, the center crop can supply evidence of hardware. An empty tray slot still takes precedence. The reviewer must confirm the count.
-- A small mark can be easier to see in a close-up. A break near the bottom of a chair can disappear in that crop. When a chair looks broken at full size and intact at the center, a lower crop can reveal the foot of a leg or a fallen fragment. These extra checks can suggest a label for review. The damage threshold for recommending a replacement is unchanged.
-- A narrow lead for another product category needs supporting evidence from its catalog photograph. This extra check applies to intact views of the public catalog. The broad term “chair” can describe an armchair too, so distinguishing those categories requires visual support.
+- **Drawer fittings.** A metal knob beside a dent won the hardware prompt in photo 186. A nearby surface signal can now override a lower-confidence hardware prompt when the full view, center crop and combined classifier agree. An empty tray slot rules that out. The result still needs human verification.
+- **Desks and tables.** In photo 191 the text prompt favored a table while the catalog comparison favored the claimed desk. Distinguishing a desk from a table now requires a clear lead for the competing catalog photograph, just like distinguishing a dining chair from a lounge chair. An inconclusive comparison stays in review.
+- **Loose hardware.** Three bolts and a hex key on white paper resembled a tray with an empty slot in photo 208. The tray check now looks for vertical shafts in the occupied slots. Visible hardware alone cannot establish the correct part count.
 
-In desktop Chrome, the new build correctly labeled 207 of 208 photos and flagged all 24 mismatches with one false alarm. Software rendering gave the same totals. The two errors involved different photos. In photo 186 a drawer knob sits beside a dent. The accelerated browser returned an uncertain result and the software renderer reported hardware. Both flagged the intact desk in photo 191 as a possible product mismatch. Neither photo provided strong evidence for a replacement.
+## Cross-checks
 
-The six photos that supplied strong damage evidence in the previous accelerated browser still did so, with no additions. Software rendering produced nine strong signals, all on matching products with the correct defect label. Rendering can change pixel values and confidence, even with identical weights. The extra lower crop runs only for conflicting evidence and cannot authorize a replacement.
+Both accelerated and software-rendered Chrome caught all 28 wrong-product submissions without flagging any of the other 212. The six strong damage signals in accelerated Chrome stayed the same. Software rendering produced nine. All of these signals had the correct product and damage class. Rendering can affect confidence even when the category agrees. A strong signal is one input to the investigation. It cannot authorize a replacement on its own.
 
-The model, ONNX runtime and Python interpreter decompress to the original bytes. The first photo investigation uses 80.87 MB of assets, down from 87.45 MB. The build fails above 82 MB. This budget excludes the page itself and the optional invoice OCR and PDF files.
+The native workspace also classified all 32 new photos correctly, catching all four wrong-product submissions with no false alerts. It rated one of the new photos as strong evidence. Run `python -m training.evaluate_vision --split generalization` and `python -m training.evaluate_vision --split unseen` with the local model installed to reproduce that check.
+
+## Download size
+
+The build measures the assets required for a first photo investigation, including the decision engine and the local Brotli decoder. The total fell from 80.87 MB to 78.11 MB. The model weights are unchanged. Brotli compresses the ONNX and Python runtimes and a repacked copy of the full Python standard library. The build verifies the contents and fails above 79 MB. The page itself, optional OCR and PDF support are separate. Browser caching and HTTP compression affect the actual transfer.

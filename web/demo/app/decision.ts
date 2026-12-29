@@ -7,7 +7,7 @@ export type Measurement = {
   detail: Vote;
   lower?: Vote;
   hardwareGap: number;
-  slots: [number, number][];
+  slots: [number, number, number][];
 };
 export type PhotoResult = {
   label: string;

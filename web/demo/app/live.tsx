@@ -411,7 +411,7 @@ function Live({
             </p>
           )}
           <small>
-            The first photo check loads about 81 MB including the decision
+            The first photo check loads about 78 MB including the decision
             engine. OCR loads separately. Processing speed depends on your
             device.
           </small>

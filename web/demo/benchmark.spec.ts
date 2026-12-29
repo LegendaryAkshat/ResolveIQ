@@ -26,7 +26,7 @@ test("classify the photo benchmark through the public workers", async ({
 }) => {
   test.setTimeout(360000);
   const rows = examples();
-  expect(rows).toHaveLength(208);
+  expect(rows).toHaveLength(240);
   await page.goto("./");
   // Keep filenames, splits and labels out of the page and inference workers.
   const predictions = await page.evaluate(
@@ -108,23 +108,10 @@ test("classify the photo benchmark through the public workers", async ({
       comparisons,
     );
   }
-  // Preserve the original accuracy checks independently of new blind samples.
-  const regression = results.filter((r) => r.split !== "blind");
-  expect(regression).toHaveLength(192);
-  expect(
-    regression.filter((r) => r.expected === r.predicted).length,
-  ).toBeGreaterThanOrEqual(191);
-  expect(
-    regression.filter((r) => r.wrongProduct === r.flagged).length,
-  ).toBeGreaterThanOrEqual(191);
-  const blind = results.filter((r) => r.split === "blind");
-  expect(blind).toHaveLength(16);
-  expect(
-    blind.filter((r) => r.expected === r.predicted).length,
-  ).toBeGreaterThanOrEqual(14);
-  expect(
-    blind.filter((r) => r.wrongProduct === r.flagged).length,
-  ).toBeGreaterThanOrEqual(15);
+  // Keep the unseen split distinct and fail on a single regression in either check.
+  expect(results.filter((r) => r.split === "unseen")).toHaveLength(16);
+  expect(results.filter((r) => r.expected !== r.predicted)).toEqual([]);
+  expect(results.filter((r) => r.wrongProduct !== r.flagged)).toEqual([]);
   expect(
     results.filter(
       (r) => r.strong && (r.wrongProduct || r.predicted !== r.expected),

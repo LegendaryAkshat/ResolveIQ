@@ -169,7 +169,7 @@ def compare_scores(
         # Surface damage is often too close to distinguish furniture types.
         corroborated = False
         plausible = strength >= 26 and gap >= 2 and strength - logits[second] >= 2
-        related = {category, best} == {"chair", "lounge"}
+        related = {category, best} in ({"chair", "lounge"}, {"desk", "table"})
         strong = strength >= 27 and gap >= 2.5
         if plausible and (related or (not strong and photo.signal == "intact")):
             alternative = alternate_reference(best)
@@ -178,8 +178,8 @@ def compare_scores(
                 corroborated = (alternative >= 0.88 and lead >= 0.05) or (
                     gap >= 2.5 and alternative >= 0.78 and lead >= 0.10
                 )
-        # "Chair" also describes a lounge chair. Text alone cannot distinguish
-        # these two categories when the photographs look equally similar.
+        # Desks can look like tables and lounge chairs like dining chairs.
+        # Require the competing catalog photo to support the text prompt.
         if related and not corroborated:
             return
         if strong or corroborated:
@@ -209,12 +209,21 @@ def empty_bay(image: Image.Image) -> bool:
     """Look for one light, low-contrast gap alongside three dark bolts in a four-bay tray."""
     gray = np.asarray(image.convert("L").resize((160, 160)))[45:120]
     slots = [slot[:, 5:-5] for slot in np.split(gray, 4, axis=1)]
-    return vacant_slot([(float(slot.std()), float(slot.mean())) for slot in slots])
+    return vacant_slot(
+        [(float(slot.std()), float(slot.mean()), float(slot.mean(axis=0).std())) for slot in slots]
+    )
 
 
-def vacant_slot(slots: list[tuple[float, float]]) -> bool:
-    occupied = sum(deviation > 32 for deviation, _ in slots)
-    empty = sum(deviation < 28 and mean > 160 for deviation, mean in slots)
+def vacant_slot(slots: list[tuple[float, float, float]]) -> bool:
+    # A bolt shaft runs down the tray. Its contrast survives averaging pixels
+    # down each column, unlike scattered fasteners on a light background.
+    if len(slots) != 4 or any(len(slot) != 3 for slot in slots):
+        return False
+    occupied = sum(
+        deviation > 32 and column_contrast >= 0.6 * deviation
+        for deviation, _, column_contrast in slots
+    )
+    empty = sum(deviation < 28 and mean > 160 for deviation, mean, _ in slots)
     return occupied == 3 and empty == 1
 
 
@@ -326,10 +335,32 @@ def classify_scores(
         score=score,
         detail="The photo is inconclusive.",
     )
-    # Drawer pulls sometimes trigger a weak hardware prompt. Allow a surface
-    # label for review when the furniture is clearer than the hardware.
+    # A shiny drawer pull can dominate the hardware prompt even when the
+    # damage is beside it. Require both views to agree before suggesting a
+    # surface defect for review. Never override a vacant slot.
+    vacant = winner == "hardware" and empty()
+    if winner == "hardware" and score < 0.75 and not vacant:
+        signal, margin = predict("combined")
+        if (
+            signal in {"dent", "scratch"}
+            and logits["hardware"] - logits[signal] <= 1.5
+            and margin >= 0.20
+        ):
+            scene, scene_gap = predict("scene")
+            detail, detail_gap = predict("detail")
+            if scene == detail == signal and min(scene_gap, detail_gap) >= 0.20:
+                photo.signal = signal
+                photo.class_margin = round(margin, 4)
+                photo.detail = (
+                    f"Possible {signal} near a fitting. Check the surface and hardware separately."
+                )
+                return photo
+
     weak_hardware = (
-        winner in ("empty", "hardware") and score < 0.50 and logits[category] > logits[winner]
+        winner in ("empty", "hardware")
+        and not vacant
+        and score < 0.50
+        and logits[category] > logits[winner]
     )
     if winner in ("empty", "hardware", "unrelated") and not weak_hardware:
         if score < 0.50:
@@ -348,7 +379,7 @@ def classify_scores(
             photo.detail = (
                 "Hardware visible in the close-up. Verify the count against the parts list."
             )
-        elif winner == "empty" or empty():
+        elif winner == "empty" or vacant:
             photo.signal = "missing_hardware"
             photo.detail = "Possible empty packet or vacant bolt slot. Verify the contents against the parts list."
         else:

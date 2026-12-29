@@ -60,19 +60,30 @@ function traySlots(image) {
   const ctx = new OffscreenCanvas(160, 160).getContext("2d");
   ctx.drawImage(image, 0, 0, 160, 160);
   return [0, 1, 2, 3].map((slot) => {
-    const { data } = ctx.getImageData(40 * slot + 5, 45, 30, 75);
+    const { data, width, height } = ctx.getImageData(40 * slot + 5, 45, 30, 75);
+    const columns = new Float64Array(width);
     let sum = 0,
       squares = 0;
     for (let i = 0; i < data.length; i += 4) {
       const gray = Math.round(
         0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2],
       );
+      columns[(i / 4) % columns.length] += gray;
       sum += gray;
       squares += gray * gray;
     }
     const count = data.length / 4;
     const mean = sum / count;
-    return [Math.sqrt(Math.max(0, squares / count - mean * mean)), mean];
+    const columnVariance =
+      columns.reduce(
+        (total, value) => total + (value / height - mean) ** 2,
+        0,
+      ) / columns.length;
+    return [
+      Math.sqrt(Math.max(0, squares / count - mean * mean)),
+      mean,
+      Math.sqrt(columnVariance),
+    ];
   });
 }
 
