@@ -264,6 +264,10 @@ test("mobile visitors can run a sample, edit it and clear the result", async ({
     "href",
     "./resolveiq.mp4",
   );
+  let photoWorkers = 0;
+  page.on("worker", (worker) => {
+    if (worker.url().endsWith("/vision-worker.mjs")) photoWorkers++;
+  });
   const start = page.getByRole("button", { name: "Run sample" });
   await expect(start).toBeInViewport();
   await start.click();
@@ -275,6 +279,7 @@ test("mobile visitors can run a sample, edit it and clear the result", async ({
   await expect(verdict).toHaveCount(0);
   await submit(page);
   await expect(verdict).toContainText("Specialist review", { timeout: 35000 });
+  expect(photoWorkers).toBe(1);
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(verdict).toHaveCount(0);
   await expect(page.getByLabel("Claim order ID")).toHaveValue("");

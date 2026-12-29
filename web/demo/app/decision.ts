@@ -113,39 +113,51 @@ export class DecisionEngine {
     this.worker = undefined;
   }
 
-  async decide(
+  // Start Python while the photo worker downloads its model. No claim data is
+  // needed until all the measurements are available.
+  prepare(signal: AbortSignal) {
+    if (this.worker) return Promise.resolve();
+    return this.request<void>({ prepare: true }, signal);
+  }
+
+  decide(
     claim: Claim,
     measurements: Measurement[],
     document: unknown,
     signal: AbortSignal,
   ) {
+    return this.request<Decision>({ ...claim, document, measurements }, signal);
+  }
+
+  private async request<T>(message: object, signal: AbortSignal): Promise<T> {
     signal.throwIfAborted();
-    this.worker ??= new Worker("./runtime/policy-worker.mjs", {
+    const worker = (this.worker ??= new Worker("./runtime/policy-worker.mjs", {
       type: "module",
-    });
-    const worker = this.worker;
-    const result = Promise.withResolvers<Decision>();
-    const abort = () => result.reject(signal.reason);
+    }));
+    const cleanup = new AbortController();
     try {
-      signal.addEventListener("abort", abort, { once: true });
-      worker.onerror = () =>
-        result.reject(
-          new Error(
-            "Couldn’t load the local rules. Check your connection and retry.",
-          ),
-        );
-      worker.onmessage = ({ data }) => {
-        const error = data.error || data.result?.error;
-        if (error) result.reject(new Error(error));
-        else result.resolve(data.result);
-      };
-      worker.postMessage({ ...claim, document, measurements });
-      return await result.promise;
+      return await new Promise<T>((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), {
+          signal: cleanup.signal,
+        });
+        worker.onerror = () =>
+          reject(
+            new Error(
+              "Couldn’t load the local rules. Check your connection and retry.",
+            ),
+          );
+        worker.onmessage = ({ data }) => {
+          const error = data.error || data.result?.error;
+          if (error) reject(new Error(error));
+          else resolve(data.result);
+        };
+        worker.postMessage(message);
+      });
     } catch (error) {
       this.close();
       throw error;
     } finally {
-      signal.removeEventListener("abort", abort);
+      cleanup.abort();
       worker.onmessage = worker.onerror = null;
     }
   }

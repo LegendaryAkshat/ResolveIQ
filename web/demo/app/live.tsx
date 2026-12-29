@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from "react";
 import Image from "next/image";
 import {
   ArrowRight,
@@ -25,6 +31,7 @@ import {
   DecisionEngine,
   type Catalog,
   type Product,
+  type Measurement,
   type Run,
 } from "./decision";
 import {
@@ -46,6 +53,8 @@ type Intake = {
 };
 
 type Samples = ComponentProps<typeof Walkthrough>["samples"];
+// The exported HTML can be interactive-looking before React has wired up taps.
+const subscribe = () => () => {};
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function DemoApp({
@@ -158,6 +167,12 @@ function Live({
   const active = useRef<AbortController | null>(null);
   const output = useRef<HTMLElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  const [measured] = useState(() => new WeakMap<File, Measurement>());
   const [rules] = useState(() => new DecisionEngine());
   useEffect(
     () => () => {
@@ -208,6 +223,7 @@ function Live({
     setStatus("Opening the sample files…");
     const controller = new AbortController();
     active.current = controller;
+    const deadline = setTimeout(() => controller.abort("timeout"), 20000);
     let claim: Intake;
     try {
       const response = await fetch(split.src, { signal: controller.signal });
@@ -231,10 +247,11 @@ function Live({
         ),
       };
     } catch {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted || controller.signal.reason === "timeout")
         setError("Couldn’t open the sample files. Please retry.");
       return;
     } finally {
+      clearTimeout(deadline);
       active.current = null;
       setStatus("");
     }
@@ -258,10 +275,14 @@ function Live({
     const controller = new AbortController();
     const { signal } = controller;
     active.current = controller;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const progress = (text: string) => {
-      if (!signal.aborted) setStatus(text);
+      if (signal.aborted) return;
+      // A slow transfer can take several minutes and still be making progress.
+      clearTimeout(timeout);
+      timeout = setTimeout(() => controller.abort("timeout"), 180000);
+      setStatus(text);
     };
-    const timeout = setTimeout(() => controller.abort("timeout"), 180000);
     try {
       if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/i.test(order.trim()))
         throw new Error(
@@ -277,7 +298,10 @@ function Live({
         : undefined;
       signal.throwIfAborted();
       progress("Preparing the photo model…");
-      const views = await inspect(photos, progress, signal);
+      const [views] = await Promise.all([
+        inspect(photos, progress, signal, measured),
+        photos.length ? rules.prepare(signal) : undefined,
+      ]);
       progress(
         "Checking the component, warranty, safety and replacement options…",
       );
@@ -305,6 +329,7 @@ function Live({
             ? e.message
             : "Couldn’t process the evidence. Try different files.",
         );
+      controller.abort();
     } finally {
       clearTimeout(timeout);
       active.current = null;
@@ -326,7 +351,12 @@ function Live({
           >
             <CirclePlay /> Watch demo
           </a>
-          <button type="button" className="secondary" onClick={examples}>
+          <button
+            type="button"
+            className="secondary"
+            disabled={!hydrated}
+            onClick={examples}
+          >
             <BookOpen /> Guided examples
           </button>
         </div>
@@ -374,11 +404,16 @@ function Live({
         >
           <div className="line">
             <h2>Claim details</h2>
-            <button type="button" className="live-link" onClick={reset}>
+            <button
+              type="button"
+              className="live-link"
+              disabled={!hydrated}
+              onClick={reset}
+            >
               <RotateCcw /> Clear
             </button>
           </div>
-          <fieldset disabled={!!status}>
+          <fieldset disabled={!hydrated || !!status}>
             <label>
               Product
               <select
@@ -524,7 +559,7 @@ function Live({
                   <button
                     type="button"
                     className="primary"
-                    disabled={!!status}
+                    disabled={!hydrated || !!status}
                     onClick={() => void sample(true)}
                   >
                     Run sample <ArrowRight />
@@ -532,7 +567,7 @@ function Live({
                   <button
                     type="button"
                     className="secondary"
-                    disabled={!!status}
+                    disabled={!hydrated || !!status}
                     onClick={() => void sample(false)}
                   >
                     Load sample files

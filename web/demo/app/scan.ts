@@ -53,17 +53,19 @@ function checkContrast(image: ImageBitmap) {
     gray[i] = value;
   }
   if (squares / gray.length - (sum / gray.length) ** 2 < 25 || edge < 9) {
-    image.close();
     throw new Error(
       "Too little detail in the photo. Use a sharper, well-lit view.",
     );
   }
 }
 
+// A File identifies a single immutable attachment. Only measurements survive a
+// form edit. The order, dates, product, stock and policy are evaluated every time.
 export async function inspect(
   files: File[],
   progress: Progress,
   signal: AbortSignal,
+  measured: WeakMap<File, Measurement>,
 ) {
   if (!files.length) return [];
   if (files.length > 1) {
@@ -80,45 +82,68 @@ export async function inspect(
       seen.add(id);
     }
   }
-  const worker = new Worker("./runtime/vision-worker.mjs", { type: "module" });
+  let worker: Worker | undefined;
   const results: Measurement[] = [];
   try {
     for (const file of files) {
       signal.throwIfAborted();
+      const saved = measured.get(file);
+      if (saved) {
+        results.push(saved);
+        continue;
+      }
       const image = await bitmap(file, file.type === "image/jpeg");
-      checkContrast(image);
-      signal.throwIfAborted();
-      const result = await new Promise<Measurement>((resolve, reject) => {
-        signal.addEventListener("abort", () => reject(signal.reason), {
-          once: true,
+      try {
+        checkContrast(image);
+        signal.throwIfAborted();
+        worker ??= new Worker("./runtime/vision-worker.mjs", {
+          type: "module",
         });
-        worker.onmessage = ({ data }) => {
-          if (data.progress)
-            progress(
-              "Photo " +
-                (results.length + 1) +
-                " of " +
-                files.length +
-                " · " +
-                data.progress,
-            );
-          else if (data.error) reject(new Error(data.error));
-          else resolve(data.result);
-        };
-        worker.onerror = () =>
-          reject(
-            new Error(
-              "Photo analysis couldn’t start. Try a recent browser with WebAssembly.",
-            ),
-          );
-        worker.postMessage({ image }, [image]);
-      });
-      results.push(result);
+        const label =
+          "Photo " + (results.length + 1) + " of " + files.length + " · ";
+        const result = await measure(
+          worker,
+          image,
+          (text) => progress(label + text),
+          signal,
+        );
+        signal.throwIfAborted();
+        measured.set(file, result);
+        results.push(result);
+      } finally {
+        image.close();
+      }
     }
     return results;
   } finally {
-    worker.terminate();
+    worker?.terminate();
   }
+}
+
+function measure(
+  worker: Worker,
+  image: ImageBitmap,
+  progress: Progress,
+  signal: AbortSignal,
+) {
+  const cleanup = new AbortController();
+  return new Promise<Measurement>((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      signal: cleanup.signal,
+    });
+    worker.onmessage = ({ data }) => {
+      if (data.progress) progress(data.progress);
+      else if (data.error) reject(new Error(data.error));
+      else resolve(data.result);
+    };
+    worker.onerror = () =>
+      reject(
+        new Error(
+          "Photo analysis couldn’t start. Try a recent browser with WebAssembly.",
+        ),
+      );
+    worker.postMessage({ image }, [image]);
+  }).finally(() => cleanup.abort());
 }
 
 export function scanInvoice(

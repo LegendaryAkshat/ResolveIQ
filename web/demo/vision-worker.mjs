@@ -1,21 +1,26 @@
 // This module runs in a dedicated worker so CPU inference never blocks the form.
 import * as ort from "./ort.wasm.min.mjs";
-import { unpack } from "./compressed.mjs";
+import { download, unpack } from "./compressed.mjs";
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL("./", import.meta.url).href;
 
 async function loadModel() {
-  const metadata = await fetch(new URL("../vision.json", import.meta.url));
-  if (!metadata.ok) throw new Error("Missing references");
-  const model = await metadata.json();
+  const model = await download(
+    new URL("../vision.json", import.meta.url),
+  ).json();
   const [weights, wasm] = await Promise.all([
-    unpack(model, (percent, saved) => {
-      const action = saved ? "Opening saved model" : "Loading photo model";
-      self.postMessage({ progress: action + " · " + percent + "%" });
-    }),
+    unpack(
+      model,
+      (percent, saved) => {
+        const action = saved ? "Opening saved model" : "Loading photo model";
+        self.postMessage({ progress: action + " · " + percent + "%" });
+      },
+      () => self.postMessage({ progress: "Reconnecting to the photo model…" }),
+    ),
     unpack(model.runtime),
   ]);
+  self.postMessage({ progress: "Starting photo analysis…" });
   ort.env.wasm.wasmBinary = wasm;
   const session = await ort.InferenceSession.create(weights, {
     executionProviders: ["wasm"],

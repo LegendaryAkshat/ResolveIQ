@@ -81,6 +81,7 @@ writeFileSync(
   "export default " + JSON.stringify(python) + ";\n",
 );
 const manifest = JSON.parse(readFileSync(output + "/vision.json", "utf8"));
+manifest.packedSize = statSync(output + "/" + manifest.file).size;
 manifest.runtime = packRuntime(
   "ort",
   readFileSync(

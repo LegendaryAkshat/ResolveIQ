@@ -1,7 +1,7 @@
 import { loadPyodide } from "./pyodide.mjs";
 
 import pythonRuntime from "./python.mjs";
-import { unpack } from "./compressed.mjs";
+import { download, unpack } from "./compressed.mjs";
 
 async function loadPython() {
   const [wasm, library] = await Promise.all([
@@ -36,10 +36,9 @@ async function loadPython() {
 async function loadRules() {
   const [python, archive] = await Promise.all([
     loadPython(),
-    fetch(new URL("../rules.zip", import.meta.url)),
+    download(new URL("../rules.zip", import.meta.url)).arrayBuffer(),
   ]);
-  if (!archive.ok) throw new Error("Missing policy bundle");
-  python.unpackArchive(await archive.arrayBuffer(), "zip");
+  python.unpackArchive(archive, "zip");
   // User content crosses this boundary only as serialized function arguments.
   return python.pyimport("policy").run;
 }
@@ -49,6 +48,10 @@ self.onmessage = async ({ data }) => {
   try {
     engine ??= loadRules();
     const run = await engine;
+    if (data.prepare === true) {
+      self.postMessage({ ready: true });
+      return;
+    }
     const result = JSON.parse(run(JSON.stringify(data)));
     self.postMessage({ result });
   } catch (error) {

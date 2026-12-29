@@ -31,4 +31,4 @@ The native workspace also classified all 32 new photos correctly, catching all f
 
 ## Download size
 
-The build measures the assets required for a first photo investigation, including the decision engine and the local Brotli decoder. The total fell from 80.87 MB to 78.11 MB. The model weights are unchanged. Brotli compresses the ONNX and Python runtimes and a repacked copy of the full Python standard library. The build verifies the contents and fails above 79 MB. The page itself, optional OCR and PDF support are separate. Browser caching and HTTP compression affect the actual transfer.
+The build measures the assets required for a first photo investigation, including the decision engine and the local Brotli decoder. The total fell from 80.87 MB to 78.12 MB. The model weights are unchanged. Brotli compresses the ONNX and Python runtimes and a repacked copy of the full Python standard library. The build verifies the contents and fails above 79 MB. The page itself, optional OCR and PDF support are separate. Browser caching and HTTP compression affect the actual transfer.

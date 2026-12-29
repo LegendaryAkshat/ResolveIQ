@@ -37,29 +37,131 @@ async function readModel(response, asset, report, cached) {
   return bytes;
 }
 
-// Only public, content-addressed files go in this cache. No claims or images.
-export async function unpack(asset, report) {
+// Only join byte ranges from a versioned, checksum-verified asset. The smaller
+// policy archive and vision manifest have mutable URLs and always start at 0.
+async function openStream(url, size, offset, signal, attempt) {
+  const response = await fetch(url, {
+    signal,
+    cache: attempt ? "reload" : "default",
+    headers: offset ? { Range: `bytes=${offset}-` } : {},
+  });
+  if (response.status === 206) {
+    const expected = `bytes ${offset}-${size - 1}/${size}`;
+    if (!size || response.headers.get("Content-Range") !== expected)
+      throw new Error("Unexpected download range");
+  } else if (response.status !== 200) {
+    throw new Error("Asset unavailable");
+  }
+  // A server can ignore Range and return the full file. Feed only the unseen
+  // suffix to the decoder, even if the repeated prefix spans multiple chunks.
+  return {
+    reader: response.body.getReader(),
+    skip: response.status === 200 ? offset : 0,
+  };
+}
+
+export function download(url, size, retry) {
+  let offset = 0;
+  let controller;
+  let cancelled = false;
+  return new Response(
+    new ReadableStream({
+      async start(stream) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          controller = new AbortController();
+          let deadline;
+          const touch = () => {
+            clearTimeout(deadline);
+            deadline = setTimeout(() => controller.abort(), 15000);
+          };
+          try {
+            touch();
+            let { reader, skip } = await openStream(
+              url,
+              size,
+              offset,
+              controller.signal,
+              attempt,
+            );
+            while (true) {
+              touch();
+              const { done, value } = await reader.read();
+              if (done) break;
+              const chunk = value.subarray(skip);
+              skip = Math.max(0, skip - value.length);
+              if (!chunk.length) continue;
+              offset += chunk.length;
+              if (size && offset > size) throw new Error("Oversized download");
+              stream.enqueue(chunk);
+            }
+            if (size && offset !== size) throw new Error("Incomplete download");
+            stream.close();
+            return;
+          } catch (error) {
+            controller.abort();
+            if (cancelled) return;
+            if (attempt === 2 || (offset && (!size || offset >= size)))
+              throw error;
+            retry?.();
+            await new Promise((resolve) =>
+              setTimeout(resolve, 350 * (attempt + 1)),
+            );
+            if (cancelled) return;
+          } finally {
+            clearTimeout(deadline);
+          }
+        }
+      },
+      cancel() {
+        cancelled = true;
+        controller?.abort();
+      },
+    }),
+  );
+}
+
+async function verify(response, asset, report, cached) {
+  if (!response.ok) throw new Error("Asset unavailable");
+  const bytes =
+    asset.format === "br"
+      ? await readRuntime(response, asset)
+      : await readModel(response, asset, report, cached);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  if (bytes.length !== asset.bytes || hex !== asset.sha256)
+    throw new Error("Invalid asset");
+  return bytes;
+}
+
+// Only verified public assets enter the cache. A corrupt entry is repaired
+// in this investigation, without requiring another tap.
+export async function unpack(asset, report, retry) {
   const url = new URL("../" + asset.file, import.meta.url);
-  const cache = await self.caches?.open("resolveiq-vision").catch(() => null);
-  const cached = await cache?.match(url).catch(() => null);
-  const response = cached || (await fetch(url));
-  if (!response.ok) throw new Error("Asset download failed");
-  const saved = !cached && cache ? response.clone() : null;
+  let cache;
   try {
-    const bytes =
-      asset.format === "br"
-        ? await readRuntime(response, asset)
-        : await readModel(response, asset, report, Boolean(cached));
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-    const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
-      "",
-    );
-    if (bytes.length !== asset.bytes || hex !== asset.sha256)
-      throw new Error("Invalid asset");
+    cache = await self.caches?.open("resolveiq-vision");
+  } catch {
+    // Some private browsing modes block access to CacheStorage itself.
+  }
+  const cached = await cache?.match(url).catch(() => null);
+  if (cached) {
+    try {
+      return await verify(cached, asset, report, true);
+    } catch {
+      await cache.delete(url).catch(() => {});
+    }
+  }
+  const response = download(url, asset.packedSize, retry);
+  const saved = cache ? response.clone() : null;
+  try {
+    const bytes = await verify(response, asset, report, false);
     if (saved) await cache.put(url, saved).catch(() => {});
     return bytes;
   } catch (error) {
-    if (cached) await cache.delete(url).catch(() => {});
+    // Release the cache branch of the stream if decoding failed mid-transfer.
+    saved?.body.cancel().catch(() => {});
     throw error;
   }
 }
