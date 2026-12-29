@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import sys
+import zlib
 from dataclasses import asdict
 from pathlib import Path
 
@@ -46,7 +47,10 @@ def export(directory: Path) -> None:
     weights, bias = vision.load_defect_model()
     weights_path = public / "clip-vision-q8.onnx"
     raw = weights_path.read_bytes()
-    compressed = gzip.compress(raw, compresslevel=6, mtime=0)
+    # Short matches in quantized weights cost more than encoding them directly.
+    # Z_FILTERED skips those matches while retaining standard gzip decoding.
+    encoder = zlib.compressobj(level=6, wbits=31, memLevel=9, strategy=zlib.Z_FILTERED)
+    compressed = encoder.compress(raw) + encoder.flush()
     if gzip.decompress(compressed) != raw:
         raise RuntimeError("Photo model changed while packing the browser build.")
     digest = hashlib.sha256(raw).hexdigest()

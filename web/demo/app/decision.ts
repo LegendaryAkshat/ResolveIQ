@@ -1,8 +1,11 @@
+type Vote = { label: string; margin: number };
 export type Measurement = {
   scores: Record<string, number>;
-  similarity: number | null;
-  label: string;
-  margin: number;
+  similarities: Record<string, number>;
+  combined: Vote;
+  scene: Vote;
+  detail: Vote;
+  hardwareGap: number;
   slots: [number, number][];
 };
 export type PhotoResult = {

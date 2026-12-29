@@ -49,7 +49,6 @@ function checkContrast(image: ImageBitmap) {
 
 export async function inspect(
   files: File[],
-  category: string,
   progress: Progress,
   signal: AbortSignal,
 ) {
@@ -99,7 +98,7 @@ export async function inspect(
               "Photo analysis couldn’t start. Try a recent browser with WebAssembly.",
             ),
           );
-        worker.postMessage({ image, category }, [image]);
+        worker.postMessage({ image }, [image]);
       });
       results.push(result);
     }

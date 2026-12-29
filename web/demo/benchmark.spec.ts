@@ -1,0 +1,123 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Decision, Measurement } from "./app/decision";
+
+const directory = resolve(__dirname, "../../tests/fixtures/vision");
+
+function examples() {
+  const rows = readFileSync(resolve(directory, "labels.csv"), "utf8")
+    .trim()
+    .split(/\r?\n/)
+    .slice(1);
+  return rows.map((row) => {
+    const [split, id, sku, label, mismatch] = row.split(",");
+    const folder =
+      split === "development"
+        ? resolve(__dirname, "../public/inspection")
+        : directory;
+    const data = readFileSync(resolve(folder, id + ".webp")).toString("base64");
+    return { split, id, sku, label, mismatch: mismatch === "1", data };
+  });
+}
+
+test("classify the photo benchmark through the public workers", async ({
+  page,
+}) => {
+  test.setTimeout(360000);
+  const rows = examples();
+  expect(rows).toHaveLength(192);
+  await page.goto("./");
+  // Keep filenames, splits and labels out of the page and inference workers.
+  const predictions = await page.evaluate(
+    async (inputs) => {
+      const vision = new Worker("./runtime/vision-worker.mjs", {
+        type: "module",
+      });
+      const policy = new Worker("./runtime/policy-worker.mjs", {
+        type: "module",
+      });
+
+      function run<T>(
+        worker: Worker,
+        input: unknown,
+        transfer: Transferable[] = [],
+      ) {
+        return new Promise<T>((resolve, reject) => {
+          worker.onerror = (event) => reject(new Error(event.message));
+          worker.onmessage = ({ data }) => {
+            if (data.error || data.result?.error)
+              reject(new Error(data.error ?? data.result.error));
+            else if (data.result) resolve(data.result);
+          };
+          worker.postMessage(input, transfer);
+        });
+      }
+
+      try {
+        const results = [];
+        for (const { sku, data } of inputs) {
+          const bytes = Uint8Array.from(atob(data), (s) => s.charCodeAt(0));
+          const image = await createImageBitmap(
+            new Blob([bytes], { type: "image/webp" }),
+          );
+          const view = await run<Measurement>(vision, { image }, [image]);
+          const decision = await run<Decision>(policy, {
+            sku,
+            stock: "catalog",
+            notes: "Arrived damaged in shipping.",
+            reported: "2026-12-29",
+            order: "ORD-51876",
+            measurements: [view],
+          });
+          results.push(decision.photos[0]);
+        }
+        return results;
+      } finally {
+        vision.terminate();
+        policy.terminate();
+      }
+    },
+    rows.map(({ sku, data }) => ({ sku, data })),
+  );
+
+  expect(predictions).toHaveLength(rows.length);
+  const results = rows.map((r, i) => ({
+    split: r.split,
+    id: r.id,
+    expected: r.label,
+    predicted: predictions[i].label,
+    wrongProduct: r.mismatch,
+    flagged: predictions[i].mismatch,
+    strong: predictions[i].damage,
+  }));
+  for (const split of new Set(results.map((r) => r.split))) {
+    const group = results.filter((r) => r.split === split);
+    const labels = group
+      .filter((r) => r.expected !== r.predicted)
+      .map((r) => r.id);
+    const comparisons = group
+      .filter((r) => r.wrongProduct !== r.flagged)
+      .map((r) => r.id);
+    console.log(
+      split,
+      group.length,
+      "photos, label errors",
+      labels,
+      "product errors",
+      comparisons,
+    );
+  }
+  // Freeze the baseline as minimums, so improvements can pass without editing this test.
+  expect(
+    results.filter((r) => r.expected === r.predicted).length,
+  ).toBeGreaterThanOrEqual(191);
+  expect(
+    results.filter((r) => r.wrongProduct === r.flagged).length,
+  ).toBeGreaterThanOrEqual(191);
+  expect(
+    results.filter(
+      (r) => r.strong && (r.wrongProduct || r.predicted !== r.expected),
+    ),
+  ).toEqual([]);
+});

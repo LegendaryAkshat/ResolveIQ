@@ -46,15 +46,22 @@ def analyze_view(measurement, sku):
     # use the same functions as server.vision, including ambiguous hardware and ties.
     scores = measurement["scores"]
     ranking = rank_prompts(scores)
+
+    def predict(view):
+        vote = measurement[view]
+        return vote["label"], vote["margin"]
+
     photo = classify_scores(
         scores,
         ranking,
-        lambda: (measurement["label"], measurement["margin"]),
+        predict,
         lambda: vacant_slot(measurement["slots"]),
+        lambda: measurement["hardwareGap"],
     )
-    photo.similarity = measurement["similarity"]
+    references = measurement["similarities"]
     category = CATALOG[sku].image if sku in CATALOG else None
-    compare_scores(category, photo, scores)
+    photo.similarity = references.get(category)
+    compare_scores(category, photo, scores, references.get)
     confirm_damage(photo, sku)
     return photo, dict(
         label=photo.signal,
@@ -62,7 +69,7 @@ def analyze_view(measurement, sku):
         similarity=photo.similarity,
         mismatch=photo.comparison == "mismatch",
         damage=photo.result == "damage",
-        margin=measurement["margin"],
+        margin=measurement["combined"]["margin"],
     )
 
 

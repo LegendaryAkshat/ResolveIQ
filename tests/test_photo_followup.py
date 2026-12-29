@@ -12,7 +12,6 @@ from tests.client import TestClient, create_app
 
 PHOTOS = vision.PUBLIC / "inspection"
 ORDER = "ORD-78321"
-TODAY = datetime.now(UTC).date()
 CLAIM = {
     "order": ORDER,
     "customer": "Maya Shah",
@@ -26,7 +25,8 @@ def photo(name):
 
 
 def receipt(age=1, order=ORDER, product="AAR-01"):
-    return ("proof.txt", f"Order: {order}\nSKU: {product}\nDate: {TODAY - timedelta(days=age)}")
+    purchased = store.now().date() - timedelta(days=age)
+    return ("proof.txt", f"Order: {order}\nSKU: {product}\nDate: {purchased}")
 
 
 def create(client, text=CLAIM["complaint"], proof=None, image="sofa"):
@@ -177,6 +177,9 @@ def test_manual_escalation_ends_the_request(client):
 
 
 def test_follow_up_uses_report_date_even_after_coverage_ends(client, monkeypatch):
+    # Keep the receipt and report on the same UTC day, even across midnight.
+    reported = datetime(2026, 12, 28, 23, 59, tzinfo=UTC)
+    monkeypatch.setattr(store, "now", lambda: reported)
     case = create(client, proof=receipt(age=365))
     waiting = action(client, case, "request_photo").json()
     later = datetime.fromisoformat(case["created"]) + timedelta(days=4)

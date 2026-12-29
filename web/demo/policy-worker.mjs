@@ -1,8 +1,32 @@
 import { loadPyodide } from "./pyodide.mjs";
 
+import pythonRuntime from "./python.mjs";
+import { unpack } from "./compressed.mjs";
+
+async function loadPython() {
+  const wasm = await unpack(pythonRuntime);
+  const indexURL = new URL("./", import.meta.url).href;
+  const url = new URL("pyodide.asm.wasm", indexURL).href;
+  // Pyodide resolves its interpreter at a fixed URL. Serve only that exact
+  // request from the verified bytes, scoped to startup in this private worker.
+  const fetchResource = self.fetch;
+  self.fetch = (resource, options) => {
+    const href = resource instanceof Request ? resource.url : String(resource);
+    if (href !== url) return fetchResource.call(self, resource, options);
+    return Promise.resolve(
+      new Response(wasm, { headers: { "Content-Type": "application/wasm" } }),
+    );
+  };
+  try {
+    return await loadPyodide({ indexURL });
+  } finally {
+    self.fetch = fetchResource;
+  }
+}
+
 async function loadRules() {
   const [python, archive] = await Promise.all([
-    loadPyodide({ indexURL: new URL("./", import.meta.url).href }),
+    loadPython(),
     fetch(new URL("../rules.zip", import.meta.url)),
   ]);
   if (!archive.ok) throw new Error("Missing policy bundle");

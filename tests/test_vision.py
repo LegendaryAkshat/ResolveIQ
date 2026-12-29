@@ -43,7 +43,7 @@ def model(monkeypatch):
     logits = dict.fromkeys(vision.PROMPTS, 0.0)
     logits.update(crack=30, chair=29)
     monkeypatch.setattr(vision, "ready", lambda: True)
-    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("break", 0.6))
+    monkeypatch.setattr(vision, "predict_defect", lambda vector: ("break", 0.6))
     monkeypatch.setattr(vision, "encode", lambda image: (logits, np.array([1.0, 0.0])))
     monkeypatch.setattr(vision, "reference_vector", lambda path: np.array([0.8, 0.6]))
     return logits
@@ -83,10 +83,10 @@ def test_wide_view_needs_evidence_beyond_the_product_shape(model):
 def test_weak_hardware_prompt_cannot_confirm_damage(model, monkeypatch):
     model.update(crack=24, empty=27, hardware=26.8, intact=26.7, cabinet=29)
     raw = (SAMPLES / "dent.webp").read_bytes()
-    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("dent", 0.5))
+    monkeypatch.setattr(vision, "predict_defect", lambda vector: ("dent", 0.5))
     photo = vision.inspect_photo(raw, "VED-05")
     assert photo.signal == "dent" and photo.result == "unclear"
-    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: ("dent", 0.1))
+    monkeypatch.setattr(vision, "predict_defect", lambda vector: ("dent", 0.1))
     assert vision.inspect_photo(raw, "VED-05").signal == "uncertain"
 
 
@@ -156,7 +156,7 @@ def test_bundled_weights_and_fit():
 def test_weak_or_conflicting_classifier_cannot_pass_damage_gate(
     model, monkeypatch, label, margin, expected
 ):
-    monkeypatch.setattr(vision, "predict_defect", lambda image, vector: (label, margin))
+    monkeypatch.setattr(vision, "predict_defect", lambda vector: (label, margin))
     photo = vision.inspect_photo((SAMPLES / "fracture.webp").read_bytes(), "AAR-01")
     assert photo.prompt_signal == "break" and photo.score > 0.9
     assert photo.class_margin == margin and photo.signal == expected
@@ -172,6 +172,51 @@ def test_previously_missed_damage():
         assert photo.signal == row["signal"], path
         if photo.signal != photo.prompt_signal:
             assert photo.result == "unclear"
+
+
+@pytest.mark.parametrize(
+    "joint,scene,detail,expected",
+    [
+        ("intact", ("break", 0.24), ("intact", 0.28), "break"),
+        ("dent", ("intact", 0.03), ("dent", 0.11), "dent"),
+        ("scratch", ("intact", 0.01), ("scratch", 0.22), "scratch"),
+        ("dent", ("break", 0.42), ("dent", 0.33), "uncertain"),
+        ("dent", ("intact", 0.01), ("scratch", 0.29), "uncertain"),
+        ("intact", ("break", 0.09), ("intact", 0.2), "uncertain"),
+    ],
+)
+def test_close_calls_are_suggestions_only(joint, scene, detail, expected):
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update(crack=30, chair=29)
+    votes = {"combined": (joint, 0.03), "scene": scene, "detail": detail}
+    photo = vision.classify_scores(
+        logits, vision.rank_prompts(logits), votes.__getitem__, lambda: False, lambda: 0
+    )
+    assert photo.signal == expected
+    assert photo.result == "unclear"
+
+
+@pytest.mark.parametrize(
+    "lead,center,vacant,expected",
+    [
+        (0.3, 4.5, False, "hardware"),
+        (0.3, 4.5, True, "missing_hardware"),
+        (0.3, 0.1, False, "missing_hardware"),
+        (5.1, 4.5, False, "missing_hardware"),
+    ],
+)
+def test_empty_packet_needs_clear_counterevidence(lead, center, vacant, expected):
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update(empty=29 + lead, hardware=29)
+    photo = vision.classify_scores(
+        logits,
+        vision.rank_prompts(logits),
+        lambda _: pytest.fail("Not a defect"),
+        lambda: vacant,
+        lambda: center,
+    )
+    assert photo.signal == expected
+    assert photo.result == "unclear"
 
 
 def test_unfamiliar_view_is_not_evidence_of_a_different_product(model):
@@ -197,6 +242,24 @@ def test_competing_categories_can_rule_out_claim_without_naming_a_winner(model):
     vision.compare(np.array([1.0, 0.0]), "AAR-01", photo, model)
     assert photo.comparison == "mismatch"
     assert "dining chair" in photo.detail and "writing desk" not in photo.detail
+
+
+@pytest.mark.parametrize(
+    "alternative,signal,flagged",
+    [
+        (0.90, "intact", True),
+        (0.82, "intact", False),
+        (None, "intact", False),
+        (0.90, "scratch", False),
+        (0.90, "hardware", False),
+    ],
+)
+def test_borderline_product_mismatch_needs_catalog_support(alternative, signal, flagged):
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update(chair=26, sofa=28.2)
+    photo = Photo(signal=signal, similarity=0.81)
+    vision.compare_scores("chair", photo, logits, {"sofa": alternative}.get)
+    assert (photo.comparison == "mismatch") == flagged
 
 
 def test_small_category_advantage_is_inconclusive(model):

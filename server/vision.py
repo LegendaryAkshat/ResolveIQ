@@ -127,10 +127,27 @@ def compare(vector: np.ndarray, sku: str | None, photo: Photo, logits: dict[str,
         if photo.similarity is None or similarity > photo.similarity:
             photo.similarity, photo.reference = similarity, url
 
-    compare_scores(category, photo, logits)
+    def alternate_reference(key):
+        # Compare only within the public catalog, never across merchants.
+        if not demo:
+            return None
+        path = PUBLIC / "products" / (key + ".webp")
+        if path.is_symlink() or not path.is_file():
+            return None
+        try:
+            return float(vector @ reference_vector(path))
+        except OSError:
+            return None
+
+    compare_scores(category, photo, logits, alternate_reference)
 
 
-def compare_scores(category: str | None, photo: Photo, logits: dict[str, float]) -> None:
+def compare_scores(
+    category: str | None,
+    photo: Photo,
+    logits: dict[str, float],
+    alternate_reference: Callable[[str], float | None],
+) -> None:
     if photo.similarity is not None:
         photo.similarity = round(min(photo.similarity, 1.0), 4)
     if photo.signal == "unrelated":
@@ -147,7 +164,23 @@ def compare_scores(category: str | None, photo: Photo, logits: dict[str, float])
     if category and photo.similarity < 0.95:
         best, second = sorted(CATEGORIES, key=logits.get, reverse=True)[:2]
         strength = logits[best]
-        if strength >= 27 and strength - logits[category] >= 2.5:
+        gap = strength - logits[category]
+        # A narrow prompt lead needs support from the actual catalog image.
+        # Surface damage is often too close to distinguish furniture types.
+        corroborated = False
+        if (
+            photo.signal == "intact"
+            and strength >= 27
+            and 2 <= gap < 2.5
+            and strength - logits[second] >= 2
+        ):
+            alternative = alternate_reference(best)
+            corroborated = (
+                alternative is not None
+                and alternative >= 0.88
+                and alternative - photo.similarity >= 0.05
+            )
+        if strength >= 27 and (gap >= 2.5 or corroborated):
             # A tabletop, seat and drawer can look alike in a surface detail,
             # even when the defect classifier thinks the finish is intact.
             if strength <= max(logits["scratch"], logits["dent"]):
@@ -183,11 +216,14 @@ def vacant_slot(slots: list[tuple[float, float]]) -> bool:
     return occupied == 3 and empty == 1
 
 
+def detail_view(image: Image.Image) -> tuple[dict[str, float], np.ndarray]:
+    x, y = image.width // 5, image.height // 5
+    return encode(image.crop((x, y, image.width - x, image.height - y)))
+
+
 def defect_features(image: Image.Image, vector: np.ndarray) -> np.ndarray:
     """Retain the whole-scene context while magnifying surface marks."""
-    x, y = image.width // 5, image.height // 5
-    detail = image.crop((x, y, image.width - x, image.height - y))
-    _, close_up = encode(detail)
+    _, close_up = detail_view(image)
     return (vector + close_up) / 2
 
 
@@ -199,19 +235,31 @@ def load_defect_model() -> tuple[np.ndarray, np.ndarray]:
         return model["weights"], model["bias"]
 
 
-def predict_defect(image: Image.Image, vector: np.ndarray) -> tuple[str, float]:
+def predict_defect(vector: np.ndarray) -> tuple[str, float]:
     weights, bias = load_defect_model()
-    scores = defect_features(image, vector) @ weights + bias
+    scores = vector @ weights + bias
     second, first = np.argsort(scores)[-2:]
     return CLASSES[first], float(scores[first] - scores[second])
 
 
 def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -> Photo:
+    # At most one close-up pass, scoped to this image. Easy hardware cases skip it.
+    @cache
+    def crop():
+        return detail_view(image)
+
+    def predict(view):
+        if view == "scene":
+            return predict_defect(vector)
+        detail = crop()[1]
+        return predict_defect(detail if view == "detail" else (vector + detail) / 2)
+
     return classify_scores(
         logits,
         rank_prompts(logits),
-        lambda: predict_defect(image, vector),
+        predict,
         lambda: empty_bay(image),
+        lambda: crop()[0]["hardware"] - crop()[0]["empty"],
     )
 
 
@@ -240,11 +288,34 @@ def rank_prompts(logits: dict[str, float]) -> tuple[str, str, float, float]:
     return category, winner, round(1 / total, 4), gap
 
 
+def review_tie(
+    signal: str, prompt: str, predict: Callable[[str], tuple[str, float]]
+) -> tuple[str, str]:
+    """Suggest a label from the relevant view. A tie is never strong evidence."""
+    scene, scene_gap = predict("scene")
+    detail, detail_gap = predict("detail")
+    # A center crop can exclude the snapped end of a leg or a loose fragment.
+    agrees = signal == prompt == "break" and scene_gap >= 0.05 and detail_gap < 0.05
+    if scene == "break" and detail == "intact" and (scene_gap >= 0.20 or agrees):
+        return "break", "Possible break in the full view. Verify the component and the loose end."
+    # The wider scene can wash out a small mark. Require the joint prediction
+    # to agree with the close-up and no clear competing signal in the scene.
+    if (
+        signal == detail
+        and detail in {"scratch", "dent"}
+        and detail_gap >= 0.10
+        and scene_gap < 0.10
+    ):
+        return detail, f"Possible {detail} in the close-up. Request another angle to confirm."
+    return "uncertain", "Two visual labels are nearly tied. Request another angle."
+
+
 def classify_scores(
     logits: dict[str, float],
     ranking: tuple[str, str, float, float],
-    predict: Callable[[], tuple[str, float]],
+    predict: Callable[[str], tuple[str, float]],
     empty: Callable[[], bool],
+    hardware_gap: Callable[[], float],
 ) -> Photo:
     """Share thresholds across runtimes. Defer the second image pass until needed."""
     category, winner, score, prompt_gap = ranking
@@ -264,6 +335,18 @@ def classify_scores(
             photo.signal = "uncertain"
         elif winner == "unrelated":
             photo.detail = "The image appears unrelated to furniture."
+        elif (
+            winner == "empty"
+            and logits["empty"] - logits["hardware"] <= 1.0
+            and hardware_gap() >= 2.5
+            and not empty()
+        ):
+            # A clear bag can resemble an empty packet even when the center
+            # contains metal fasteners. Never infer quantity from visibility.
+            photo.signal = "hardware"
+            photo.detail = (
+                "Hardware visible in the close-up. Verify the count against the parts list."
+            )
         elif winner == "empty" or empty():
             photo.signal = "missing_hardware"
             photo.detail = "Possible empty packet or vacant bolt slot. Verify the contents against the parts list."
@@ -278,15 +361,14 @@ def classify_scores(
 
     # The fitted classifier can suggest a different label, but never promote
     # a disagreement to strong evidence for a replacement.
-    signal, margin = predict()
+    signal, margin = predict("combined")
     photo.prompt_signal = None if weak_hardware else winner
     photo.class_margin = round(margin, 4)
     if weak_hardware and (signal == "intact" or margin < 0.20):
         photo.signal = "uncertain"
         return photo
     if margin < 0.05:
-        photo.signal = "uncertain"
-        photo.detail = "Two visual labels are nearly tied. Request another angle."
+        photo.signal, photo.detail = review_tie(signal, winner, predict)
         return photo
 
     photo.signal = signal

@@ -1,61 +1,19 @@
 // This module runs in a dedicated worker so CPU inference never blocks the form.
 import * as ort from "./ort.wasm.min.mjs";
+import { unpack } from "./compressed.mjs";
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL("./", import.meta.url).href;
-
-// Cache only versioned, public weights. Evidence never enters the cache.
-async function unpack(asset, report = false) {
-  const url = new URL("../" + asset.file, import.meta.url);
-  const cache = await self.caches?.open("resolveiq-vision").catch(() => null);
-  const cached = await cache?.match(url).catch(() => null);
-  const response = cached || (await fetch(url));
-  if (!response.ok) throw new Error("Model download failed");
-  const saved = !cached && cache ? response.clone() : null;
-  const reader = response.body
-    .pipeThrough(new DecompressionStream("gzip"))
-    .getReader();
-  const bytes = new Uint8Array(asset.bytes);
-  let length = 0,
-    last = -1;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes.set(value, length);
-      length += value.length;
-      const percent = Math.floor((100 * length) / bytes.length);
-      if (report && percent > last) {
-        self.postMessage({
-          progress:
-            (cached ? "Opening saved model" : "Loading photo model") +
-            " · " +
-            percent +
-            "%",
-        });
-        last = percent;
-      }
-    }
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-    const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
-      "",
-    );
-    if (length !== bytes.length || hex !== asset.sha256)
-      throw new Error("Invalid asset");
-    if (saved) await cache.put(url, saved).catch(() => {});
-    return bytes;
-  } catch (error) {
-    if (cached) await cache.delete(url).catch(() => {});
-    throw error;
-  }
-}
 
 async function loadModel() {
   const metadata = await fetch(new URL("../vision.json", import.meta.url));
   if (!metadata.ok) throw new Error("Missing references");
   const model = await metadata.json();
   const [weights, wasm] = await Promise.all([
-    unpack(model, true),
+    unpack(model, (percent, saved) => {
+      const action = saved ? "Opening saved model" : "Loading photo model";
+      self.postMessage({ progress: action + " · " + percent + "%" });
+    }),
     unpack(model.runtime),
   ]);
   ort.env.wasm.wasmBinary = wasm;
@@ -118,9 +76,8 @@ function traySlots(image) {
   });
 }
 
-function measure(model, full, detail, category) {
-  const { prompts, references, weights, bias, classes } = model;
-  const feature = full.map((x, i) => (x + detail[i]) / 2);
+function predict(model, feature) {
+  const { weights, bias, classes } = model;
   const ranked = weights
     .map((row, i) => ({
       label: classes[i],
@@ -128,19 +85,36 @@ function measure(model, full, detail, category) {
     }))
     .sort((a, b) => b.score - a.score);
   const [first, second] = ranked;
-  const margin = first.score - second.score;
+  return { label: first.label, margin: first.score - second.score };
+}
+
+function measure(model, full, detail) {
+  const { prompts, references } = model;
+  const combined = full.map((x, i) => (x + detail[i]) / 2);
   // CLIP's pinned logit scale is 100. Keep prompt evidence separate from the fitted head.
   const scores = Object.fromEntries(
     Object.entries(prompts).map(([key, v]) => [key, 100 * dot(v, full)]),
   );
-  const similarity = references[category]
-    ? Math.min(1, dot(references[category], full))
-    : null;
-  return { label: first.label, scores, similarity, margin };
+  const similarities = Object.fromEntries(
+    Object.entries(references).map(([key, v]) => [
+      key,
+      Math.min(1, dot(v, full)),
+    ]),
+  );
+  // Keep the two independent votes for close calls without another model pass.
+  return {
+    scores,
+    similarities,
+    combined: predict(model, combined),
+    scene: predict(model, full),
+    detail: predict(model, detail),
+    hardwareGap:
+      100 * (dot(prompts.hardware, detail) - dot(prompts.empty, detail)),
+  };
 }
 
 let runtime;
-self.onmessage = async ({ data: { image, category } }) => {
+self.onmessage = async ({ data: { image } }) => {
   try {
     runtime ??= loadModel();
     const { model, session } = await runtime;
@@ -153,7 +127,7 @@ self.onmessage = async ({ data: { image, category } }) => {
       });
       return output.image_embeds.data;
     };
-    const result = measure(model, await encode(1), await encode(0.6), category);
+    const result = measure(model, await encode(1), await encode(0.6));
     self.postMessage({ result: { ...result, slots: traySlots(image) } });
   } catch {
     self.postMessage({

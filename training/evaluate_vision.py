@@ -17,6 +17,8 @@ FOLDERS = {
     "surface": FIXTURES,
     "holdout": FIXTURES,
     "audit": FIXTURES,
+    "browser": FIXTURES,
+    "release": FIXTURES,
 }
 
 

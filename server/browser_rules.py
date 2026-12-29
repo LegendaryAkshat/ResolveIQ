@@ -57,7 +57,7 @@ def export_rules(directory: Path) -> None:
         source(
             vision,
             """
-            EVIDENCE CATEGORIES COMPONENT_VIEWS rank_prompts vacant_slot classify_scores
+            EVIDENCE CATEGORIES COMPONENT_VIEWS rank_prompts vacant_slot review_tie classify_scores
             compare_scores confirm_damage
         """,
         ),

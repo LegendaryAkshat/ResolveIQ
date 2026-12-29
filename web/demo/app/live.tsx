@@ -233,7 +233,7 @@ function Live({
         : undefined;
       signal.throwIfAborted();
       progress("Preparing the photo model…");
-      const views = await inspect(photos, product.image, progress, signal);
+      const views = await inspect(photos, progress, signal);
       progress(
         "Checking the component, warranty, safety and replacement options…",
       );
@@ -411,7 +411,7 @@ function Live({
             </p>
           )}
           <small>
-            The first photo check loads about 88 MB including the decision
+            The first photo check loads about 81 MB including the decision
             engine. OCR loads separately. Processing speed depends on your
             device.
           </small>
