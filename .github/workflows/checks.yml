@@ -10,6 +10,7 @@ jobs:
     outputs:
       site: ${{ steps.site.outputs.artifact_id }}
       mirror: ${{ steps.mirror.outputs.artifact-id }}
+      mirror_digest: ${{ steps.mirror.outputs.artifact-digest }}
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -164,6 +165,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
+      actions: read
       contents: read
       id-token: write
     concurrency:
@@ -176,12 +178,17 @@ jobs:
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       VERCEL_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.verify.outputs.mirror }}
-          path: .vercel/output
-          merge-multiple: true
-          digest-mismatch: error
+      - name: Download and verify the tested mirror
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.verify.outputs.mirror }}
+          DIGEST: ${{ needs.verify.outputs.mirror_digest }}
+        run: |
+          archive="$RUNNER_TEMP/mirror.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive"
+          printf '%s  %s\n' "${DIGEST#sha256:}" "$archive" | sha256sum --check --strict
+          mkdir -p .vercel/output
+          unzip -q "$archive" -d .vercel/output
       - uses: actions/setup-node@v6
         with:
           node-version: 24
