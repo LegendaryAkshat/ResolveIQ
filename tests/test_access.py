@@ -58,6 +58,18 @@ def login(client, name):
     return result
 
 
+def test_public_demo_can_only_check_workspace_readiness(client):
+    origin = "https://legendaryakshat.github.io"
+    headers = {"Origin": origin}
+    ready = client.get("/api/health", headers=headers)
+    assert ready.headers["access-control-allow-origin"] == origin
+    assert "access-control-allow-credentials" not in ready.headers
+    assert ready.headers["cache-control"] == "no-store"
+    for path in ["/api/auth/session", "/api/workspace"]:
+        response = client.get(path, headers=headers)
+        assert "access-control-allow-origin" not in response.headers
+
+
 def test_anonymous_cannot_read_or_write(client):
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/api/auth/session").json() is None

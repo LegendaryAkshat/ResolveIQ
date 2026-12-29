@@ -160,12 +160,14 @@ def install(app: FastAPI, path: Database, *, local_http: bool) -> None:
         return await request_validation_exception_handler(request, exc)
 
     @app.get("/api/health")
-    def health():
+    def health(response: Response):
         try:
             with connection(path) as db:
                 db.execute("SELECT 1 FROM sessions LIMIT 1").fetchone()
         except DATABASE_ERRORS:
             raise HTTPException(503, "Database unavailable.") from None
+        # Only the public readiness signal is readable from the demo's sign-in page.
+        response.headers["Access-Control-Allow-Origin"] = "https://legendaryakshat.github.io"
         return {"status": "ok"}
 
     @app.get("/api/auth/session")

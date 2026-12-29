@@ -558,7 +558,10 @@ function Live({
       </div>
       <footer>
         Fictional catalog and policy · Human approval required ·{" "}
-        <a href="https://github.com/LegendaryAkshat/ResolveIQ">GitHub</a>
+        <a href="https://github.com/LegendaryAkshat/ResolveIQ">GitHub</a> ·{" "}
+        <a href="./workspace.html" target="_blank" rel="noreferrer">
+          Workspace sign-in
+        </a>
       </footer>
     </main>
   );

@@ -20,7 +20,7 @@ Open the [public demo](https://legendaryakshat.github.io/ResolveIQ/) without sig
 
 **Using your own files** — Select a product, enter the order and complaint, and attach up to three photos. JPEG photos can be up to 8 MB and 32 megapixels. PNG and WebP photos and English invoices have a 4 MB limit. Invoices can be text, images or PDFs of up to three pages. Use separate lines for **Order ID**, **SKU** and **Date** (YYYY-MM-DD). The demo checks against a fictional catalog. Unrecognized items need review.
 
-Files stay on the device. The first photo check downloads about 78 MB of model and decision files, which the browser can cache. OCR and PDF tools load on demand. **Guided examples** skips the photo model and opens four recorded scenarios with reports and simulated approvals. The [signed-in workspace](https://resolveiq-cuqw.onrender.com/) handles saved cases, approvals and stock reservations. Its free Render instance may take a minute to wake up.
+Files stay on the device. The first photo check downloads about 78 MB of model and decision files, which the browser can cache. OCR and PDF tools load on demand. **Guided examples** skips the photo model and opens four recorded scenarios with reports and simulated approvals. Use [Workspace sign-in](https://legendaryakshat.github.io/ResolveIQ/workspace.html) for saved cases, approvals and stock reservations. It waits for the free Render instance and database to be ready before opening sign-in. The public demo works during that wait.
 
 ## What we tested
 

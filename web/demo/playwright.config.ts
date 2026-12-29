@@ -9,8 +9,7 @@ export default defineConfig({
   webServer: live
     ? undefined
     : {
-        command:
-          python + " -m http.server 8118 --bind 127.0.0.1 --directory out",
+        command: python + " serve.py",
         url: local,
         stderr: "ignore",
       },

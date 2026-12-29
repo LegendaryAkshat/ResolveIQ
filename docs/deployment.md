@@ -1,6 +1,10 @@
 # Workspace access and deployment
 
-Share the [public investigation demo](https://legendaryakshat.github.io/ResolveIQ/) for presentations. GitHub Pages serves live investigations, guided examples and sample reports independently of the [Render workspace](https://resolveiq-cuqw.onrender.com/). The workspace serves the web build and API together. Its sign-in page, sample assets, fixed demo endpoints, session endpoints and database health check are public. Keep the workspace limited to fictional data. All three roles can read every case and its evidence.
+Share the [public investigation demo](https://legendaryakshat.github.io/ResolveIQ/) for presentations. GitHub Pages serves live investigations, guided examples and sample reports independently of the [Render workspace](https://legendaryakshat.github.io/ResolveIQ/workspace.html). The workspace serves the web build and API together. Its sign-in page, sample assets, fixed demo endpoints, session endpoints and database health check are public. Keep the workspace limited to fictional data. All three roles can read every case and its evidence.
+
+## Opening the workspace
+
+Bookmark [Workspace sign-in](https://legendaryakshat.github.io/ResolveIQ/workspace.html). After idle periods the direct Render URL can return a gateway error before the application starts. The entry page checks `/api/health` without cookies and waits for a successful database check. It retries after five seconds and stops after four minutes. You can retry manually or open the independent public demo. Only the public health response allows the GitHub Pages origin to read it. Sign-in and all private requests stay on Render.
 
 ## Public investigations
 

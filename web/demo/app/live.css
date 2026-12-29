@@ -1,3 +1,15 @@
+.workspace-entry {
+  display: grid;
+  gap: 22px;
+  padding: clamp(20px, 5vw, 32px);
+}
+.workspace-entry p {
+  color: var(--muted);
+}
+.workspace-entry progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
 .live-form,
 .live .live-intro,
 .live .live-guide {
