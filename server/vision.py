@@ -168,19 +168,21 @@ def compare_scores(
         # A narrow prompt lead needs support from the actual catalog image.
         # Surface damage is often too close to distinguish furniture types.
         corroborated = False
-        if (
-            photo.signal == "intact"
-            and strength >= 27
-            and 2 <= gap < 2.5
-            and strength - logits[second] >= 2
-        ):
+        plausible = strength >= 26 and gap >= 2 and strength - logits[second] >= 2
+        related = {category, best} == {"chair", "lounge"}
+        strong = strength >= 27 and gap >= 2.5
+        if plausible and (related or (not strong and photo.signal == "intact")):
             alternative = alternate_reference(best)
-            corroborated = (
-                alternative is not None
-                and alternative >= 0.88
-                and alternative - photo.similarity >= 0.05
-            )
-        if strength >= 27 and (gap >= 2.5 or corroborated):
+            if alternative is not None:
+                lead = alternative - photo.similarity
+                corroborated = (alternative >= 0.88 and lead >= 0.05) or (
+                    gap >= 2.5 and alternative >= 0.78 and lead >= 0.10
+                )
+        # "Chair" also describes a lounge chair. Text alone cannot distinguish
+        # these two categories when the photographs look equally similar.
+        if related and not corroborated:
+            return
+        if strong or corroborated:
             # A tabletop, seat and drawer can look alike in a surface detail,
             # even when the defect classifier thinks the finish is intact.
             if strength <= max(logits["scratch"], logits["dent"]):
@@ -249,6 +251,11 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
         return detail_view(image)
 
     def predict(view):
+        if view == "lower":
+            side = round(min(image.size) * 0.8)
+            left = (image.width - side) // 2
+            lower = image.crop((left, image.height - side, left + side, image.height))
+            return predict_defect(encode(lower)[1])
         if view == "scene":
             return predict_defect(vector)
         detail = crop()[1]
@@ -288,16 +295,10 @@ def rank_prompts(logits: dict[str, float]) -> tuple[str, str, float, float]:
     return category, winner, round(1 / total, 4), gap
 
 
-def review_tie(
-    signal: str, prompt: str, predict: Callable[[str], tuple[str, float]]
-) -> tuple[str, str]:
-    """Suggest a label from the relevant view. A tie is never strong evidence."""
-    scene, scene_gap = predict("scene")
+def review_tie(signal: str, predict: Callable[[str], tuple[str, float]]) -> tuple[str, str]:
+    """Suggest a surface label for review without strengthening the evidence."""
+    _, scene_gap = predict("scene")
     detail, detail_gap = predict("detail")
-    # A center crop can exclude the snapped end of a leg or a loose fragment.
-    agrees = signal == prompt == "break" and scene_gap >= 0.05 and detail_gap < 0.05
-    if scene == "break" and detail == "intact" and (scene_gap >= 0.20 or agrees):
-        return "break", "Possible break in the full view. Verify the component and the loose end."
     # The wider scene can wash out a small mark. Require the joint prediction
     # to agree with the close-up and no clear competing signal in the scene.
     if (
@@ -367,8 +368,24 @@ def classify_scores(
     if weak_hardware and (signal == "intact" or margin < 0.20):
         photo.signal = "uncertain"
         return photo
+    # The center can miss a leg or a fallen fragment. For contradictory views
+    # of a seat, check the lower edge before suggesting a break for review.
+    if (
+        margin < 0.20
+        and signal in {"intact", "break"}
+        and category in {"chair", "lounge"}
+        and predict("scene")[0] == "break"
+        and predict("detail")[0] == "intact"
+    ):
+        lower, gap = predict("lower")
+        if lower == "break" and gap >= 0.10:
+            photo.signal = "break"
+            photo.detail = (
+                "Possible break near the base. Verify the component and any loose pieces."
+            )
+            return photo
     if margin < 0.05:
-        photo.signal, photo.detail = review_tie(signal, winner, predict)
+        photo.signal, photo.detail = review_tie(signal, predict)
         return photo
 
     photo.signal = signal

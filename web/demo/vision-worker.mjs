@@ -23,7 +23,7 @@ async function loadModel() {
   return { model, session };
 }
 
-function pixels(image, fraction) {
+function pixels(image, fraction, lower) {
   const canvas = new OffscreenCanvas(224, 224);
   const ctx = canvas.getContext("2d");
   const side = Math.min(image.width, image.height) * fraction;
@@ -31,7 +31,7 @@ function pixels(image, fraction) {
   ctx.drawImage(
     image,
     (image.width - side) / 2,
-    (image.height - side) / 2,
+    lower ? image.height - side : (image.height - side) / 2,
     side,
     side,
     0,
@@ -121,13 +121,22 @@ self.onmessage = async ({ data: { image } }) => {
     self.postMessage({
       progress: "Comparing the full photo and a close-up with the catalog…",
     });
-    const encode = async (fraction) => {
+    const encode = async (fraction, lower = false) => {
       const output = await session.run({
-        pixel_values: pixels(image, fraction),
+        pixel_values: pixels(image, fraction, lower),
       });
       return output.image_embeds.data;
     };
     const result = measure(model, await encode(1), await encode(0.6));
+    // The center crop may show an intact seat while the broken leg is near
+    // the floor. Only conflicting views need another pass through the model.
+    if (
+      result.scene.label === "break" &&
+      result.detail.label === "intact" &&
+      result.combined.margin < 0.2
+    ) {
+      result.lower = predict(model, await encode(0.8, true));
+    }
     self.postMessage({ result: { ...result, slots: traySlots(image) } });
   } catch {
     self.postMessage({

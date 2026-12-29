@@ -19,6 +19,7 @@ FOLDERS = {
     "audit": FIXTURES,
     "browser": FIXTURES,
     "release": FIXTURES,
+    "blind": FIXTURES,
 }
 
 

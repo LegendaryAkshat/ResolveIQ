@@ -188,7 +188,7 @@ def test_previously_missed_damage():
 def test_close_calls_are_suggestions_only(joint, scene, detail, expected):
     logits = dict.fromkeys(vision.PROMPTS, 0.0)
     logits.update(crack=30, chair=29)
-    votes = {"combined": (joint, 0.03), "scene": scene, "detail": detail}
+    votes = {"combined": (joint, 0.03), "scene": scene, "detail": detail, "lower": scene}
     photo = vision.classify_scores(
         logits, vision.rank_prompts(logits), votes.__getitem__, lambda: False, lambda: 0
     )
@@ -260,6 +260,14 @@ def test_borderline_product_mismatch_needs_catalog_support(alternative, signal, 
     photo = Photo(signal=signal, similarity=0.81)
     vision.compare_scores("chair", photo, logits, {"sofa": alternative}.get)
     assert (photo.comparison == "mismatch") == flagged
+
+
+def test_a_generic_chair_prompt_does_not_rule_out_an_armchair():
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits.update(chair=31.0, lounge=25.4)
+    photo = Photo(signal="intact", similarity=0.88)
+    vision.compare_scores("lounge", photo, logits, {"chair": 0.87}.get)
+    assert photo.comparison == "uncertain"
 
 
 def test_small_category_advantage_is_inconclusive(model):

@@ -53,7 +53,7 @@ def test_part_selection_and_routing(sku, text, expected):
 @pytest.mark.skipif(not vision.ready(), reason="Install the local vision model")
 def test_photo_recommendations_require_matching_evidence():
     photos = [row for row in evaluate() if row[0] == "photo"]
-    assert len(photos) == 25
+    assert len(photos) == 27
     for _, _, image, expected, outcome, evidence in photos:
         assert outcome == expected, image
         if expected == "refer":

@@ -18,7 +18,7 @@ The [browser tests](../web/demo/live.spec.ts) compare 620 cases with [expected r
 
 Only public fictional products are available, including two merchant samples that require specialist review. The public demo omits private records, semantic search hints, case history and external integrations. Approvals, stock reservations and custom PDF reports require the signed-in workspace. The guided examples simulate approval locally.
 
-For a pixel-level check run the [browser benchmark](../web/demo/benchmark.spec.ts). It decodes 192 synthetic images and compares both the visual labels and product mismatch flags with the fixture CSV. Only the product SKU and image measurements go to the model and policy workers. See [photo evaluation](photo-evaluation.md) for the split, limitations and remaining errors.
+For a pixel-level check run the [browser benchmark](../web/demo/benchmark.spec.ts). It decodes 208 synthetic images and compares both the visual labels and product mismatch flags with the fixture CSV. Only the test process sees the filenames and expected results. See [photo evaluation](photo-evaluation.md) for the split, limitations and remaining errors.
 
 ### Guided examples
 

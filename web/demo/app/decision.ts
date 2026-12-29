@@ -5,6 +5,7 @@ export type Measurement = {
   combined: Vote;
   scene: Vote;
   detail: Vote;
+  lower?: Vote;
   hardwareGap: number;
   slots: [number, number][];
 };
