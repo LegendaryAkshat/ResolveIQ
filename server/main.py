@@ -30,6 +30,7 @@ from .database import Database, begin_snapshot
 from .evidence import saved_report
 from .investigation import investigate
 from .invoice import MAX_FILE_BYTES, clean_image, read_invoice
+from .knowledge import guide_search
 from .models import (
     Action,
     CaseQuestion,
@@ -44,7 +45,6 @@ from .models import (
     TestResult,
 )
 from .product_index import catalog
-from .retrieval import retrieve
 from .runtime import secret
 
 DEFAULT_DB = store.ROOT / "data" / "cases.sqlite3"
@@ -155,12 +155,13 @@ def create_app(
                 result["operations"]["flags"] = review.flags_for(cases)
             return result
 
+    search_guides = guide_search(path)
+
     @workspace_api.post("/api/knowledge")
     def knowledge(query: KnowledgeQuery):
         if query.product and query.product not in CATALOG:
             raise HTTPException(422, "Choose a product with a local assembly guide.")
-        sources, method = retrieve(query.question, query.product)
-        return {"method": method, "sources": sources[:4]}
+        return search_guides(query)
 
     @workspace_api.post("/api/invoices/extract")
     def preview_invoice(invoice: UploadFile, response: Response) -> Invoice:

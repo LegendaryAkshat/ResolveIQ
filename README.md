@@ -179,6 +179,12 @@ uv run python -m server.invoice_items web/public/samples/chairs.pdf
 
 For training, [the training script](training/train_invoice_items.py) expects a directory or ZIP with annotated invoices, `labels.jsonl` and `annotations.jsonl`. It writes a separate model and metrics to the ignored `.models/invoice-items/` directory. To compare a trained model, pass `--model .models/invoice-items/model.json` to the command above. The training documents stay local.
 
+## Optional photo review and guide search
+
+For a damage claim with a known part, try **Review first photo** after the investigation. SmolVLM reads the photo, the retrieved guide step and the applicable policy on the device. Its first use adds roughly 242 MB of downloads. Check the observation against the original photo. It cannot change a recommendation or send a reply.
+
+The workspace uses a read-only LangChain tool for guide search. See [investigations, search and diagnostics](docs/integrations.md) for the optional PostgreSQL vector index, synthetic LangSmith traces, Tailwind panel and Vercel mirror.
+
 ## How a decision is made
 
 - [The LangGraph workflow](server/investigation.py) identifies the issue and checks invoice fields in parallel. Coverage uses the selected clause and purchase date. Stock lookup uses the catalogue part number. Planning waits for both checks.

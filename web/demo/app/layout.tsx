@@ -1,5 +1,6 @@
 import icon from "../../app/icon.svg";
 import "./live.css";
+import "./review.css";
 
 export { default } from "../../app/layout";
 

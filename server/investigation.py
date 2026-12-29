@@ -14,6 +14,7 @@ from time import perf_counter_ns
 from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
 
 from .catalog import (
     CATALOG,
@@ -557,16 +558,18 @@ def investigate(
 ) -> Finding:
     if claim.product not in CATALOG:
         return review_merchant_product(claim, invoice, today, photo)
-    result = workflow.invoke(
-        {
-            "claim": claim,
-            "invoice": invoice,
-            "photo": photo,
-            "today": today,
-            "inventory": inventory,
-            "local_only": local_only,
-        }
-    )
+    # Graph inputs contain customer evidence. Only the separate synthetic trace runner exports runs.
+    with tracing_context(enabled=False):
+        result = workflow.invoke(
+            {
+                "claim": claim,
+                "invoice": invoice,
+                "photo": photo,
+                "today": today,
+                "inventory": inventory,
+                "local_only": local_only,
+            }
+        )
     finding = result["finding"]
     if record_times:
         finding.report.timings_ms = result["timings"]

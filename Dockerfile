@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS frontend
 WORKDIR /web
 COPY web/package*.json ./
-RUN npm ci --no-audit --no-fund
+RUN ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund
 COPY web/ ./
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build

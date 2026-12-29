@@ -8,7 +8,9 @@ from functools import cache
 
 import numpy as np
 
+from . import guide_index
 from .catalog import CATALOG, COMPATIBLE, DAMAGE, EXCHANGE, MISSING, POLICIES, SOURCING, Part
+from .database import Database
 from .download import MODEL_DIR
 from .models import Source
 from .runtime import memory_slot
@@ -98,6 +100,7 @@ def passage(source: Source) -> str:
     return f"{source.title}. {source.text}"
 
 
+PASSAGES = {ref: passage(source) for ref, source in SOURCES.items()}
 INDEX = {ref: terms(passage(source)) for ref, source in SOURCES.items()}
 # Map customer vocabulary to existing policy text without altering cited passages.
 for clause, keywords in (
@@ -116,11 +119,15 @@ FREQUENCY = Counter(term for words in INDEX.values() for term in words)
 
 @cache
 def passage_vectors() -> np.ndarray:
-    return embed([passage(source) for source in SOURCES.values()])
+    return embed(list(PASSAGES.values()))
 
 
 def retrieve(
-    question: str, product: str | None, *, required: set[str] | None = None
+    question: str,
+    product: str | None,
+    *,
+    required: set[str] | None = None,
+    database: Database | None = None,
 ) -> tuple[list[Source], str]:
     """Rank by rare word overlap and MiniLM. Decision citations are constrained by policy and SKU."""
     if product is not None and product not in CATALOG:
@@ -139,9 +146,19 @@ def retrieve(
     method = "Keyword search"
     if ready():
         try:
-            scores = passage_vectors() @ embed([question])[0]
-            similarities = dict(zip(SOURCES, scores, strict=True))
-            method = "MiniLM + keywords"
+            vector = embed([question])[0]
+            remote = (
+                guide_index.search(database, PASSAGES, vector)
+                if isinstance(database, str)
+                else None
+            )
+            if remote is not None:
+                similarities = remote
+                method = "MiniLM + keywords (pgvector)"
+            else:
+                scores = passage_vectors() @ vector
+                similarities = dict(zip(SOURCES, scores, strict=True))
+                method = "MiniLM + keywords"
         except Exception:
             logging.exception("Vector search unavailable, using the keyword index")
     ranked = []

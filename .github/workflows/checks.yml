@@ -11,7 +11,7 @@ jobs:
       site: ${{ steps.site.outputs.artifact_id }}
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_DB: resolveiq_test
           POSTGRES_PASSWORD: ci-only
@@ -24,6 +24,7 @@ jobs:
     env:
       RESOLVEIQ_TEST_POSTGRES: postgresql://postgres:ci-only@127.0.0.1:5432/resolveiq_test
       NEXT_TELEMETRY_DISABLED: "1"
+      ONNXRUNTIME_NODE_INSTALL: skip
     steps:
       - uses: actions/checkout@v6
         env:
@@ -63,11 +64,12 @@ jobs:
         run: |
           docker build -t resolveiq:test .
           export DATABASE_URL="$RESOLVEIQ_TEST_POSTGRES"
+          docker run --rm --network host -e RESOLVEIQ_INDEX_DATABASE="$DATABASE_URL" resolveiq:test python -m server.guide_index
           RESOLVEIQ_USERS=$(uv run --frozen python -c 'import json; from server.accounts import hasher; print(json.dumps({"tester":{"role":"agent","password_hash":hasher.hash("ci-only")}}))')
           export RESOLVEIQ_USERS
           docker run -d --memory=512m --memory-swap=512m --name workspace --network host -e DATABASE_URL -e RESOLVEIQ_USERS resolveiq:test
           trap 'docker logs workspace' EXIT
-          uv run --frozen python tests/smoke.py
+          RESOLVEIQ_EXPECT_PGVECTOR=1 uv run --frozen python tests/smoke.py
           docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" workspace
       - name: Build and test the public demo without workspace access
         run: |
@@ -77,9 +79,11 @@ jobs:
           docker cp samples:/app/.models/. .models/
           uv run --frozen --group demo python -m server.browser_model web/demo
           uv run --frozen python -m training.browser_cases
+          uv run --frozen python -m training.trace_demo
           cd web
           npm run build:demo
           npx playwright test --config demo/playwright.config.ts
+          npm run package:vercel
       - id: site
         uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

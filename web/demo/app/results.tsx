@@ -1,19 +1,26 @@
 import Image from "next/image";
 import { money } from "../../app/data";
 import { type Catalog, type Run, signals } from "./decision";
+import { PhotoReview } from "./photo-review";
 
 export function Results({
   run,
   catalog,
   preview,
+  firstPhoto,
 }: {
   run: Run;
   catalog: Catalog;
   preview: string[];
+  firstPhoto?: File;
 }) {
   const { finding, priority, hours, steps, product, invoice, seconds, photos } =
     run;
   const part = product.parts.find((p) => p.sku === finding.part);
+  const coverage = steps.find((step) => step.stage === "Coverage");
+  const policy = catalog.policies.find((item) =>
+    coverage?.refs.includes(item.ref),
+  );
   const options = finding.options ?? [];
   const best = options[0];
   const title =
@@ -208,6 +215,19 @@ export function Results({
           <p>The merchant must confirm its own warranty and stock.</p>
         )}
       </section>
+      {firstPhoto &&
+        photos[0] &&
+        !photos.some((photo) => photo.mismatch) &&
+        part &&
+        policy &&
+        finding.issue === "Damage" && (
+          <PhotoReview
+            key={preview[0]}
+            file={firstPhoto}
+            part={part}
+            policy={policy}
+          />
+        )}
       <section className="panel tour-draft">
         <h3>Customer update</h3>
         <small>Draft only · Nothing sent</small>

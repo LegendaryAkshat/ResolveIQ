@@ -31,7 +31,13 @@ def check_models(client: httpx.Client) -> None:
         .raise_for_status()
         .json()
     )
-    assert guide["method"] == "MiniLM + keywords" and guide["sources"]
+    assert (
+        guide["method"] in {"MiniLM + keywords", "MiniLM + keywords (pgvector)"}
+        and guide["sources"]
+    )
+    if os.getenv("RESOLVEIQ_EXPECT_PGVECTOR") == "1":
+        assert guide["method"] == "MiniLM + keywords (pgvector)"
+    print(f"Guide search used {guide['method']}.")
     scan = (
         client.post("/api/invoices/extract", files={"invoice": ("receipt.png", sample_invoice())})
         .raise_for_status()

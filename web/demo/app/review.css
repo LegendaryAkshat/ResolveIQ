@@ -1,0 +1,4 @@
+/* Keep the workspace's existing reset and scope utility generation to the review. */
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
+@source "./photo-review.tsx";

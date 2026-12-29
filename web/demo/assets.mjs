@@ -11,11 +11,14 @@ import { unzipSync, zipSync } from "fflate";
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 
-// Copy only the browser runtimes needed by the standalone demo. Nothing uses a CDN.
+// Copy only the browser runtimes needed by the standalone demo. Optional review weights load separately.
 const output = "out/ResolveIQ";
 const runtime = output + "/runtime";
 mkdirSync(runtime, { recursive: true });
 for (const file of [
+  "@huggingface/transformers/dist/transformers.min.js",
+  "onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs",
+  "onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm",
   "onnxruntime-web/dist/ort.wasm.min.mjs",
   "onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
   "pyodide/pyodide.mjs",
@@ -86,6 +89,7 @@ manifest.runtime = packRuntime(
 );
 writeFileSync(output + "/vision.json", JSON.stringify(manifest));
 for (const worker of [
+  "review-worker.mjs",
   "vision-worker.mjs",
   "policy-worker.mjs",
   "compressed.mjs",
@@ -127,6 +131,7 @@ copyFileSync("resolveiq.mp4", output + "/resolveiq.mp4");
 
 cpSync("licenses", output + "/licenses", { recursive: true });
 for (const file of [
+  "@huggingface/transformers/LICENSE",
   "brotli-dec-wasm/LICENSE-MIT.txt",
   "pdfjs-dist/LICENSE",
   "tesseract.js/LICENSE.md",

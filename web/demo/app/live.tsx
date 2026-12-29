@@ -485,7 +485,12 @@ function Live({
           aria-label="Investigation result"
         >
           {run ? (
-            <Results run={run} catalog={catalog} preview={preview} />
+            <Results
+              run={run}
+              catalog={catalog}
+              preview={preview}
+              firstPhoto={photos[0]}
+            />
           ) : (
             <>
               <div className="panel live-intro">
