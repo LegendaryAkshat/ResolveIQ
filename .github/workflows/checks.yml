@@ -9,6 +9,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       site: ${{ steps.site.outputs.artifact_id }}
+      mirror: ${{ steps.mirror.outputs.artifact-id }}
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -84,6 +85,17 @@ jobs:
           npm run build:demo
           npx playwright test --config demo/playwright.config.ts
           npm run package:vercel
+      - name: Store only the public Vercel build
+        id: mirror
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'LegendaryAkshat/ResolveIQ'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vercel-${{ github.run_attempt }}
+          path: web/demo/out/mirror/.vercel/output
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
       - id: site
         uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -95,10 +107,15 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      published: ${{ steps.deployment.outputs.published }}
     permissions:
+      contents: read
       pages: write
       id-token: write
-    concurrency: github-pages
+    concurrency:
+      group: github-pages
+      queue: max
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -110,6 +127,11 @@ jobs:
           ARTIFACT_ID: ${{ needs.verify.outputs.site }}
         with:
           script: |
+            const head = await github.rest.git.getRef({ ...context.repo, ref: "heads/main" })
+            if (head.data.object.sha !== context.sha) {
+              core.info("Skipping superseded commit " + context.sha)
+              return
+            }
             const path = "/repos/{owner}/{repo}/pages/deployments"
             const { data } = await github.request("POST " + path, {
               ...context.repo,
@@ -126,7 +148,80 @@ jobs:
               })
               const { status } = response.data
               core.info("Pages status: " + status)
-              if (status === "succeed") return
+              if (status === "succeed") {
+                core.setOutput("published", "true")
+                return
+              }
               if (failed.includes(status)) throw new Error(status)
             }
             throw new Error("Timed out waiting for GitHub Pages")
+
+  vercel:
+    needs: [verify, publish]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'LegendaryAkshat/ResolveIQ' && needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: vercel-production
+      queue: max
+    environment:
+      name: vercel-production
+      url: https://resolveiq-demo-mu.vercel.app/
+    env:
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.mirror }}
+          path: .vercel/output
+          merge-multiple: true
+          digest-mismatch: error
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the prebuilt mirror and install the deployment CLI
+        run: |
+          test -n "$VERCEL_PROJECT_ID"
+          test -s .vercel/output/config.json
+          test -s .vercel/output/static/ResolveIQ/index.html
+          grep -Fxq "$GITHUB_SHA" .vercel/output/static/ResolveIQ/revision.txt
+          npm install --global --ignore-scripts --no-fund --no-audit vercel@69.10.0
+      - name: Check main again after waiting for Pages
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping superseded commit $GITHUB_SHA"
+          fi
+      - name: Request short-lived access to resolveiq-demo
+        if: steps.latest.outputs.current == 'true'
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
+          policy: ${{ vars.VERCEL_POLICY_ID }}
+          audience: https://vercel.com/legendaryakshats-projects/resolveiq-demo
+      - name: Deploy the tested files and verify the production alias
+        if: steps.latest.outputs.current == 'true'
+        run: |
+          vercel deploy --prebuilt --prod --yes --meta "commit=$GITHUB_SHA"
+          url="https://resolveiq-demo-mu.vercel.app/ResolveIQ/revision.txt"
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 10 "$url?sha=$GITHUB_SHA" | grep -Fxq "$GITHUB_SHA"; then
+              echo "Vercel is serving $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The production alias did not serve the expected revision"
+          exit 1

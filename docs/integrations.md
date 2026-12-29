@@ -42,8 +42,14 @@ uv run python -m training.trace_demo --publish --profile resolveiq
 
 Alternatively, supply `LANGSMITH_API_KEY` through your secret manager and omit `--profile`. The default local command sends nothing. The workspace graph and guide tool disable automatic tracing around customer inputs. No hosted tracing credential is needed for the application or CI.
 
-## Prepare the Vercel mirror
+## Automatic Vercel deployments
 
-Run `npm run package:vercel` from `web` after the standalone demo build. It prepares [Build Output API v3](https://vercel.com/docs/build-output-api/v3/configuration) files in `web/demo/out/mirror/.vercel/output` and enforces a 100 MB static upload budget. Only the public export is packaged. The linked Vercel project, if any, belongs in the `mirror` directory. Never link the repository root or deploy the data directory.
+[GitHub Actions](../.github/workflows/checks.yml) publishes the [Vercel mirror](https://resolveiq-demo-mu.vercel.app/) after the tests and Pages deployment succeed on a push to `main`. Pull requests and other branches only build and test. Both publishing jobs check the branch head to skip superseded runs.
 
-The [live mirror](https://resolveiq-demo-mu.vercel.app/) uses the `resolveiq-demo` project. From `web/demo/out/mirror`, run `vercel deploy --prebuilt --prod --project resolveiq-demo` with the project owner’s personal Hobby team selected. The root redirects to `/ResolveIQ/`. Ensure GitHub Pages serves the same build first. The video, optional review runtime binary and workspace entry use the canonical Pages origin. The core investigation runs on the mirror even if the workspace is asleep. No database, paid function, scheduled job or API key is required on the mirror. CI builds the mirror and publishes the public site to Pages. Deploy the mirror separately when its files change.
+The verification job runs `npm run package:vercel` in `web` and saves only the public [Build Output API v3](https://vercel.com/docs/build-output-api/v3/configuration) directory for one day. The deployment job checks the artifact digest and commit, then sends the prebuilt files to `resolveiq-demo` on Hobby. The 100 MB upload budget stays in place. Pages serves the video, optional review runtime binary and workspace entry. The core investigation can run while Render sleeps.
+
+### Access and recovery
+
+The repository variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `VERCEL_POLICY_ID` are identifiers. Vercel’s [OIDC policy](https://vercel.com/docs/cli/oidc) `resolveiq-main` grants short-lived deployment access to this project. It matches the GitHub issuer, repository name and ID, push event, main ref, workflow path, audience and `vercel-production` environment. Keep these in sync if you rename the repository, workflow or project. No personal token or second Git deployment trigger is needed.
+
+After deployment, the job compares [the production revision](https://resolveiq-demo-mu.vercel.app/ResolveIQ/revision.txt) with the tested commit. For a transient failure, rerun the failed job while the artifact is available. After expiry, rerun the complete workflow on the current `main` commit. To roll back a code change, revert it on `main` and let it pass the same checks.

@@ -68,6 +68,16 @@ for (const file of [
 // Only replace the generated output, retaining any existing Vercel project link.
 rmSync(output, { recursive: true, force: true });
 pack();
+// Verify the public alias serves this exact CI build after Vercel switches it.
+if (process.env.GITHUB_SHA) {
+  const revision = process.env.GITHUB_SHA;
+  if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error("Invalid Git revision");
+  writeFileSync(
+    join(output, "static", "ResolveIQ", "revision.txt"),
+    revision + "\n",
+  );
+  size += revision.length + 1;
+}
 if (size > 100_000_000)
   throw new Error("Mirror exceeds its 100 MB upload budget");
 writeFileSync(

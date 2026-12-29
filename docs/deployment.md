@@ -30,7 +30,7 @@ For a pixel-level check run the [browser benchmark](../web/demo/benchmark.spec.t
 
 GitHub Actions runs the [exporter](../server/export_demo.py) in a fresh container with networking disabled and no database credentials. It runs the same four fictional cases as the public API and renders each PDF. Next.js includes the recorded evidence in the page. Choices, simulated approvals and timings stay in the browser. Opening the walkthrough never wakes Render. The original Render link can still [sleep after 15 idle minutes](https://render.com/docs/free#spinning-down-on-idle).
 
-In the repository, **Settings → Pages → Source** is set to **GitHub Actions**. Only a successful push to `main` publishes `web/demo/out/ResolveIQ`. A failure leaves the previously published demo in place. No Render token, keep-alive job or database secret is needed.
+In the repository, **Settings → Pages → Source** is set to **GitHub Actions**. Only a successful push to `main` publishes `web/demo/out/ResolveIQ`. A failure leaves the previously published demo in place. No Render token, keep-alive job or database secret is needed. The [Vercel mirror](integrations.md#automatic-vercel-deployments) receives the same tested build after Pages succeeds.
 
 After the [local setup](../README.md#run-locally), build and test the same site from the repository root.
 
