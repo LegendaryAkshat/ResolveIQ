@@ -1,6 +1,6 @@
 # ResolveIQ
 
-**[Run a live investigation](https://legendaryakshat.github.io/ResolveIQ/)** · [Watch the demo](https://legendaryakshat.github.io/ResolveIQ/resolveiq.mp4) · [Read a sample report](https://legendaryakshat.github.io/ResolveIQ/repair.pdf) · [See the test results](docs/day10-evaluation.md)
+**[Run a live investigation](https://legendaryakshat.github.io/ResolveIQ/)** · [Watch the narrated walkthrough (2:51)](https://legendaryakshat.github.io/ResolveIQ/resolveiq.mp4) · [Read a sample report](https://legendaryakshat.github.io/ResolveIQ/repair.pdf) · [See the test results](docs/day10-evaluation.md)
 
 A chair arrives with a cracked front leg. Should the retailer collect the whole chair? ResolveIQ checks the complaint, invoice and photos, identifies the part, and looks up warranty coverage and available stock. The agent gets a recommendation, the evidence behind it and a draft reply.
 

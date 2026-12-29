@@ -4,7 +4,7 @@ Share the [public investigation demo](https://legendaryakshat.github.io/ResolveI
 
 ## Public investigations
 
-Choose **Run sample** to start an on-device investigation immediately or **Load sample files** to change the inputs first. The [captioned video](https://legendaryakshat.github.io/ResolveIQ/resolveiq.mp4) loads only when opened. The build copies it from `web/demo/resolveiq.mp4`. The [real-file evaluation](day10-evaluation.md) explains the browser upload limits and the outcomes of the invoice checks.
+Choose **Run sample** to start an on-device investigation immediately or **Load sample files** to change the inputs first. The [narrated video with captions](https://legendaryakshat.github.io/ResolveIQ/resolveiq.mp4) loads only when opened. The build copies it from `web/demo/resolveiq.mp4`. The [real-file evaluation](day10-evaluation.md) explains the browser upload limits and the outcomes of the invoice checks.
 
 The default page runs on the visitor's device. The [model exporter](../server/browser_model.py) extracts the image encoder from the pinned CLIP model, encodes the fixed prompts and catalog photos, and exports the defect classifier and fictional policy data. The [browser worker](../web/demo/vision-worker.mjs) runs two image passes with ONNX Runtime Web. PDF.js extracts PDF text. Tesseract.js handles printed English invoices and PDF pages without text. All runtime assets come from this site. The app sends no evidence to an API, stores no case and requires no API key.
 
