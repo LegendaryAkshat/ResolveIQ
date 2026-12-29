@@ -10,7 +10,10 @@ import {
   LockKeyhole,
   ScanSearch,
   RotateCcw,
-  ChevronRight,
+  CirclePlay,
+  ClipboardCheck,
+  FileSearch,
+  Boxes,
   X,
 } from "lucide-react";
 import { Brand } from "../../app/brand";
@@ -18,8 +21,29 @@ import { Results } from "./results";
 import Walkthrough from "../../app/walkthrough";
 import chair from "../../public/products/chair.webp";
 import split from "../../public/products/split.webp";
-import { DecisionEngine, type Catalog, type Run } from "./decision";
-import { imageTypes, maxBytes, inspect, scanInvoice } from "./scan";
+import {
+  DecisionEngine,
+  type Catalog,
+  type Product,
+  type Run,
+} from "./decision";
+import {
+  imageTypes,
+  maxBytes,
+  maxPhotoBytes,
+  inspect,
+  scanInvoice,
+} from "./scan";
+
+type Intake = {
+  product: Product;
+  reported: string;
+  order: string;
+  notes: string;
+  stock: string;
+  photos: File[];
+  invoice?: File;
+};
 
 type Samples = ComponentProps<typeof Walkthrough>["samples"];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -133,6 +157,7 @@ function Live({
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
   const output = useRef<HTMLElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [rules] = useState(() => new DecisionEngine());
   useEffect(
     () => () => {
@@ -160,8 +185,12 @@ function Live({
     if (files.length > 3)
       return setError("Choose up to three distinct product photos.");
     for (const file of files) {
-      if (!file.size || file.size > maxBytes)
-        return setError("Each file must be nonempty and at most 4 MB.");
+      const limit =
+        isPhoto && file.type === "image/jpeg" ? maxPhotoBytes : maxBytes;
+      if (!file.size || file.size > limit)
+        return setError(
+          `Each file must be nonempty. JPEG photos can be up to 8 MB. Other files must be at most 4 MB.`,
+        );
       if (
         !imageTypes.includes(file.type) &&
         (isPhoto || !["application/pdf", "text/plain"].includes(file.type))
@@ -173,43 +202,58 @@ function Live({
     if (isPhoto) setPhotos(files);
     else setInvoice(files[0]);
   }
-  async function sample() {
+  async function sample(runNow: boolean) {
+    if (active.current) return;
     changed();
     setStatus("Opening the sample files…");
     const controller = new AbortController();
     active.current = controller;
+    let claim: Intake;
     try {
       const response = await fetch(split.src, { signal: controller.signal });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
-      const item = catalog.products[0];
-      setProduct(item);
-      setStock("catalog");
-      setReported(today());
-      setOrder("ORD-84167");
-      setNotes("The front left leg arrived with a deep crack.");
-      setPhotos([new File([blob], "split-leg.webp", { type: "image/webp" })]);
-      const date = new Date(Date.now() - 7 * 86400000)
+      controller.signal.throwIfAborted();
+      const purchased = new Date(Date.now() - 7 * 86400000)
         .toISOString()
         .slice(0, 10);
-      setInvoice(
-        new File(
-          ["Order ID: ORD-84167\nSKU: AAR-01\nDate: " + date],
+      claim = {
+        product: catalog.products[0],
+        stock: "catalog",
+        reported: today(),
+        order: "ORD-84167",
+        notes: "The front left leg arrived with a deep crack.",
+        photos: [new File([blob], "split-leg.webp", { type: "image/webp" })],
+        invoice: new File(
+          ["Order ID: ORD-84167\nSKU: AAR-01\nDate: " + purchased],
           "chair-invoice.txt",
           { type: "text/plain" },
         ),
-      );
+      };
     } catch {
       if (!controller.signal.aborted)
         setError("Couldn’t open the sample files. Please retry.");
+      return;
     } finally {
       active.current = null;
       setStatus("");
     }
+    setProduct(claim.product);
+    setStock(claim.stock);
+    setReported(claim.reported);
+    setOrder(claim.order);
+    setNotes(claim.notes);
+    setPhotos(claim.photos);
+    setInvoice(claim.invoice);
+    if (window.innerWidth <= 800)
+      form.current?.scrollIntoView({ block: runNow ? "end" : "start" });
+    if (runNow) await investigate(claim);
   }
-  async function investigate() {
+
+  async function investigate(claim: Intake) {
     if (active.current) return;
     changed();
+    const { order, product, notes, reported, stock, photos, invoice } = claim;
     const start = performance.now();
     const controller = new AbortController();
     const { signal } = controller;
@@ -272,28 +316,59 @@ function Live({
     <main className="walk live">
       <header>
         <Brand />
-        <button type="button" className="secondary" onClick={examples}>
-          <BookOpen /> Guided examples
-        </button>
+        <div className="live-actions">
+          <a
+            aria-label="Watch demo"
+            className="live-video"
+            href="./resolveiq.mp4"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <CirclePlay /> Watch demo
+          </a>
+          <button type="button" className="secondary" onClick={examples}>
+            <BookOpen /> Guided examples
+          </button>
+        </div>
       </header>
+      {status && (
+        <div className="line live-status" role="status">
+          <span>{status}</span>
+          <button
+            type="button"
+            className="live-link"
+            onClick={() => active.current?.abort()}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       <div className="tour-intro">
         <div>
-          <small>LIVE INVESTIGATION</small>
           <h1>Investigate a furniture claim</h1>
           <p>
-            Check a photo and invoice against the demo catalog and warranty.
+            Check a complaint against the photos, invoice, warranty and stock.
           </p>
         </div>
         <span>
           <LockKeyhole /> Files stay on this device
         </span>
       </div>
-      <div className="tour-grid">
+      <div className={run ? "tour-grid" : "tour-grid live-start"}>
         <form
+          ref={form}
           className="panel live-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void investigate();
+            void investigate({
+              order,
+              product,
+              notes,
+              reported,
+              stock,
+              photos,
+              invoice,
+            });
           }}
           onChangeCapture={changed}
         >
@@ -382,9 +457,9 @@ function Live({
               />
             </div>
             <small>
-              Up to three distinct photos, 4 MB per file. English invoices, up
-              to 3 pages. Look for Order ID, SKU and Date (YYYY-MM-DD) on
-              separate lines.
+              Up to 3 photos. JPEG photos up to 8 MB, other files up to 4 MB.
+              English invoices up to 3 pages. Include Order ID, SKU and Date
+              (YYYY-MM-DD) on separate lines.
             </small>
             <button
               className="primary"
@@ -393,27 +468,14 @@ function Live({
               <ScanSearch /> Run investigation
             </button>
           </fieldset>
-          {status && (
-            <div className="line live-status" role="status">
-              <span>{status}</span>
-              <button
-                type="button"
-                className="live-link"
-                onClick={() => active.current?.abort()}
-              >
-                Cancel
-              </button>
-            </div>
-          )}
           {error && (
             <p className="live-error" role="alert">
               {error}
             </p>
           )}
-          <small>
-            The first photo check loads about 78 MB including the decision
-            engine. OCR loads separately. Processing speed depends on your
-            device.
+          <small className="live-size">
+            First photo check downloads about 78 MB. Invoice OCR loads
+            separately.
           </small>
         </form>
         <section
@@ -427,11 +489,8 @@ function Live({
           ) : (
             <>
               <div className="panel live-intro">
-                <h2>Try a cracked chair leg</h2>
-                <p>
-                  Can one part solve the problem? Load the two sample files,
-                  then run the models on your device.
-                </p>
+                <small>Sample claim · AAR-01</small>
+                <h2>Does a cracked leg mean replacing the whole chair?</h2>
                 <div className="tour-photos">
                   <figure>
                     <Image
@@ -440,7 +499,7 @@ function Live({
                       width={340}
                       height={230}
                     />
-                    <figcaption>Catalog · AAR-01</figcaption>
+                    <figcaption>Catalog chair</figcaption>
                   </figure>
                   <figure>
                     <Image
@@ -449,29 +508,49 @@ function Live({
                       width={340}
                       height={230}
                     />
-                    <figcaption>Sample photo</figcaption>
+                    <figcaption>Customer photo</figcaption>
                   </figure>
                 </div>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={!!status}
-                  onClick={sample}
-                >
-                  Load sample files <ArrowRight />
-                </button>
+                <p>
+                  Run the photo and invoice through ResolveIQ, or edit the
+                  sample first.
+                </p>
+                <div className="sample-actions">
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={!!status}
+                    onClick={() => void sample(true)}
+                  >
+                    Run sample <ArrowRight />
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={!!status}
+                    onClick={() => void sample(false)}
+                  >
+                    Load sample files
+                  </button>
+                </div>
+                <small>
+                  About 78 MB on first run. Guided examples skip the download.
+                </small>
               </div>
               <div className="panel live-guide">
-                <h3>
-                  <BookOpen /> Prefer a walkthrough?
-                </h3>
-                <p>
-                  Explore four recorded examples, compare decisions and download
-                  reports without loading the model.
-                </p>
-                <button type="button" className="live-link" onClick={examples}>
-                  Explore examples <ChevronRight />
-                </button>
+                <h3>What the agent gets</h3>
+                <ul>
+                  <li>
+                    <FileSearch /> Photo findings and invoice checks
+                  </li>
+                  <li>
+                    <Boxes /> Part availability and replacement costs
+                  </li>
+                  <li>
+                    <ClipboardCheck /> A recommendation and a customer reply to
+                    review
+                  </li>
+                </ul>
               </div>
             </>
           )}

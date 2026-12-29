@@ -1,29 +1,30 @@
 # ResolveIQ
 
-A customer opens a box and finds a split in the front leg of a dining chair. Should the retailer collect the whole chair? ResolveIQ gives a support agent the invoice match, photo signal, compatible part, warranty clause and stock count in one place. The agent can approve a part, ask for evidence or escalate.
+**[Run a live investigation](https://legendaryakshat.github.io/ResolveIQ/)** · [Watch the demo](https://legendaryakshat.github.io/ResolveIQ/resolveiq.mp4) · [Read a sample report](https://legendaryakshat.github.io/ResolveIQ/repair.pdf) · [See the test results](docs/day10-evaluation.md)
 
-**[Investigate your own files](https://legendaryakshat.github.io/ResolveIQ/)** without signing in. Select **Load sample files → Run investigation** or choose a product, enter the order ID, describe the issue and attach your evidence. Change **Simulated stock** to see when the workspace rules recommend a compatible part, supplier sourcing or a manager review.
+A chair arrives with a cracked front leg. Should the retailer collect the whole chair? ResolveIQ checks the complaint, invoice and photos, identifies the part, and looks up warranty coverage and available stock. The agent gets a recommendation, the evidence behind it and a draft reply.
 
-Attach up to three different JPEG, PNG or WebP photos and an English PDF, image or text invoice. Limit each file to 4 MB and PDFs to three pages. Put **Order ID**, **SKU** and **Date** (YYYY-MM-DD) on separate lines. Unrecognized fields require verification.
+In the example, a leg costs **₹650** and a chair costs **₹6,490**. The ₹5,840 difference is an estimate for one fictional order. Freight, labor and the outcome of a real repair would change the economics.
 
-The [public demo](docs/deployment.md) runs on GitHub Pages. CLIP, invoice extraction and the Python decision rules run in your browser. Files stay on your device. The first photo investigation loads about 78 MB including the decision engine. Later checks can reuse the cached model. Invoice-only checks skip CLIP. OCR and PDF support load on demand.
+[![Live claim investigation with a catalog chair and a photo of its split leg](docs/live-investigation.png)](https://legendaryakshat.github.io/ResolveIQ/)
 
-**Guided examples** opens four recorded investigations without downloading the photo model. Try a simulated approval or explore the evidence and reports.
+## Try the same claim three ways
 
-1. Choose **Show investigation** and open a step to see its evidence and policy references.
-2. Switch to **Different invoice**. The order number is wrong, so the claim goes to a specialist.
-3. Try **No stock**. Send the compatible leg to the demo manager, simulate approval and compare the customer updates.
-4. Choose **Missing photo** to see what evidence the agent should request.
+Open the [public demo](https://legendaryakshat.github.io/ResolveIQ/) without signing in. **Run sample** analyzes the photo and invoice in your browser. To inspect or edit the inputs first, choose **Load sample files**.
 
-Open **Stage timings** to inspect processing time, or [download the sample investigation PDF](https://legendaryakshat.github.io/ResolveIQ/repair.pdf). The PDF includes the photo, the proposed remedy, the cost comparison and the guide and warranty references.
+| Try this | What to look for |
+| --- | --- |
+| Run the original claim | Compare the catalog chair with the customer photo. Open the component and coverage checks to see why the front leg qualifies. |
+| Change **Simulated stock** to **Original parts unavailable**, then run again | A compatible service leg needs a manager’s approval. |
+| Change **Claim order ID** to `ORD-99046` and run again | The invoice still has the original order number. A specialist must check the conflict before an offer can be made. |
 
-![The public walkthrough compares a damaged chair leg with a whole chair](docs/walkthrough.png)
+**Using your own files** — Select a product, enter the order and complaint, and attach up to three photos. JPEG photos can be up to 8 MB and 32 megapixels. PNG and WebP photos and English invoices have a 4 MB limit. Invoices can be text, images or PDFs of up to three pages. Use separate lines for **Order ID**, **SKU** and **Date** (YYYY-MM-DD). The demo checks against a fictional catalog. Unrecognized items need review.
 
-The sample chair costs ₹6,490 to replace. The compatible leg costs ₹650. **₹5,840 is the estimated difference for this fictional order.** Actual savings would depend on shipping, labor and the outcome of the claim.
+Files stay on the device. The first photo check downloads about 78 MB of model and decision files, which the browser can cache. OCR and PDF tools load on demand. **Guided examples** skips the photo model and opens four recorded scenarios with reports and simulated approvals. The [signed-in workspace](https://resolveiq-cuqw.onrender.com/) handles saved cases, approvals and stock reservations. Its free Render instance may take a minute to wake up.
 
-The [live workspace](https://resolveiq-cuqw.onrender.com/) requires a team account and may take a minute to start on Render. Use it for new claims and uploads. [Insights](docs/impact.png) compares the estimated cost of approved parts with whole replacements. It excludes exchanges from potential returns avoided. The referral rate counts cases whose latest recommendation requires a specialist. All approvals need a human.
+## What we tested
 
-**Start timed review** records a manual choice in the current tab. The first server run is timed separately. See the [240-claim evaluation and independent review sheet](docs/day8-evaluation.md) for the safety regression, scope and measurement limits.
+The [photo benchmark](docs/photo-evaluation.md) checks 240 synthetic photos. The browser also runs 620 controlled cases against the workspace rules. The [real-file checks](docs/day10-evaluation.md) cover catalog views, large phone photos and invoice layouts. They measure different things. The project still needs independently labeled customer claims and a timed human comparison.
 
 ## What happens when the evidence changes?
 

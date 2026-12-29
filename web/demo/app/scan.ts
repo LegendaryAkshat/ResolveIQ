@@ -3,21 +3,34 @@ import type { Measurement } from "./decision";
 
 export const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 export const maxBytes = 4 * 1024 * 1024;
+export const maxPhotoBytes = 8 * 1024 * 1024;
 type Progress = (text: string) => void;
 
-async function bitmap(file: File) {
+async function bitmap(file: File, largePhoto = false) {
   const image = await createImageBitmap(file).catch(() => null);
   if (!image) throw new Error("Use a readable JPEG, PNG or WebP image.");
-  if (
-    image.width * image.height > 16_000_000 ||
-    Math.min(image.width, image.height) < 64
-  ) {
+  const pixels = image.width * image.height;
+  const limit = largePhoto ? 32 : 16;
+  if (pixels > limit * 1_000_000 || Math.min(image.width, image.height) < 64) {
     image.close();
     throw new Error(
-      "Use images at least 64 pixels per side and up to 16 megapixels.",
+      `Use images at least 64 pixels per side and up to ${limit} megapixels.`,
     );
   }
-  return image;
+  if (pixels <= 16_000_000) return image;
+
+  // Keep full-size phone photos out of the inference worker. The user's
+  // original file is still used for the preview and duplicate detection.
+  const scale = 2000 / Math.max(image.width, image.height);
+  try {
+    return await createImageBitmap(image, {
+      resizeWidth: Math.round(image.width * scale),
+      resizeHeight: Math.round(image.height * scale),
+      resizeQuality: "high",
+    });
+  } finally {
+    image.close();
+  }
 }
 
 function checkContrast(image: ImageBitmap) {
@@ -72,7 +85,7 @@ export async function inspect(
   try {
     for (const file of files) {
       signal.throwIfAborted();
-      const image = await bitmap(file);
+      const image = await bitmap(file, file.type === "image/jpeg");
       checkContrast(image);
       signal.throwIfAborted();
       const result = await new Promise<Measurement>((resolve, reject) => {

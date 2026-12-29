@@ -169,6 +169,29 @@ def test_preview_case_and_lab_resolve_same_product_without_approving(index, tmp_
         assert case.json()["status"] == "Escalated"
 
 
+@pytest.mark.parametrize(
+    "signal,similarity,expected",
+    [
+        ("unrelated", 0.74, "uncertain"),
+        ("intact", 0.88, "uncertain"),
+        ("unrelated", 0.35, "mismatch"),
+        ("intact", 0.35, "mismatch"),
+    ],
+)
+def test_merchant_catalog_conflicts_need_review(index, monkeypatch, signal, similarity, expected):
+    monkeypatch.setattr(vision, "reference_vector", lambda _: np.array([similarity, 0]))
+    logits = dict.fromkeys(vision.PROMPTS, 0.0)
+    logits["table"] = 30
+    photo = vision.Photo(signal=signal)
+    vision.compare(np.array([1.0, 0.0]), SKU, photo, logits)
+    vision.confirm_damage(photo, SKU)
+    assert photo.comparison == expected
+    assert photo.result == "unclear"
+    if expected == "uncertain":
+        assert photo.signal != "unrelated"
+        assert "disagree" in photo.detail
+
+
 def test_merchant_photo_uses_best_view_and_stays_in_review(index, tmp_path, monkeypatch):
     second = "a" * 64
     index.photos[second] = tmp_path / "alternate.jpg"

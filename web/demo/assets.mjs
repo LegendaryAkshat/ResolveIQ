@@ -122,6 +122,9 @@ console.log("First photo investigation assets: " + bytes + " bytes");
 if (bytes > 79_000_000)
   throw new Error("First photo investigation exceeds 79 MB");
 
+// The video is linked separately so investigations never preload it.
+copyFileSync("resolveiq.mp4", output + "/resolveiq.mp4");
+
 cpSync("licenses", output + "/licenses", { recursive: true });
 for (const file of [
   "brotli-dec-wasm/LICENSE-MIT.txt",

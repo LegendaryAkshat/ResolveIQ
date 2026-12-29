@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from io import BytesIO
 from pathlib import Path
 
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 
 MODEL = Path(__file__).resolve().parent / "assets" / "invoice-items.json"
 FORMAT = "resolveiq-invoice-items-v1"
@@ -78,6 +78,9 @@ def read_pages(raw: bytes, *, require_text: bool = True) -> list[Page]:
         pages = []
         for page in pdf.pages:
             if page.rotation:
+                # pypdf transforms the content stream in place. Give it a writable
+                # copy and keep the source bytes intact for the OCR renderer.
+                page = PdfWriter().add_page(page)
                 page.transfer_rotation_to_content()
             pages.append(read_page(page))
     except Exception as exc:

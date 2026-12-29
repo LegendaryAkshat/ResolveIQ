@@ -30,7 +30,8 @@ def clean_image(raw: bytes) -> bytes:
 def _invoice_date(value: str) -> date | None:
     numeric = re.fullmatch(r"(\d{1,4})([-/])(\d{1,2})\2(\d{1,4})", value)
     if not numeric:
-        for pattern in ("%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y"):
+        # A PDF text layer can join adjacent day, month and year fields.
+        for pattern in ("%d%b%Y", "%d%B%Y", "%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y"):
             try:
                 return datetime.strptime(value, pattern).date()
             except ValueError:

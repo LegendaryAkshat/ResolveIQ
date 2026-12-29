@@ -33,7 +33,11 @@ export function Results({
   ]);
   return (
     <>
-      <section className="panel tour-verdict" aria-live="polite">
+      <section
+        className="panel tour-verdict"
+        aria-live="polite"
+        data-outcome={finding.outcome}
+      >
         <div className="line">
           <small>RECOMMENDATION</small>
           <small>{seconds.toFixed(1)} s on device</small>
@@ -86,8 +90,8 @@ export function Results({
           </div>
         ))}
         <small>
-          Simulation only. A person must review this recommendation. No claim or
-          reservation was created.
+          {cost !== undefined && "Item costs exclude shipping and labor. "}A
+          person must review the decision. No order or reservation was created.
         </small>
       </section>
       <section className="panel tour-claim live-evidence">
@@ -158,6 +162,13 @@ export function Results({
           <dt>Purchase date</dt>
           <dd>{invoice.purchased || "Unverified"}</dd>
         </dl>
+        {invoice.method !== "No invoice" &&
+          (!invoice.order || !invoice.product || !invoice.purchased) && (
+            <p className="invoice-review">
+              Check the unverified fields against the original. An invoice
+              number alone cannot confirm the order or product.
+            </p>
+          )}
         {invoice.item_note && <p>{invoice.item_note}</p>}
         {invoice.items?.map((item, i) => (
           <p key={i}>

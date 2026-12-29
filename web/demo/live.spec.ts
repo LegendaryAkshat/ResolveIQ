@@ -250,6 +250,37 @@ for (const asset of ["python", "stdlib"]) {
   });
 }
 
+test("mobile visitors can run a sample, edit it and clear the result", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 360, height: 780 });
+  const media: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith(".mp4")) media.push(r.url());
+  });
+  await page.goto("./");
+  await expect(page.getByRole("link", { name: "Watch demo" })).toHaveAttribute(
+    "href",
+    "./resolveiq.mp4",
+  );
+  const start = page.getByRole("button", { name: "Run sample" });
+  await expect(start).toBeInViewport();
+  await start.click();
+  const verdict = page.locator(".tour-verdict");
+  await expect(verdict).toContainText("₹5,840", { timeout: 135000 });
+  await expect(verdict).toBeInViewport();
+  await expect(page.getByLabel("Claim order ID")).toHaveValue("ORD-84167");
+  await page.getByLabel("Claim order ID").fill("ORD-77777");
+  await expect(verdict).toHaveCount(0);
+  await submit(page);
+  await expect(verdict).toContainText("Specialist review", { timeout: 35000 });
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(verdict).toHaveCount(0);
+  await expect(page.getByLabel("Claim order ID")).toHaveValue("");
+  expect(media).toEqual([]);
+});
+
 test("a merchant invoice requires a matching SKU and specialist review", async ({
   page,
 }) => {
@@ -350,12 +381,18 @@ test("invalid files clear previous evidence and failed inference never replays t
   await invoice(page).setInputFiles(receipt(""));
   await expect(page.locator(".live-error")).toContainText("nonempty");
   await expect(page.locator(".tour-verdict")).toHaveCount(0);
-  await photo(page).setInputFiles({
-    name: "too-large.jpg",
-    mimeType: "image/jpeg",
+  await invoice(page).setInputFiles({
+    name: "too-large.pdf",
+    mimeType: "application/pdf",
     buffer: Buffer.alloc(4194305),
   });
   await expect(page.locator(".live-error")).toContainText("4 MB");
+  await photo(page).setInputFiles({
+    name: "too-large.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.alloc(8 * 1024 * 1024 + 1),
+  });
+  await expect(page.locator(".live-error")).toContainText("8 MB");
   await photo(page).setInputFiles({
     name: "corrupt.jpg",
     mimeType: "image/jpeg",

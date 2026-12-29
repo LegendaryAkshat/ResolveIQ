@@ -99,9 +99,23 @@
   text-decoration: underline;
 }
 .live-status {
-  background: var(--soft);
-  padding: 12px;
-  border-radius: 8px;
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 620px);
+  bottom: 22px;
+  background: #211f40;
+  color: white;
+  font-weight: 550;
+  box-shadow: 0 5px 30px #16133838;
+  padding: 16px 20px;
+  border-radius: 14px;
+}
+.live .live-status .live-link {
+  color: #d9d1ff;
+  min-height: 30px;
+  padding: 0 10px;
 }
 .live-error {
   color: #a03222;
@@ -168,5 +182,266 @@
   }
   .live .live-evidence dd {
     max-width: 135px;
+  }
+}
+
+.live header {
+  height: 68px;
+  background: transparent;
+  padding: 0;
+}
+.live .tour-intro {
+  margin: 24px 0 22px;
+}
+.live .tour-intro h1 {
+  margin: 0 0 5px;
+}
+.live .tour-intro span {
+  font-weight: 550;
+  color: #096449;
+  gap: 7px;
+}
+.live-actions,
+.sample-actions,
+.live-video,
+.live-guide li {
+  display: flex;
+  align-items: center;
+}
+.live-actions {
+  gap: 24px;
+}
+.live-video {
+  color: var(--ink);
+  text-decoration: none;
+  gap: 7px;
+  font-weight: 550;
+}
+.live-video:hover {
+  color: var(--accent);
+}
+.live-video svg {
+  color: var(--accent);
+}
+.live .panel {
+  border-radius: 18px;
+  gap: 14px;
+  box-shadow: 0 3px 12px #1c203405;
+}
+.live .live-form {
+  padding: 22px 24px;
+  gap: 12px;
+}
+.live .live-form fieldset {
+  gap: 12px;
+}
+.live .live-form .attachment label {
+  min-height: 70px;
+  padding-block: 12px;
+}
+@media (min-width: 801px) and (min-height: 760px) {
+  .live .tour-grid:not(.live-start) .live-form {
+    position: sticky;
+    top: 22px;
+  }
+}
+.live .live-size {
+  text-align: center;
+}
+.live .live-intro {
+  background:
+    radial-gradient(ellipse at top right, #4b408b 0, transparent 57%), #211f40;
+  border: 0;
+  color: #fff;
+  gap: 12px;
+}
+.live-intro h2 {
+  font-size: clamp(23px, 2.1vw, 30px);
+  line-height: 1.18;
+  max-width: 25ch;
+  letter-spacing: -0.04em;
+}
+.live-intro small {
+  color: #cbc8ea;
+}
+.live-intro small:first-child {
+  color: #c2b9ff;
+  text-transform: uppercase;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+}
+.live-intro p {
+  color: #eeeefb;
+  line-height: 1.5;
+}
+.live-intro .tour-photos {
+  margin: 6px 0 2px;
+  gap: 10px;
+}
+.live-intro .tour-photos img {
+  aspect-ratio: 1.42;
+  object-position: 50% 52%;
+}
+.live-intro .tour-photos figcaption {
+  background: #191832df;
+}
+.sample-actions {
+  gap: 10px;
+}
+.sample-actions button {
+  flex: 1;
+  min-height: 45px;
+}
+.live .sample-actions .primary {
+  background: #e1dcff;
+  color: #2f216b;
+  border: 0;
+  font-weight: 670;
+}
+.live .sample-actions .primary:enabled:hover {
+  background: white;
+}
+.live .sample-actions .secondary {
+  background: transparent;
+  color: #fff;
+  border-color: #77739b;
+}
+.live .sample-actions .secondary:enabled:hover {
+  background: #ffffff15;
+}
+.live .live-guide {
+  padding: 16px 24px;
+  gap: 10px;
+}
+.live-guide ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 9px;
+}
+.live-guide li {
+  gap: 10px;
+  font-size: 13px;
+  color: #474e68;
+}
+.live-guide svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.live .tour-verdict {
+  border-top: 4px solid #aa6506;
+}
+.live .tour-verdict[data-outcome="replace"] {
+  border-top-color: var(--good);
+}
+.live .tour-verdict[data-outcome="request"] {
+  border-top-color: var(--accent);
+}
+.live .tour-cost {
+  background: #f5f4fc;
+}
+.live .tour-cost div:last-child {
+  color: #4c31c4;
+}
+.live .invoice-review {
+  background: #fff6e8;
+  color: #764004;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  .live .tour-intro {
+    margin: 18px 0;
+    gap: 7px;
+  }
+  .live .live-form {
+    padding: 18px;
+  }
+  .live-start .live-output {
+    grid-row: 1;
+  }
+  .walk.live .panel.live-guide {
+    display: none;
+  }
+  .live .live-intro {
+    padding: 18px;
+    gap: 10px;
+  }
+  .live .live-intro .tour-photos img {
+    aspect-ratio: 1.6;
+  }
+  .live .live-intro h2 {
+    max-width: 30ch;
+  }
+  .live-actions {
+    gap: 12px;
+  }
+  .live-video {
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .live {
+    width: calc(100% - 28px);
+  }
+  .live header {
+    height: auto;
+    min-height: 62px;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-block: 9px;
+  }
+  .live header .brand {
+    font-size: 18px;
+    gap: 0;
+  }
+  .live header .brand svg {
+    width: 22px;
+  }
+  .live-actions {
+    gap: 8px;
+  }
+  .live-video {
+    font-size: 0;
+    gap: 0;
+    min-width: 32px;
+    height: 38px;
+    justify-content: center;
+  }
+  .live-video svg {
+    width: 23px;
+    height: 23px;
+  }
+  .live .tour-intro h1 {
+    font-size: 24px;
+  }
+  .live .tour-intro p,
+  .live .live-intro p {
+    font-size: 13px;
+  }
+  .live .tour-intro span {
+    font-size: 12px;
+  }
+  .sample-actions {
+    gap: 8px;
+  }
+  .sample-actions button {
+    font-size: 13px;
+    padding: 0 6px;
+  }
+  .live .live-intro h2 {
+    font-size: 22px;
+  }
+  .live-intro .tour-photos figcaption {
+    font-size: 10px;
+    left: 4px;
+    bottom: 4px;
+  }
+  .live .live-form .attachment label {
+    padding: 10px;
+    min-height: 84px;
   }
 }

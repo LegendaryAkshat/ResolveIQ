@@ -4,13 +4,32 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 from server import invoice_items, invoice_ocr
 from server.invoice import parse_invoice, read_invoice
 from server.invoice_items import Page, Span
 
 CHAIRS = Path(__file__).resolve().parents[1] / "web" / "public" / "samples" / "chairs.pdf"
+
+
+@pytest.mark.parametrize("degrees", [90, 180, 270])
+def test_rotated_invoice_keeps_text_and_page_dimensions(degrees):
+    writer = PdfWriter()
+    page = writer.add_page(PdfReader(CHAIRS).pages[0])
+    page.rotate(degrees)
+    data = BytesIO()
+    writer.write(data)
+    [parsed] = invoice_items.read_pages(data.getvalue())
+    assert "MX-202" in parsed.text
+    size = (float(page.cropbox.width), float(page.cropbox.height))
+    assert (parsed.width, parsed.height) == pytest.approx(size if degrees == 180 else size[::-1])
+
+
+def test_date_joined_by_a_pdf_text_layer_still_requires_a_month_name():
+    assert parse_invoice("InvoiceDate\n12Nov2024").purchased == date(2024, 11, 12)
+    assert parse_invoice("InvoiceDate\n12112024").purchased is None
+    assert parse_invoice("InvoiceDate\n12Nov2024\nDate: 2024-10-15").purchased is None
 
 
 def test_bundled_model_recognizes_an_unlabeled_item():

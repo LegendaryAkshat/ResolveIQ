@@ -4,6 +4,8 @@ Share the [public investigation demo](https://legendaryakshat.github.io/ResolveI
 
 ## Public investigations
 
+Choose **Run sample** to start an on-device investigation immediately or **Load sample files** to change the inputs first. The [captioned video](https://legendaryakshat.github.io/ResolveIQ/resolveiq.mp4) loads only when opened. The build copies it from `web/demo/resolveiq.mp4`. The [real-file evaluation](day10-evaluation.md) explains the browser upload limits and the outcomes of the invoice checks.
+
 The default page runs on the visitor's device. The [model exporter](../server/browser_model.py) extracts the image encoder from the pinned CLIP model, encodes the fixed prompts and catalog photos, and exports the defect classifier and fictional policy data. The [browser worker](../web/demo/vision-worker.mjs) runs two image passes with ONNX Runtime Web. PDF.js extracts PDF text. Tesseract.js handles printed English invoices and PDF pages without text. All runtime assets come from this site. The app sends no evidence to an API, stores no case and requires no API key.
 
 The first photo check uses about 78.11 MB of assets, down from 80.87 MB. The model and ONNX runtime account for 71.61 MB. The remaining files include the reference data, decision code and [Pyodide 314.0.8](https://github.com/pyodide/pyodide/tree/314.0.8) with [Python 3.14.2](https://github.com/python/cpython/tree/v3.14.2). The build uses streaming gzip for the model and Brotli for both runtimes and the Python standard library. It checks every library file after repacking, verifies lossless compression and enforces a 79 MB limit on these assets. OCR and PDF support load separately when needed.

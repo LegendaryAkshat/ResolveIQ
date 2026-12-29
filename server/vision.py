@@ -140,6 +140,18 @@ def compare(vector: np.ndarray, sku: str | None, photo: Photo, logits: dict[str,
             return None
 
     compare_scores(category, photo, logits, alternate_reference)
+    # Merchant views often include other furniture or a dimension graphic.
+    # A category prompt alone cannot contradict a similar SKU-specific photo.
+    if (
+        not demo
+        and photo.comparison == "mismatch"
+        and photo.similarity is not None
+        and photo.similarity >= 0.72
+    ):
+        photo.comparison = "uncertain"
+        if photo.signal == "unrelated":
+            photo.signal = "uncertain"
+        photo.detail = "Catalog and category signals disagree. Ask for a full view and model label."
 
 
 def compare_scores(
