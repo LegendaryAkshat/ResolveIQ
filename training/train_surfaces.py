@@ -14,6 +14,7 @@ from server.invoice import clean_image
 from training.train_vision import training_images
 
 MANIFEST = Path(__file__).with_name("wood_surfaces.csv")
+EXTENSION = MANIFEST.with_name("wood_extension.csv")
 PACKAGE_PROMPTS = (
     (
         "a photo of a cardboard shipping box or a corrugated carton with packing tape",
@@ -28,15 +29,22 @@ PACKAGE_PROMPTS = (
 )
 
 
-def read_public(folder: Path):
-    """Only the listed source images are eligible. Never scan the folder for new files."""
+def training_rows():
     with MANIFEST.open(encoding="utf-8") as file:
+        yield from csv.DictReader(file)
+    with EXTENSION.open(encoding="utf-8") as file:
         for row in csv.DictReader(file):
-            path = folder / row["dataset"] / row["image"]
-            raw = path.read_bytes()
-            if sha256(raw).hexdigest() != row["sha256"]:
-                raise ValueError(f"Unexpected contents of public image {row['image']}")
-            yield raw, row["subtype"] or row["label"]
+            if row["split"] == "train":
+                yield dict(row, dataset="field")
+
+
+def read_public(folder: Path):
+    """Read only the training manifests, even when test photos share the directory."""
+    for row in training_rows():
+        raw = (folder / row["dataset"] / row["image"]).read_bytes()
+        if sha256(raw).hexdigest() != row["sha256"]:
+            raise ValueError(f"Unexpected contents of public image {row['image']}")
+        yield raw, row["subtype"] or row["label"], row["dataset"]
 
 
 def features(raw: bytes) -> np.ndarray:
@@ -45,23 +53,33 @@ def features(raw: bytes) -> np.ndarray:
         return vision.defect_features(image, vector)
 
 
-def ridge(vectors, targets):
+def ridge(vectors, targets, sample_weight=None):
     """Fit the intercept separately so only feature coefficients are penalized."""
-    mean = vectors.mean(axis=0)
-    x = vectors - mean
     y = np.asarray(targets, dtype=np.float64)
+    mean = np.average(vectors, axis=0, weights=sample_weight)
+    offset = np.average(y, axis=0, weights=sample_weight)
+    x = vectors - mean
+    y = y - offset
+    if sample_weight is not None:
+        # Normalize weights so the regularization strength stays comparable.
+        scale = np.sqrt(sample_weight / sample_weight.mean())
+        x *= scale[:, None]
+        y *= scale if y.ndim == 1 else scale[:, None]
     gram = x @ x.T + 0.4 * np.eye(len(x))
-    weights = x.T @ np.linalg.solve(gram, y - y.mean(axis=0))
-    return weights, y.mean(axis=0) - mean @ weights
+    weights = x.T @ np.linalg.solve(gram, y)
+    return weights, offset - mean @ weights
 
 
-def fit(wood, labels, originals, original_labels):
+def fit(wood, labels, originals, original_labels, *, sources):
     # The surface probe selects close-ups. The original model still handles
     # complete products and wide scenes.
     scope, intercept = ridge(
         np.vstack([wood, originals]), np.r_[np.ones(len(wood)), -np.ones(len(originals))]
     )
-    damage, offset = ridge(wood, np.where(labels == "intact", -1, 1))
+    # The production-line source contains only damaged wood. Limit its influence
+    # on the intact/damaged boundary, retaining all its subtype annotations.
+    condition_weight = np.where(sources == "coat", 0.5, 1.0)
+    damage, offset = ridge(wood, np.where(labels == "intact", -1, 1), condition_weight)
 
     # Generic damage annotations teach surface condition only. Do not guess a
     # specific failure type for a photo with only a binary ground truth.
@@ -69,7 +87,14 @@ def fit(wood, labels, originals, original_labels):
     selected = np.isin(labels, classes)
     base = np.isin(original_labels, classes)
     known = np.concatenate([labels[selected], original_labels[base]])
-    subtype, bias = ridge(np.vstack([wood[selected], originals[base]]), known[:, None] == classes)
+    # Dents are scarce. Square-root balancing reduces the scratch bias without
+    # giving a few provisional dent annotations the weight of an entire class.
+    _, indices, counts = np.unique(known, return_inverse=True, return_counts=True)
+    subtype, bias = ridge(
+        np.vstack([wood[selected], originals[base]]),
+        known[:, None] == classes,
+        1 / np.sqrt(counts[indices]),
+    )
     return (
         np.column_stack([scope, damage, subtype]).T.astype(np.float32),
         np.r_[intercept, offset, bias].astype(np.float32),
@@ -100,12 +125,19 @@ def package_vectors():
 def train(folder: Path, output: Path):
     if not vision.ready():
         raise RuntimeError("Install the pinned CLIP weights with python -m server.download")
-    wood, labels = zip(*((features(raw), label) for raw, label in read_public(folder)), strict=True)
+    wood, labels, sources = zip(
+        *((features(raw), label, source) for raw, label, source in read_public(folder)),
+        strict=True,
+    )
     original, base = zip(
         *((features(p.read_bytes()), k) for p, k in training_images()), strict=True
     )
     weights, bias = fit(
-        np.asarray(wood), np.asarray(labels), np.asarray(original), np.asarray(base)
+        np.asarray(wood),
+        np.asarray(labels),
+        np.asarray(original),
+        np.asarray(base),
+        sources=np.asarray(sources),
     )
     np.savez(output, weights=weights, bias=bias, packaging=package_vectors())
     print(f"Fitted {len(wood)} public surfaces and {len(original)} original training views.")

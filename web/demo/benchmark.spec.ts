@@ -56,6 +56,7 @@ test("classify the photo benchmark through the public workers", async ({
 
       try {
         const results = [];
+        const tiesToCheck = new Set(["scratch", "dent"]);
         const path = "./runtime/photo-inputs.mjs";
         const fallback =
           typeof OffscreenCanvas === "undefined" ? await import(path) : null;
@@ -84,6 +85,38 @@ test("classify the photo benchmark through the public workers", async ({
             measurements: [view],
           };
           const decision = await run<Decision>(policy, claim);
+          const primary = decision.photos[0];
+          if (!primary.mismatch && tiesToCheck.delete(primary.label)) {
+            // Exercise each side of a near tie with a matching invoice.
+            const tied = await run<Decision>(policy, {
+              ...claim,
+              document: {
+                method: "Text",
+                text: `Order ID: ORD-51876\nSKU: ${sku}\nDate: 2026-12-19`,
+              },
+              measurements: [
+                {
+                  ...view,
+                  surface: {
+                    package: 0,
+                    scope: 1,
+                    damage: 1,
+                    types: { dent: 0.48, scratch: 0.49, break: 0.03 },
+                  },
+                },
+              ],
+            });
+            const photo = tied.photos[0];
+            if (
+              photo.label !== primary.label ||
+              photo.damage ||
+              photo.margin !== null ||
+              !photo.review?.includes("side-lit") ||
+              tied.finding.outcome === "replace"
+            ) {
+              throw new Error("Tied defects must go to review");
+            }
+          }
           if (!results.length) {
             // Exercise the exported review rule independently of the photo labels.
             view.surface.package = 100;
@@ -102,6 +135,8 @@ test("classify the photo benchmark through the public workers", async ({
           }
           results.push(decision.photos[0]);
         }
+        if (tiesToCheck.size)
+          throw new Error("Missing surface defect fixtures");
         return results;
       } finally {
         vision.terminate();

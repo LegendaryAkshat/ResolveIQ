@@ -1,5 +1,7 @@
 # Real wood surface evaluation
 
+These results describe [the first surface model](https://github.com/LegendaryAkshat/ResolveIQ/commit/6b0f75dd97248374d6766a8c3d28637ff90e8222). For the current release and updated scores on these photos, see the [scratch and dent evaluation](surface-evaluation.md).
+
 **The mobile browser classified 74 of 97 fresh phone photos correctly.** The previous classifier got 40 right on the same views. The biggest gain was recognizing intact surfaces. The browser also missed four more damaged surfaces, so an intact suggestion still needs verification when the customer reports damage.
 
 ## Final holdout

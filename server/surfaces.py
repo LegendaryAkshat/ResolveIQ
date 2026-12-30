@@ -47,31 +47,28 @@ def review(photo: Photo, logits: dict, surface: dict | None) -> None:
             return
         # Signed ridge scores. Require a clear negative before dismissing
         # a possible mark. A borderline score cannot overturn an intact view.
-        if surface["damage"] < -0.20:
+        if surface["damage"] < 0 and photo.signal == "intact":
+            return
+        if surface["damage"] < -0.15:
             signal = "intact"
             detail = "No clear surface damage in this view. Ask for another angle to confirm."
-        elif surface["damage"] < 0 and photo.signal == "intact":
-            return
         else:
             scores = surface["types"]
-            signal = max(scores, key=scores.get)
-            # A narrow lead over a competing label is not enough to overturn
-            # the original classifier when both see a plausible defect.
-            if photo.signal in scores and scores[signal] - scores[photo.signal] < 0.15:
-                return
-            if sorted(scores.values())[-2] > scores[signal] - 0.05:
-                signal = "uncertain"
-                detail = "Two surface defects look similar. Request another angle."
+            signal, runner_up, _ = sorted(scores, key=scores.get, reverse=True)
+            if scores[signal] - scores[runner_up] < 0.05:
+                # Keep a supported primary suggestion, but a tie cannot
+                # authorize a replacement. Discard the old margin below.
+                signal = photo.signal if photo.signal in (signal, runner_up) else "uncertain"
+                detail = "Possible surface damage. Request a side-lit photo from another angle."
             else:
+                if photo.signal in scores and scores[signal] - scores[photo.signal] < 0.10:
+                    return
                 name = {"break": "crack or break", "scratch": "scratch or scuff", "dent": "dent"}
                 detail = (
                     f"Possible {name[signal]} in a surface close-up. Verify the part and damage."
                 )
-        if photo.signal == signal:
-            return
 
-    # The old margin and prompt score describe a different label. Never reuse
-    # them as confidence for this new suggestion, even on a catalog match.
+    # The original margin is unreliable after a tie or a change of label.
     photo.signal = signal
     photo.detail = detail
     photo.conflict = detail

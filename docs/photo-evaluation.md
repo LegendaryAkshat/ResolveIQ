@@ -1,6 +1,6 @@
 # Browser photo evaluation
 
-For real phone photos and production-line scratches and cracks, see the [wood surface evaluation](wood-evaluation.md). The tables below cover synthetic regression images.
+For real phone photos and production-line scratches and cracks, see the [surface evaluation](surface-evaluation.md). The tables below cover synthetic regression images.
 
 The [browser test](../web/demo/benchmark.spec.ts) passes each WebP through the public vision and decision workers. The expected labels stay in the test process. Run it from `web` after [building the demo](deployment.md).
 

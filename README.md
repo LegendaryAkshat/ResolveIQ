@@ -24,7 +24,7 @@ Files stay on the device. The first photo check downloads about 78 MB of model a
 
 ## What we tested
 
-On [97 held-out phone photos of wood surfaces](docs/wood-evaluation.md), the browser correctly distinguished damaged and intact wood in 74 cases, up from 40. It recognized more intact surfaces but missed 9 of 33 damaged ones. Conflicting evidence still goes to a reviewer. This test covers surface condition only.
+On [220 held-out phone photos of wood surfaces](docs/surface-evaluation.md), the browser correctly classified 166 as damaged or intact, up from 148. It detected 104 of 138 damaged surfaces. It still confused some scratches and dents, so close calls go to a reviewer with a request for a side-lit photo. The report includes a separate 263-photo replication.
 
 The [photo benchmark](docs/photo-evaluation.md) checks 240 synthetic photos. The browser also runs 620 controlled cases against the workspace rules. The [real-file checks](docs/day10-evaluation.md) cover catalog views, large phone photos and invoice layouts. They measure different things. The project still needs independently labeled customer claims and a timed human comparison.
 
