@@ -14,6 +14,17 @@ import { basename } from "node:path";
 // Copy only the browser runtimes needed by the standalone demo. Optional review weights load separately.
 const output = "out/ResolveIQ";
 const runtime = output + "/runtime";
+// Only publish the selected synthetic photos. The browser fetches one per claim.
+const claims = JSON.parse(readFileSync("claims.json", "utf8"));
+mkdirSync(output + "/sample-photos", { recursive: true });
+for (const { source, photo } of claims) {
+  const folder =
+    typeof source === "number" ? "../../tests/fixtures/vision" : "../public";
+  copyFileSync(
+    folder + "/" + source + ".webp",
+    output + "/sample-photos/" + photo + ".webp",
+  );
+}
 mkdirSync(runtime, { recursive: true });
 for (const file of [
   "@huggingface/transformers/dist/transformers.min.js",

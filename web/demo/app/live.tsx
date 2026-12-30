@@ -25,8 +25,7 @@ import {
 import { Brand } from "../../app/brand";
 import { Results } from "./results";
 import Walkthrough from "../../app/walkthrough";
-import chair from "../../public/products/chair.webp";
-import split from "../../public/products/split.webp";
+import claims from "../claims.json";
 import {
   DecisionEngine,
   type Catalog,
@@ -57,6 +56,8 @@ type Samples = ComponentProps<typeof Walkthrough>["samples"];
 // The exported HTML can be interactive-looking before React has wired up taps.
 const subscribe = () => () => {};
 const today = () => new Date().toISOString().slice(0, 10);
+const samplePhoto = (name: string) =>
+  "/ResolveIQ/sample-photos/" + name + ".webp";
 
 export function DemoApp({
   samples,
@@ -67,12 +68,16 @@ export function DemoApp({
 }) {
   const [guided, setGuided] = useState(false);
   const [version, setVersion] = useState(0);
+  // Keep the sequence when Clear resets the form or a visitor opens the guide.
+  const [nextSample, setNextSample] = useState(0);
   if (guided)
     return <Walkthrough samples={samples} onLive={() => setGuided(false)} />;
   return (
     <Live
       key={version}
       catalog={catalog}
+      nextSample={nextSample}
+      onSample={(index) => setNextSample((index + 1) % claims.length)}
       reset={() => setVersion((v) => v + 1)}
       examples={() => setGuided(true)}
     />
@@ -138,10 +143,14 @@ function Upload({
 
 function Live({
   catalog,
+  nextSample,
+  onSample,
   reset,
   examples,
 }: {
   catalog: Catalog;
+  nextSample: number;
+  onSample: (index: number) => void;
   reset: () => void;
   examples: () => void;
 }) {
@@ -155,6 +164,10 @@ function Live({
     })),
   ];
   const [product, setProduct] = useState(choices[0]);
+  const [loaded, setLoaded] = useState<number>();
+  const shown = loaded ?? nextSample;
+  const example = claims[shown];
+  const featured = catalog.products.find((item) => item.sku === example.sku)!;
   const [reported, setReported] = useState(today);
   const [stock, setStock] = useState("catalog");
   const [order, setOrder] = useState("");
@@ -222,32 +235,44 @@ function Live({
     if (isPhoto) setPhotos(files);
     else setInvoice(files[0]);
   }
-  async function sample(runNow: boolean) {
+  async function sample(index: number, runNow = false) {
     if (active.current) return;
-    changed();
+    const item = claims[index];
+    const product = catalog.products.find((p) => p.sku === item.sku)!;
+    setError("");
     setStatus("Opening the sample files…");
     const controller = new AbortController();
     active.current = controller;
     const deadline = setTimeout(() => controller.abort("timeout"), 20000);
     let claim: Intake;
     try {
-      const response = await fetch(split.src, { signal: controller.signal });
+      const response = await fetch(samplePhoto(item.photo), {
+        signal: controller.signal,
+      });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
+      // Local servers can deliver WebP as application/octet-stream.
+      const bitmap = await createImageBitmap(blob);
+      bitmap.close();
       controller.signal.throwIfAborted();
-      const purchased = new Date(Date.now() - 7 * 86400000)
+      const reported = today();
+      const purchased = new Date(Date.parse(reported) - item.days * 86400000)
         .toISOString()
         .slice(0, 10);
       claim = {
-        product: catalog.products[0],
-        stock: "catalog",
-        reported: today(),
-        order: "ORD-84167",
-        notes: "The front left leg arrived with a deep crack.",
-        photos: [new File([blob], "split-leg.webp", { type: "image/webp" })],
+        product,
+        stock: item.stock ?? "catalog",
+        reported,
+        order: item.order,
+        notes: item.notes,
+        photos: [
+          new File([blob], item.photo + ".webp", { type: "image/webp" }),
+        ],
         invoice: new File(
-          ["Order ID: ORD-84167\nSKU: AAR-01\nDate: " + purchased],
-          "chair-invoice.txt",
+          [
+            `Order ID: ${item.invoiceOrder ?? item.order}\nSKU: ${item.sku}\nDate: ${purchased}`,
+          ],
+          (index === 0 ? "chair" : item.photo) + "-invoice.txt",
           { type: "text/plain" },
         ),
       };
@@ -260,6 +285,9 @@ function Live({
       active.current = null;
       setStatus("");
     }
+    changed();
+    setLoaded(index);
+    onSample(index);
     setProduct(claim.product);
     setStock(claim.stock);
     setReported(claim.reported);
@@ -525,31 +553,48 @@ function Live({
           aria-label="Investigation result"
         >
           {run ? (
-            <Results
-              run={run}
-              catalog={catalog}
-              preview={preview}
-              firstPhoto={photos[0]}
-            />
+            <>
+              <div className="line sample-next">
+                <small>
+                  Next sample · {nextSample + 1} of {claims.length}
+                </small>
+                <button
+                  type="button"
+                  className="live-link"
+                  disabled={!!status}
+                  onClick={() => void sample(nextSample)}
+                >
+                  Load sample files <ArrowRight />
+                </button>
+              </div>
+              <Results
+                run={run}
+                catalog={catalog}
+                preview={preview}
+                firstPhoto={photos[0]}
+              />
+            </>
           ) : (
             <>
               <div className="panel live-intro">
-                <small>Sample claim · AAR-01</small>
-                <h2>Does a cracked leg mean replacing the whole chair?</h2>
+                <small aria-live="polite">
+                  Sample {shown + 1} of {claims.length} · {example.sku}
+                </small>
+                <h2>{example.title}</h2>
                 <div className="tour-photos">
                   <figure>
                     <Image
-                      src={chair}
-                      alt="Catalog chair"
+                      src={"/ResolveIQ/" + featured.image + ".webp"}
+                      alt={featured.name}
                       width={340}
                       height={230}
                     />
-                    <figcaption>Catalog chair</figcaption>
+                    <figcaption>Catalog {featured.image}</figcaption>
                   </figure>
                   <figure>
                     <Image
-                      src={split}
-                      alt="Sample split chair leg"
+                      src={samplePhoto(example.photo)}
+                      alt={example.title}
                       width={340}
                       height={230}
                     />
@@ -557,15 +602,16 @@ function Live({
                   </figure>
                 </div>
                 <p>
-                  Run the photo and invoice through ResolveIQ, or edit the
-                  sample first.
+                  {loaded === undefined
+                    ? "Run this claim or load its files to edit them. Each new load opens a different sample."
+                    : "Files loaded. Run this sample or load the next claim."}
                 </p>
                 <div className="sample-actions">
                   <button
                     type="button"
                     className="primary"
                     disabled={!hydrated || !!status}
-                    onClick={() => void sample(true)}
+                    onClick={() => void sample(shown, true)}
                   >
                     Run sample <ArrowRight />
                   </button>
@@ -573,7 +619,7 @@ function Live({
                     type="button"
                     className="secondary"
                     disabled={!hydrated || !!status}
-                    onClick={() => void sample(false)}
+                    onClick={() => void sample(nextSample)}
                   >
                     Load sample files
                   </button>

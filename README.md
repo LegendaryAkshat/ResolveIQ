@@ -10,7 +10,7 @@ In the example, a leg costs **₹650** and a chair costs **₹6,490**. The ₹5,
 
 ## Try the same claim three ways
 
-Open the [public demo](https://legendaryakshat.github.io/ResolveIQ/) or its [Vercel mirror](https://resolveiq-demo-mu.vercel.app/) without signing in. **Run sample** analyzes the photo and invoice in your browser. To inspect or edit the inputs first, choose **Load sample files**.
+Open the [public demo](https://legendaryakshat.github.io/ResolveIQ/) or its [Vercel mirror](https://resolveiq-demo-mu.vercel.app/) without signing in. **Run sample** analyzes the displayed claim in your browser. **Load sample files** fills the form with a different fictional claim on each click. Try all 20 across seven products before the sequence repeats. Each has its own photo, invoice and complaint. Edit the inputs and choose **Run investigation** to test your changes.
 
 | Try this | What to look for |
 | --- | --- |

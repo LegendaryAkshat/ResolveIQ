@@ -301,6 +301,19 @@
 .sample-actions {
   gap: 10px;
 }
+.sample-next {
+  gap: 8px;
+  padding-inline: 4px;
+}
+.sample-next .live-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+.sample-next svg {
+  width: 16px;
+}
 .sample-actions button {
   flex: 1;
   min-height: 45px;
