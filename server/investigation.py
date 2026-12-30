@@ -35,19 +35,52 @@ from .models import Check, Claim, Finding, Invoice, Option, Photo
 from .operations import SAFETY
 from .retrieval import suggest_part
 
-DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s)?|wobbly|bent|shattered|ripped)\b"
-MISSING_WORDS = r"\b(missing|not included|without|not in the box|(?:didn['’]t|did not) (come|receive)|short of|left out)\b"
+DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s|ing)?|wobbly|bent|shattered|ripped)\b"
+MISSING_WORDS = r"\b(missing|not included|without|not in the box|(?:didn['’]t|did not) (?:come|receive|arrive)|never (?:came|arrived|received)|(?:was|were) omitted|short (?:of|in)|left out)\b"
 MISSING_DISPUTED = (
-    r"\b(?:no|none|nothing|never|found|located|recovered|turned up|"
-    r"already received|all present|weren['’]t)\b"
+    r"\b(?:no (?:longer|more) missing|(?:not|never|weren['’]t) missing|"
+    r"no\s+(?:missing\b|(?:\w+\s+){0,2}(?:is|are|was|were)\s+missing\b)|"
+    r"(?:nothing|none) (?:is|was|are|were) missing|"
+    r"already received|all (?:\w+\s+){0,2}(?:present|accounted for))\b|"
+    r"\b(?:found|located|recovered|turned up)\s+"
+    r"(?:(?:the|my|our|all|both|every)\s+)?"
+    r"(?:missing\s+)?"
+    r"(?:it|them|everything|part|piece|item|kit|pack(?:et)?|bag|bolts?|screws?|washers?|"
+    r"pins?|pegs?|cushions?|drawers?|legs?|foot|feet|hinges?|shel(?:f|ves)|"
+    r"arm\s?rests?|hardware|fasteners?)\b"
+    r"(?!\s+(?:is|was|are|were)\s+(?:empty|missing|broken|cracked|damaged|snapped|torn|dented|scratched)\b)"
+    r"(?!\s+empty\b)|"
+    r"\b(?:it|they|everything|bolts?|screws?|washers?|pins?|pegs?|cushions?|drawers?|"
+    r"legs?|hinges?|kit|pack(?:et)?|part)\s+"
+    r"(?:has |have |was |were |just )?(?:turned up|been found|been located|been recovered)\b"
 )
 REVIEW_WORDS = (
     r"\b(accident\w*|dropped|misuse|spilled|"
     r"both|several(?! (?:marks|scratches|dents)\b)|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
 )
 NEGATED_ISSUE = (
-    r"\b(?:intact|undamaged|(?:is|looks|seems|was) fine|(?:not|never) missing)\b|"
+    r"\b(?:intact|undamaged|(?:is|looks|seems|was) fine|(?:not|never) missing|"
+    r"(?:isn['’]t|aren['’]t|wasn['’]t)\s+(?:damaged|broken|cracked|dented|scratched|missing))\b|"
     rf"\b(?:no|not|never|without)\s+(?:(?:visible|obvious|any|signs? of)\s+)*{DAMAGE_WORDS}"
+)
+NUMBER_WORDS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+}
+OTHER_PARTS_CLAUSE = (
+    r"\b(?:the\s+)?(?:rest|remainder|remaining|everything\s+else|nothing\s+else|"
+    r"other\s+(?:parts?|items?|pieces?|legs?|cushions?|shelves?|doors?|drawers?|panels?)|"
+    r"apart\s+from\s+(?:that|this))\b"
+)
+SPATIAL_LANDMARK = (
+    r"\b(?:beside|next\s+to|near|by|around|above|below|beneath|under|behind|"
+    r"in\s+front\s+of|alongside)\s+(?:the|a|an|my|its|one)?\s*"
 )
 
 # A catalog term can name the parent of the failed part or a different product.
@@ -96,12 +129,65 @@ def reported_missing(text: str, part: Part) -> bool:
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
     after = (
         r" (?:(?:is|are|was|were|seems|appears) )?"
-        r"(?:missing|not included|not in the box|(?:didn['’]t|did not) come(?! with (?!the rest\b))|left out)\b"
+        r"(?:missing|not included|not in the box|omitted|never (?:came|arrived)|"
+        r"(?:didn['’]t|did not) (?:come(?! with (?!the rest\b))|arrive)|left out)\b"
         r"(?=$|[.,!?;:]| (?:from|of|in|on|with|when|at|and|for|today|please)\b)"
     )
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
         return False
     return bool(re.search(before + name, text) or re.search(name + after, text))
+
+
+def _single_item_shortage(match: re.Match[str]) -> bool:
+    raw_got, raw_total = match.group(1), match.group(2)
+    got = int(raw_got) if raw_got.isdigit() else NUMBER_WORDS.get(raw_got, -1)
+    total = int(raw_total) if raw_total.isdigit() else NUMBER_WORDS.get(raw_total, -1)
+    return total > 1 and total - got == 1
+
+
+def needs_quantity_review(text: str) -> bool:
+    """Ignore single-part break idioms, furniture sizes and one-short pack counts."""
+    cleaned = re.sub(
+        r"\b(?:broke[n]?|split|snapped|cracked)\s+(?:cleanly\s+|right\s+)?in(?:to)?\s+two(?:\s+(?:pieces|halves))?\b",
+        "broken",
+        text,
+    )
+    cleaned = re.sub(r"\b(?:two|three|2|3)\s+seater\b", "seater", cleaned)
+    num = r"(?:one|two|three|four|five|six|seven|eight|[1-8])"
+    cleaned = re.sub(
+        rf"\bonly\s+({num})\s+(?:out\s+)?of\s+(?:the\s+)?({num})\b",
+        lambda m: "one short" if _single_item_shortage(m) else m.group(0),
+        cleaned,
+    )
+    return bool(re.search(REVIEW_WORDS, cleaned))
+
+
+def is_negated(text: str, matches: list[Part]) -> bool:
+    """Ignore reassurance about unaffected parts in another clause."""
+    clauses = [
+        clause.strip()
+        for clause in re.split(r"[.!?;]+|\b(?:but|however|though|although)\b", text)
+        if clause.strip()
+    ]
+    aliases = [alias for part in matches for alias in part.aliases]
+    for clause in clauses:
+        if not re.search(NEGATED_ISSUE, clause):
+            continue
+        mentions_part = any(re.search(rf"\b{re.escape(alias)}\b", clause) for alias in aliases)
+        if not mentions_part and re.search(OTHER_PARTS_CLAUSE, clause):
+            continue
+        return True
+    return False
+
+
+def has_part_conflict(text: str, product: str) -> bool:
+    """Allow excluded fittings as spatial landmarks without ignoring damage to them."""
+    exclusions = PART_CONFLICTS.get(product)
+    if exclusions:
+        masked = re.sub(rf"{SPATIAL_LANDMARK}(?:{exclusions})\b", "landmark", text)
+        if re.search(rf"\b(?:{exclusions})\b", masked):
+            return True
+    return bool(re.search(r"\b(?:screw|bolt|pin|peg) holes?\b", text))
 
 
 def identify(state: State) -> dict:
@@ -115,20 +201,14 @@ def identify(state: State) -> dict:
         for part in product.parts
         if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
     ]
-    exclusions = PART_CONFLICTS.get(claim.product)
-    conflict = (exclusions and re.search(rf"\b(?:{exclusions})\b", text)) or re.search(
-        r"\b(?:screw|bolt|pin|peg) holes?\b", text
-    )
-    negated = re.search(NEGATED_ISSUE, text) or (missing and re.search(MISSING_DISPUTED, text))
+    conflict = has_part_conflict(text, claim.product)
+    negated = is_negated(text, matches) or (not damage and bool(re.search(MISSING_DISPUTED, text)))
     part = matches[0] if len(matches) == 1 and not (conflict or negated) else None
     unclear_missing = missing and part is not None and not reported_missing(text, part)
     if unclear_missing:
         part = None
     clear = bool(
-        part
-        and issue != "Unclear"
-        and not SAFETY.search(text)
-        and not re.search(REVIEW_WORDS, text)
+        part and issue != "Unclear" and not SAFETY.search(text) and not needs_quantity_review(text)
     )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     reference = part
