@@ -149,8 +149,17 @@ export function Results({
               </dd>
               <dt>CLIP prompt</dt>
               <dd>{signals[photo.prompt]}</dd>
-              <dt>Classifier margin</dt>
-              <dd>{photo.margin.toFixed(2)}</dd>
+              {photo.review ? (
+                <>
+                  <dt>Review needed</dt>
+                  <dd>{photo.review}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>Classifier margin</dt>
+                  <dd>{photo.margin?.toFixed(2) ?? "Unavailable"}</dd>
+                </>
+              )}
             </dl>
           </div>
         ))}

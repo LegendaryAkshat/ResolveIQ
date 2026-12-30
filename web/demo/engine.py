@@ -23,6 +23,7 @@ from workspace import (
     plan,
     rank_prompts,
     reconcile,
+    review,
     review_merchant_product,
     triage,
     vacant_slot,
@@ -62,6 +63,7 @@ def analyze_view(measurement, sku):
     category = CATALOG[sku].image if sku in CATALOG else None
     photo.similarity = references.get(category)
     compare_scores(category, photo, scores, references.get)
+    review(photo, scores, measurement.get("surface"))
     confirm_damage(photo, sku)
     return photo, dict(
         label=photo.signal,
@@ -69,7 +71,8 @@ def analyze_view(measurement, sku):
         similarity=photo.similarity,
         mismatch=photo.comparison == "mismatch",
         damage=photo.result == "damage",
-        margin=measurement["combined"]["margin"],
+        margin=None if photo.conflict else measurement["combined"]["margin"],
+        review=photo.conflict,
     )
 
 

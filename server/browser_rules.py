@@ -15,6 +15,7 @@ from . import (
     operations,
     photos,
     product_index,
+    surfaces,
     vision,
 )
 
@@ -54,6 +55,7 @@ def export_rules(directory: Path) -> None:
             "PRODUCT_WORDS DEFECTS identity_conflicts photo_conflicts assess merchant_report",
         ),
         source(photos, "combine"),
+        source(surfaces, "review"),
         source(
             vision,
             """

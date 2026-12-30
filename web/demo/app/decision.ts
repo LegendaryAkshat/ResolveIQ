@@ -1,6 +1,12 @@
 type Vote = { label: string; margin: number };
 export type Measurement = {
   scores: Record<string, number>;
+  surface?: {
+    package: number;
+    scope: number;
+    damage: number;
+    types: Record<string, number>;
+  };
   similarities: Record<string, number>;
   combined: Vote;
   scene: Vote;
@@ -13,7 +19,8 @@ export type PhotoResult = {
   label: string;
   prompt: string;
   similarity: number | null;
-  margin: number;
+  margin: number | null;
+  review?: string | null;
   damage: boolean;
   mismatch: boolean;
 };

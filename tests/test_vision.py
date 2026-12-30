@@ -51,6 +51,7 @@ def test_scattered_fasteners_are_not_a_tray_with_a_vacancy():
 @pytest.fixture
 def model(monkeypatch):
     # Exercise the real scoring, comparison and safety gates even without ONNX in CI.
+    monkeypatch.setattr(vision.surfaces, "measure", lambda scene, detail: None)
     logits = dict.fromkeys(vision.PROMPTS, 0.0)
     logits.update(crack=30, chair=29)
     monkeypatch.setattr(vision, "ready", lambda: True)

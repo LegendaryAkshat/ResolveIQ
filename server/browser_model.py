@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import onnx
 
-from . import vision
+from . import surfaces, vision
 from .browser_rules import ROOT, export_rules
 from .catalog import POLICIES, PRODUCTS
 
@@ -57,7 +57,14 @@ def export(directory: Path) -> None:
     filename = f"clip-{digest[:16]}.bin"
     (public / filename).write_bytes(compressed)
     weights_path.unlink()
+    surface_weights, surface_bias, packaging = surfaces.parameters()
     model = {
+        "surface": {
+            "weights": surface_weights.tolist(),
+            "bias": surface_bias.tolist(),
+            "classes": surfaces.TYPES,
+            "packaging": packaging.tolist(),
+        },
         "bytes": len(raw),
         "file": filename,
         "sha256": digest,

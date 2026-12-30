@@ -57,6 +57,20 @@ function predict(model, feature) {
   return { label: first.label, margin: first.score - second.score };
 }
 
+function surfaceReview(model, full, combined) {
+  const [scope, damage, ...subtypes] = model.weights.map(
+    (row, i) => dot(row, combined) + model.bias[i],
+  );
+  return {
+    package: 100 * Math.max(...model.packaging.map((row) => dot(row, full))),
+    scope,
+    damage,
+    types: Object.fromEntries(
+      model.classes.map((key, i) => [key, subtypes[i]]),
+    ),
+  };
+}
+
 function measure(model, full, detail) {
   const { prompts, references } = model;
   const combined = full.map((x, i) => (x + detail[i]) / 2);
@@ -73,6 +87,7 @@ function measure(model, full, detail) {
   // Keep the two independent votes for close calls without another model pass.
   return {
     scores,
+    surface: model.surface && surfaceReview(model.surface, full, combined),
     similarities,
     combined: predict(model, combined),
     scene: predict(model, full),

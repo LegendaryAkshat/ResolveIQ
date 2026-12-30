@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
+from . import surfaces
 from .catalog import CATALOG
 from .download import MODEL_DIR
 from .models import Photo
@@ -265,8 +266,10 @@ def predict_defect(vector: np.ndarray) -> tuple[str, float]:
     return CLASSES[first], float(scores[first] - scores[second])
 
 
-def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -> Photo:
-    # At most one close-up pass, scoped to this image. Easy hardware cases skip it.
+def classify(
+    image: Image.Image, vector: np.ndarray, logits: dict[str, float], sku: str | None = None
+) -> Photo:
+    # Reuse the same close-up across both classifiers.
     @cache
     def crop():
         return detail_view(image)
@@ -282,13 +285,16 @@ def classify(image: Image.Image, vector: np.ndarray, logits: dict[str, float]) -
         detail = crop()[1]
         return predict_defect(detail if view == "detail" else (vector + detail) / 2)
 
-    return classify_scores(
+    photo = classify_scores(
         logits,
         rank_prompts(logits),
         predict,
         lambda: empty_bay(image),
         lambda: crop()[0]["hardware"] - crop()[0]["empty"],
     )
+    compare(vector, sku, photo, logits)
+    surfaces.review(photo, logits, surfaces.measure(vector, crop()[1]))
+    return photo
 
 
 def rank_prompts(logits: dict[str, float]) -> tuple[str, str, float, float]:
@@ -488,8 +494,7 @@ def inspect_view(raw: bytes, sku: str | None) -> Photo:
                         detail="Edges are too soft to verify damage. Request a focused close-up.",
                     )
                 logits, vector = encode(image)
-                photo = classify(image, vector, logits)
-            compare(vector, sku, photo, logits)
+                photo = classify(image, vector, logits, sku)
             return confirm_damage(photo, sku)
         except Exception:
             logging.exception("Photo inference failed")

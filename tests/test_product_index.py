@@ -219,6 +219,7 @@ def test_merchant_photo_uses_best_view_and_stays_in_review(index, tmp_path, monk
     monkeypatch.setattr(vision, "ready", lambda: True)
     monkeypatch.setattr(vision, "predict_defect", lambda vector: ("break", 0.6))
     monkeypatch.setattr(vision, "encode", lambda image: (logits, np.array([1.0, 0.0])))
+    monkeypatch.setattr(vision.surfaces, "measure", lambda scene, detail: None)
     monkeypatch.setattr(
         vision,
         "reference_vector",

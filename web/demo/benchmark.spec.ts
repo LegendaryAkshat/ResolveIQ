@@ -72,14 +72,34 @@ test("classify the photo benchmark through the public workers", async ({
           } else {
             view = await run<Measurement>(vision, { image }, [image]);
           }
-          const decision = await run<Decision>(policy, {
+          if (!view.surface || !Number.isFinite(view.surface.damage)) {
+            throw new Error("Surface classifier did not return a valid score");
+          }
+          const claim = {
             sku,
             stock: "catalog",
             notes: "Arrived damaged in shipping.",
             reported: "2026-12-29",
             order: "ORD-51876",
             measurements: [view],
-          });
+          };
+          const decision = await run<Decision>(policy, claim);
+          if (!results.length) {
+            // Exercise the exported review rule independently of the photo labels.
+            view.surface.package = 100;
+            const parcel = await run<Decision>(policy, claim);
+            const photo = parcel.photos[0];
+            if (
+              photo.label !== "unrelated" ||
+              photo.mismatch ||
+              photo.damage ||
+              photo.margin !== null ||
+              !photo.review ||
+              parcel.finding.outcome === "replace"
+            ) {
+              throw new Error("Packaging must request fresh evidence");
+            }
+          }
           results.push(decision.photos[0]);
         }
         return results;
