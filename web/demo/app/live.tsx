@@ -36,6 +36,7 @@ import {
 } from "./decision";
 import {
   imageTypes,
+  withMediaType,
   maxBytes,
   maxPhotoBytes,
   inspect,
@@ -90,7 +91,11 @@ function Upload({
   const label = photo ? "Product photo" : "Invoice";
   const accept = [
     ...imageTypes,
-    ...(photo ? [] : ["application/pdf", "text/plain"]),
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ...(photo ? [] : ["application/pdf", "text/plain", ".pdf", ".txt"]),
   ].join(",");
   return (
     <div className="attachment">
@@ -114,7 +119,7 @@ function Upload({
           onChange={(e) => {
             const file = Array.from(e.target.files ?? []);
             e.target.value = "";
-            if (file.length) onChange(file);
+            if (file.length) onChange(file.map(withMediaType));
           }}
         />
       </label>

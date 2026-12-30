@@ -1,5 +1,6 @@
 // This module runs in a dedicated worker so CPU inference never blocks the form.
 import * as ort from "./ort.wasm.min.mjs";
+import { crop, traySlots } from "./photo-inputs.mjs";
 import { download, unpack } from "./compressed.mjs";
 
 ort.env.wasm.numThreads = 1;
@@ -28,23 +29,7 @@ async function loadModel() {
   return { model, session };
 }
 
-function pixels(image, fraction, lower) {
-  const canvas = new OffscreenCanvas(224, 224);
-  const ctx = canvas.getContext("2d");
-  const side = Math.min(image.width, image.height) * fraction;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(
-    image,
-    (image.width - side) / 2,
-    lower ? image.height - side : (image.height - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    224,
-    224,
-  );
-  const rgba = ctx.getImageData(0, 0, 224, 224).data;
+function pixels(rgba) {
   const size = 224 * 224;
   const input = new Float32Array(3 * size);
   const mean = [0.48145466, 0.4578275, 0.40821073];
@@ -58,38 +43,6 @@ function pixels(image, fraction, lower) {
 
 function dot(a, b) {
   return a.reduce((sum, x, i) => sum + x * b[i], 0);
-}
-
-// Grayscale statistics for the four-bay hardware tray used by server.vision.
-function traySlots(image) {
-  const ctx = new OffscreenCanvas(160, 160).getContext("2d");
-  ctx.drawImage(image, 0, 0, 160, 160);
-  return [0, 1, 2, 3].map((slot) => {
-    const { data, width, height } = ctx.getImageData(40 * slot + 5, 45, 30, 75);
-    const columns = new Float64Array(width);
-    let sum = 0,
-      squares = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      const gray = Math.round(
-        0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2],
-      );
-      columns[(i / 4) % columns.length] += gray;
-      sum += gray;
-      squares += gray * gray;
-    }
-    const count = data.length / 4;
-    const mean = sum / count;
-    const columnVariance =
-      columns.reduce(
-        (total, value) => total + (value / height - mean) ** 2,
-        0,
-      ) / columns.length;
-    return [
-      Math.sqrt(Math.max(0, squares / count - mean * mean)),
-      mean,
-      Math.sqrt(columnVariance),
-    ];
-  });
 }
 
 function predict(model, feature) {
@@ -130,20 +83,24 @@ function measure(model, full, detail) {
 }
 
 let runtime;
-self.onmessage = async ({ data: { image } }) => {
+self.onmessage = async ({ data: { image, views } }) => {
   try {
     runtime ??= loadModel();
     const { model, session } = await runtime;
     self.postMessage({
       progress: "Comparing the full photo and a close-up with the catalog…",
     });
-    const encode = async (fraction, lower = false) => {
+    const encode = async (rgba) => {
       const output = await session.run({
-        pixel_values: pixels(image, fraction, lower),
+        pixel_values: pixels(rgba),
       });
       return output.image_embeds.data;
     };
-    const result = measure(model, await encode(1), await encode(0.6));
+    const result = measure(
+      model,
+      await encode(views?.scene ?? crop(image, 1)),
+      await encode(views?.detail ?? crop(image, 0.6)),
+    );
     // The center crop may show an intact seat while the broken leg is near
     // the floor. Only conflicting views need another pass through the model.
     if (
@@ -151,15 +108,20 @@ self.onmessage = async ({ data: { image } }) => {
       result.detail.label === "intact" &&
       result.combined.margin < 0.2
     ) {
-      result.lower = predict(model, await encode(0.8, true));
+      result.lower = predict(
+        model,
+        await encode(views?.lower ?? crop(image, 0.8, true)),
+      );
     }
-    self.postMessage({ result: { ...result, slots: traySlots(image) } });
+    self.postMessage({
+      result: { ...result, slots: views?.slots ?? traySlots(image) },
+    });
   } catch {
     self.postMessage({
       error:
         "Couldn’t run the photo model. Check your connection or try a recent desktop browser.",
     });
   } finally {
-    image.close();
+    image?.close();
   }
 };

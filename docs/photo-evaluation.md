@@ -29,6 +29,14 @@ Both accelerated and software-rendered Chrome caught all 28 wrong-product submis
 
 The native workspace also classified all 32 new photos correctly, catching all four wrong-product submissions with no false alerts. It rated one of the new photos as strong evidence. Run `python -m training.evaluate_vision --split generalization` and `python -m training.evaluate_vision --split unseen` with the local model installed to reproduce that check.
 
+## Mobile photo preprocessing
+
+On browsers without OffscreenCanvas, the page prepares the center, detail and lower crops and transfers the pixels to the same inference worker. WebKit and Chrome produced identical decoded pixels on the comparison image, but their native high-quality resize filters disagreed. For crops under 1,024 pixels across, the fallback uses bilinear reduction with 8-bit weights and Mitchell–Netravali enlargement. Larger crops use native scaling to bound temporary memory on phones. Hardware measurements still use the original photo.
+
+The channel rounding in [photo-inputs.mjs](../web/demo/photo-inputs.mjs) comes from a synthetic grayscale ramp. To check it, draw opaque 2×2 patches in the reference Chrome canvas. For a gray level `k`, make the left column `k` and the right column `k + 128`. Above 127, use `k + 1` and `k - 127` instead. Increment the bottom-right value by one where there is room. Sample at horizontal fraction 1/256 and sweep the vertical fraction in steps of 1/256. This places the output at `k + 0.5` plus increments of 1/65,536. Record the first step that rounds up. The offsets approximate that boundary across channel ranges. No photo labels are used for calibration.
+
+To repeat the browser benchmark, build the demo and run `npx playwright test --config demo/playwright.config.ts demo/benchmark.spec.ts --browser webkit` from `web` with Playwright WebKit installed and `BROWSER_CHANNEL` unset. The test uses the available canvas path and checks every label and product flag. The confidence scores can still vary between devices.
+
 ## Download size
 
 The build measures the assets required for a first photo investigation, including the decision engine and the local Brotli decoder. The total fell from 80.87 MB to 78.12 MB. The model weights are unchanged. Brotli compresses the ONNX and Python runtimes and a repacked copy of the full Python standard library. The build verifies the contents and fails above 79 MB. The page itself, optional OCR and PDF support are separate. Browser caching and HTTP compression affect the actual transfer.

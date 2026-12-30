@@ -56,12 +56,22 @@ test("classify the photo benchmark through the public workers", async ({
 
       try {
         const results = [];
+        const path = "./runtime/photo-inputs.mjs";
+        const fallback =
+          typeof OffscreenCanvas === "undefined" ? await import(path) : null;
         for (const { sku, data } of inputs) {
           const bytes = Uint8Array.from(atob(data), (s) => s.charCodeAt(0));
           const image = await createImageBitmap(
             new Blob([bytes], { type: "image/webp" }),
           );
-          const view = await run<Measurement>(vision, { image }, [image]);
+          let view: Measurement;
+          if (fallback) {
+            const { views, buffers } = fallback.prepareViews(image);
+            image.close();
+            view = await run<Measurement>(vision, { views }, buffers);
+          } else {
+            view = await run<Measurement>(vision, { image }, [image]);
+          }
           const decision = await run<Decision>(policy, {
             sku,
             stock: "catalog",

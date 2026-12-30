@@ -1,10 +1,31 @@
 import type { Worker as OcrWorker } from "tesseract.js";
+import { prepareViews } from "../photo-inputs.mjs";
 import type { Measurement } from "./decision";
 
 export const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 export const maxBytes = 4 * 1024 * 1024;
 export const maxPhotoBytes = 8 * 1024 * 1024;
 type Progress = (text: string) => void;
+
+// Some file pickers leave File.type blank even for WebP. Use the extension
+// only to select a decoder. The file still has to pass size and content checks.
+export function withMediaType(file: File) {
+  if (file.type && file.type !== "application/octet-stream") return file;
+  const match = /\.(jpe?g|png|webp|pdf|txt)$/i.exec(file.name);
+  if (!match) return file;
+  const types: Record<string, string> = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    pdf: "application/pdf",
+    txt: "text/plain",
+  };
+  return new File([file], file.name, {
+    type: types[match[1].toLowerCase()],
+    lastModified: file.lastModified,
+  });
+}
 
 async function bitmap(file: File, largePhoto = false) {
   const image = await createImageBitmap(file).catch(() => null);
@@ -142,7 +163,12 @@ function measure(
           "Photo analysis couldn’t start. Try a recent browser with WebAssembly.",
         ),
       );
-    worker.postMessage({ image }, [image]);
+    if (typeof OffscreenCanvas !== "undefined") {
+      worker.postMessage({ image }, [image]);
+    } else {
+      const { views, buffers } = prepareViews(image);
+      worker.postMessage({ views }, buffers);
+    }
   }).finally(() => cleanup.abort());
 }
 
@@ -227,7 +253,7 @@ async function readDocument(
     return data.text;
   }
   try {
-    if (file.type === "text/plain" || /\.txt$/i.test(file.name)) {
+    if (file.type === "text/plain") {
       const text = await file.text();
       if (text.includes("\0") || text.length > 60_000)
         throw new Error("Use a short plain-text invoice.");

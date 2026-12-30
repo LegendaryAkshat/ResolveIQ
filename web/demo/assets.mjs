@@ -92,6 +92,7 @@ writeFileSync(output + "/vision.json", JSON.stringify(manifest));
 for (const worker of [
   "review-worker.mjs",
   "vision-worker.mjs",
+  "photo-inputs.mjs",
   "policy-worker.mjs",
   "compressed.mjs",
 ])
@@ -107,6 +108,7 @@ const investigation = [
   "rules.zip",
   ...[
     "vision-worker.mjs",
+    "photo-inputs.mjs",
     "policy-worker.mjs",
     "ort.wasm.min.mjs",
     "ort-wasm-simd-threaded.mjs",

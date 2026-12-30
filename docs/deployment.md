@@ -18,7 +18,7 @@ On a slow connection, keep the tab open while the progress indicator advances. A
 
 Photo analysis and policy setup run in parallel. Editing a claim reuses measurements in memory for unchanged photo attachments and runs the decision rules again. Selecting a new file triggers fresh analysis even when its name matches the previous file. **Clear** discards the claim and its measurements.
 
-The vision and policy workers verify SHA-256 after decompression and cache the model, ONNX runtime, Python interpreter and standard library when browser storage allows. Repeat investigations can reuse the model, and revising a claim keeps the Python worker ready. Clear releases that worker and any photo previews. The browser may evict cached files. Use a recent browser with WebAssembly SIMD, OffscreenCanvas and DecompressionStream. Processing time and available memory vary. [GitHub Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) apply, including a soft monthly bandwidth limit of 100 GB.
+The vision and policy workers verify SHA-256 after decompression and cache the model, ONNX runtime, Python interpreter and standard library when browser storage allows. The browser may evict cached files. Use a recent browser with WebAssembly SIMD and DecompressionStream. Without OffscreenCanvas, the page prepares the same crops for the photo worker. The optional SmolVLM second review still requires OffscreenCanvas. Processing time and available memory vary. [GitHub Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) apply, including a soft monthly bandwidth limit of 100 GB.
 
 ### Decision rules and scope
 

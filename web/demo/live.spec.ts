@@ -286,6 +286,52 @@ test("mobile visitors can run a sample, edit it and clear the result", async ({
   expect(media).toEqual([]);
 });
 
+test("a mobile browser without OffscreenCanvas can still analyze a new photo", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "OffscreenCanvas", { value: undefined });
+  });
+  await page.goto("./");
+  await sample(page);
+  await expect(page.getByText("chair-invoice.txt")).toBeVisible();
+  await photo(page).setInputFiles({
+    name: "leg.WEBP",
+    mimeType: "",
+    buffer: readFileSync(resolve(__dirname, "../public/products/split.webp")),
+  });
+  await submit(page);
+  const verdict = page.locator(".tour-verdict");
+  await expect(verdict).toContainText("Recommend a part replacement", {
+    timeout: 135000,
+  });
+  await expect(verdict).toContainText("₹5,840");
+  await expect(page.locator(".live-evidence")).toContainText(
+    "Crack or broken component",
+  );
+  await expect(
+    page.getByText("Optional second review needs", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Review first photo" }),
+  ).toHaveCount(0);
+
+  // Enlarging a small detail can change a close call between intact and broken.
+  await photo(page).setInputFiles(
+    resolve(__dirname, "../../tests/fixtures/vision/101.webp"),
+  );
+  await submit(page);
+  const evidence = page.locator(".live-evidence");
+  await expect(evidence).toContainText(
+    "Crack or broken component · Needs visual verification",
+    { timeout: 30000 },
+  );
+  await expect(evidence).not.toContainText("Possible product mismatch");
+  await expect(verdict).not.toContainText("Recommend a part replacement");
+});
+
 test("a merchant invoice requires a matching SKU and specialist review", async ({
   page,
 }) => {
@@ -398,6 +444,19 @@ test("invalid files clear previous evidence and failed inference never replays t
     buffer: Buffer.alloc(8 * 1024 * 1024 + 1),
   });
   await expect(page.locator(".live-error")).toContainText("8 MB");
+  await photo(page).setInputFiles({
+    name: "unsupported.svg",
+    mimeType: "",
+    buffer: Buffer.from("<svg/>"),
+  });
+  await expect(page.locator(".live-error")).toContainText("Unsupported file");
+  await photo(page).setInputFiles({
+    name: "damaged.webp",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("not a photo"),
+  });
+  await submit(page);
+  await expect(page.locator(".live-error")).toContainText("readable");
   await photo(page).setInputFiles({
     name: "corrupt.jpg",
     mimeType: "image/jpeg",

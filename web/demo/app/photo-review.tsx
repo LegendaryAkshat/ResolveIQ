@@ -69,6 +69,13 @@ export function PhotoReview({
     }
   }
 
+  if (typeof OffscreenCanvas === "undefined")
+    return (
+      <p>
+        Optional second review needs a browser with OffscreenCanvas support.
+      </p>
+    );
+
   return (
     <section
       aria-label="Optional photo review"
