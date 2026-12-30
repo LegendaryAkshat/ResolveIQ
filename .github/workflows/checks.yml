@@ -44,18 +44,20 @@ jobs:
       - run: uv sync --frozen --python 3.12
       - run: uv run --frozen ruff format --check server tests training web/demo/*.py
       - run: uv run --frozen ruff check server tests training web/demo/*.py
-      - run: uv run --frozen pytest -q -W error
+      - run: uv run --frozen pytest -q -rs -W error
       - run: npm ci
         working-directory: web
       - name: Cache Next.js build files
         uses: actions/cache@v5
         with:
-          path: web/.next/cache
-          key: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/app/**', 'web/public/**', 'web/next.config.mjs', 'web/tsconfig.json') }}
+          path: |
+            web/.next/cache
+            web/demo/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/app/**', 'web/public/**', 'web/next.config.mjs', 'web/tsconfig.json', 'web/demo/app/**', 'web/demo/next.config.mjs', 'web/demo/tsconfig.json') }}
           restore-keys: |
             next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
-      - name: Initialize the cache directory on a cold build
-        run: mkdir -p web/.next/cache
+      - name: Initialize both cache directories on a cold build
+        run: mkdir -p web/.next/cache web/demo/.next/cache
       - run: npm run lint && npm run typecheck && npm run build
         working-directory: web
       - run: npx playwright install --with-deps chromium
@@ -66,22 +68,37 @@ jobs:
         run: |
           docker build -t resolveiq:test .
           export DATABASE_URL="$RESOLVEIQ_TEST_POSTGRES"
-          docker run --rm --network host -e RESOLVEIQ_INDEX_DATABASE="$DATABASE_URL" resolveiq:test python -m server.guide_index
+          # CPU inference needs no graphics devices. The runner's virtual display
+          # has no PCI address, which breaks ONNX Runtime's GPU discovery.
+          docker run --rm --network host --tmpfs /sys/class/drm:ro \
+            -e RESOLVEIQ_INDEX_DATABASE="$DATABASE_URL" resolveiq:test python -m server.guide_index
           RESOLVEIQ_USERS=$(uv run --frozen python -c 'import json; from server.accounts import hasher; print(json.dumps({"tester":{"role":"agent","password_hash":hasher.hash("ci-only")}}))')
           export RESOLVEIQ_USERS
-          docker run -d --memory=512m --memory-swap=512m --name workspace --network host -e DATABASE_URL -e RESOLVEIQ_USERS resolveiq:test
+          docker run -d --memory=512m --memory-swap=512m --name workspace --network host \
+            --tmpfs /sys/class/drm:ro -e DATABASE_URL -e RESOLVEIQ_USERS resolveiq:test
           trap 'docker logs workspace' EXIT
           RESOLVEIQ_EXPECT_PGVECTOR=1 uv run --frozen python tests/smoke.py
           docker stats --no-stream --format "{{.Name}} {{.MemUsage}}" workspace
       - name: Build and test the public demo without workspace access
         run: |
-          docker run --network none --name samples resolveiq:test python -m server.export_demo /tmp/demo
-          docker cp samples:/tmp/demo/. web/demo/
-          mkdir -p .models
-          docker cp samples:/app/.models/. .models/
-          uv run --frozen --group demo python -m server.browser_model web/demo
-          uv run --frozen python -m training.browser_cases
-          uv run --frozen python -m training.trace_demo
+          # Keep export dependencies out of the production image. Generate all
+          # fixtures offline using the same CPU runtime and weights as the smoke test.
+          docker build -t resolveiq:export - <<'DOCKERFILE'
+          FROM resolveiq:test
+          USER root
+          RUN uv sync --no-dev --group demo --no-install-project --frozen --no-cache
+          DOCKERFILE
+          docker run --rm --network none --tmpfs /sys/class/drm:ro \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD/training:/app/training:ro" \
+            -v "$PWD/tests/fixtures:/app/tests/fixtures:ro" \
+            -v "$PWD/web/demo:/app/web/demo" \
+            resolveiq:export sh -ec '
+              python -m server.export_demo web/demo
+              python -m server.browser_model web/demo
+              python -m training.browser_cases
+              python -m training.trace_demo --output /tmp/demo-traces.jsonl
+            '
           cd web
           npm run build:demo
           npx playwright test --config demo/playwright.config.ts
