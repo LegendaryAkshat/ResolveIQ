@@ -259,6 +259,11 @@ function Live({
       const purchased = new Date(Date.parse(reported) - item.days * 86400000)
         .toISOString()
         .slice(0, 10);
+      const invoiceLines = [
+        `Order ID: ${item.invoiceOrder ?? item.order}`,
+        `SKU: ${item.sku}`,
+      ];
+      if (!item.invoiceMissing) invoiceLines.push(`Date: ${purchased}`);
       claim = {
         product,
         stock: item.stock ?? "catalog",
@@ -269,9 +274,7 @@ function Live({
           new File([blob], item.photo + ".webp", { type: "image/webp" }),
         ],
         invoice: new File(
-          [
-            `Order ID: ${item.invoiceOrder ?? item.order}\nSKU: ${item.sku}\nDate: ${purchased}`,
-          ],
+          [invoiceLines.join("\n")],
           (index === 0 ? "chair" : item.photo) + "-invoice.txt",
           { type: "text/plain" },
         ),

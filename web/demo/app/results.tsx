@@ -161,6 +161,20 @@ export function Results({
                 </>
               )}
             </dl>
+            {!photo.mismatch && !photo.damage && (
+              <p className="invoice-review">
+                {photo.review
+                  ? photo.review
+                  : photo.similarity !== null && photo.similarity < 0.72
+                    ? "Below the 72% catalog match threshold. Ask for a wider, well-lit photo showing the whole product and the damaged area."
+                    : photo.label === "missing_hardware" ||
+                        photo.label === "hardware"
+                      ? "Check the visible hardware against the assembly guide parts list before approving a missing-part claim."
+                      : photo.label !== photo.prompt
+                        ? "The image classifier and text prompts disagree. Request a clear side-lit close-up from another angle."
+                        : "Visual confidence is below the approval threshold. Ask for a sharper photo from a different angle."}
+              </p>
+            )}
           </div>
         ))}
         {!!photos.length && (

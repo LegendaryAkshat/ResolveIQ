@@ -84,9 +84,11 @@ test("all sample photos and invoices run through the live investigation", async 
     await expect(invoice).toHaveText([
       item.invoiceOrder ?? item.order,
       item.sku,
-      purchased,
+      item.invoiceMissing === "date" ? "Unverified" : purchased,
     ]);
     if (item.invoiceOrder)
       await expect(verdict).toContainText("Specialist review");
+    if (item.invoiceMissing === "date")
+      await expect(verdict).toContainText("Request evidence");
   }
 });

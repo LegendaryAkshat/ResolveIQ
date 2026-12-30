@@ -20,7 +20,7 @@
   {
     "order": "ORD-86302",
     "sku": "ELM-04",
-    "source": "inspection/shelf",
+    "source": 136,
     "photo": "shelf-panel",
     "days": 12,
     "title": "The middle shelf snapped in transit",
@@ -28,12 +28,13 @@
   },
   {
     "order": "ORD-87453",
-    "sku": "SOL-07",
-    "source": "inspection/impact",
-    "photo": "table-dent",
+    "sku": "VED-05",
+    "source": 148,
+    "photo": "hinge-scratch",
     "days": 8,
-    "title": "A dent in the dining table",
-    "notes": "There is a deep dent in the tabletop. I noticed it while unpacking."
+    "title": "A scratched hinge with an undated invoice",
+    "notes": "There is a scratch along the door hinge right out of the box.",
+    "invoiceMissing": "date"
   },
   {
     "order": "ORD-88514",
@@ -120,7 +121,7 @@
   {
     "order": "ORD-97403",
     "sku": "AAR-01",
-    "source": 17,
+    "source": "inspection/fracture",
     "photo": "cracked-leg",
     "days": 11,
     "title": "Can a compatible leg replace the original?",
@@ -167,13 +168,12 @@
   },
   {
     "order": "ORD-12958",
-    "sku": "LYN-02",
-    "source": 11,
-    "photo": "desk-kit",
+    "sku": "AAR-01",
+    "source": 102,
+    "photo": "scratched-legs",
     "days": 10,
-    "title": "The desk kit only contained an Allen key",
-    "notes": "The mounting bolts are missing from the hardware kit. I only received the Allen key.",
-    "stock": "restocked"
+    "title": "Both front chair legs arrived scratched",
+    "notes": "Both front legs arrived with deep scratches after delivery."
   },
   {
     "order": "ORD-13069",
