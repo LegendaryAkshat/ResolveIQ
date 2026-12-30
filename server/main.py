@@ -207,13 +207,17 @@ def create_app(
             bill = Invoice()
             if invoice:
                 bill, _, _ = read_invoice(read_upload(invoice), invoice.filename or "")
+            if claim.product not in CATALOG and not any(
+                match.sku == claim.product for match in bill.catalog_matches
+            ):
+                raise ValueError("Select a product found on the attached invoice.")
             image = read_photos(photo)
         except ValidationError as exc:
             raise HTTPException(422, "Check the order ID, product and complaint.") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         evidence = vision.inspect_photo(image, claim.product)
-        stock = lab_stock(product, stock_mode)
+        stock = lab_stock(claim.product, stock_mode)
         finding = investigate(claim, bill, evidence, reported, stock, local_only=True)
         return TestResult(invoice=bill, photo=evidence, finding=finding)
 

@@ -110,3 +110,63 @@ def test_order_parser_requires_a_complete_value():
     assert parse_invoice("Order ID: ORD-48291/2").order is None
     assert parse_invoice("Order Date: 2026-12-13").order is None
     assert parse_invoice("Order ID:\nSKU: AAR-01").order is None
+
+
+@pytest.mark.parametrize("heading", ["Summary", "Details", "Status", "History"])
+def test_document_headings_are_not_order_ids(heading):
+    assert parse_invoice(f"Order {heading}").order is None
+    bill = parse_invoice(f"Order {heading}\nOrder # TEST-118\nOrder {heading}")
+    assert bill.order == "TEST-118"
+    assert not bill.conflicts
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Order placed April 18, 2026 ~~ Order # TEST-118",
+        "Order placed: April 18, 2026   |   Order ID: TEST-118",
+        "Order date: 18/04/2026 Order number: TEST-118",
+        "Order placed\nApril 18, 2026\nOrder No. TEST-118",
+        "Order # TEST-118\nOrder Placed April 18, 2026",
+    ],
+)
+def test_order_summary_extracts_only_the_labeled_fields(line):
+    bill = parse_invoice(f"Order Summary\n{line}\nOrder Summary\nDelivered April 21, 2026")
+    assert bill.order == "TEST-118"
+    assert bill.purchased == date(2026, 4, 18)
+    assert bill.product is None
+    assert not bill.conflicts
+
+
+def test_receipt_headings_do_not_hide_conflicting_or_incomplete_values():
+    text = "Order Summary\nOrder placed April 18, 2026 ~~ Order # TEST-118"
+    bill = parse_invoice(text + "\nOrder # TEST-119\nPurchase date: 2026-04-19")
+    assert bill.order is None and bill.purchased is None
+    assert set(bill.conflicts) == {"order", "purchased"}
+    assert parse_invoice(text + "/2").order is None
+    assert parse_invoice("Order placed 04/05/2026").purchased is None
+    assert parse_invoice("Order ID: SUMMARY").order == "SUMMARY"
+    assert parse_invoice("Order placed").order is None
+    assert parse_invoice("Shipping date: 18/04/2026").purchased is None
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("OrderplacedSeptember25,2026", date(2026, 9, 25)),
+        ("OrderPlacedApr9,2026", date(2026, 4, 9)),
+        ("OrderplacedFebruary29,2025", None),
+        ("Orderplaced03/04/2026", None),
+        ("OrderplacedJuly10,2026extra", None),
+        ("DeliveredJuly10,2026", None),
+    ],
+)
+def test_ocr_joined_date_is_validated_as_a_calendar_date(monkeypatch, value, expected):
+    text = f"Order Summary\nOrder#TEST-118\n{value}"
+    page = Page([], 300, 400, text, ocr=True)
+    monkeypatch.setattr(invoice_ocr, "read_image", lambda image: page)
+    buffer = BytesIO()
+    Image.new("RGB", (96, 96)).save(buffer, "PNG")
+    bill, _, _ = read_invoice(buffer.getvalue(), "order.png")
+    assert bill.order == "TEST-118"
+    assert bill.purchased == expected

@@ -44,6 +44,17 @@ LAB = {**FORM, "order": "ORD-042", "reported": "2026-12-22"}
 PROOF = "Order ID: ORD-042\nSKU: LYN-02\nDate: 2026-12-08"
 
 
+@pytest.mark.parametrize("product", ["LYN-02", " LYN-02 "])
+def test_lab_uses_validated_sku_for_empty_stock(client, product):
+    response = client.post(
+        "/api/lab/run",
+        data={**LAB, "product": product, "stock_mode": "empty"},
+        files={"invoice": ("order.txt", PROOF)},
+    )
+    assert response.status_code == 200
+    assert response.json()["finding"]["outcome"] == "refer"
+
+
 def test_lab_runs_the_same_checks_without_writes_or_external_drafts(client, monkeypatch):
     import openai
 

@@ -332,6 +332,33 @@ test("a mobile browser without OffscreenCanvas can still analyze a new photo", a
   await expect(verdict).not.toContainText("Recommend a part replacement");
 });
 
+test("order summaries preserve the date and ID but cannot supply a missing SKU", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await claim(page);
+  const summary =
+    "Order Summary\nOrder placed July 17, 2026 ~~ Order # ORD-65664\nOrder Summary";
+  await invoice(page).setInputFiles(receipt(summary));
+  await submit(page);
+  const evidence = page.locator(".live-evidence");
+  await expect(evidence).toBeVisible({ timeout: 20000 });
+  const fields = evidence.locator("dd");
+  await expect(fields).toHaveText(["ORD-65664", "Unverified", "2026-07-17"]);
+  await expect(page.locator(".tour-verdict")).not.toContainText(
+    "Recommend a part replacement",
+  );
+
+  await invoice(page).setInputFiles(
+    receipt(summary + "\nOrder # ORD-99999\nDate: 2026-07-18"),
+  );
+  await submit(page);
+  await expect(fields).toHaveText(["Unverified", "Unverified", "Unverified"]);
+  await expect(page.locator(".tour-verdict")).toContainText(
+    "Specialist review",
+  );
+});
+
 test("a merchant invoice requires a matching SKU and specialist review", async ({
   page,
 }) => {

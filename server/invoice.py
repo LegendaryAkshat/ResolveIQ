@@ -56,6 +56,16 @@ def _invoice_date(value: str) -> date | None:
 def parse_invoice(text: str, method: str = "Text") -> Invoice:
     # Allow a value on the next line, but never match a prefix of an unreadable ID.
     lines = text.upper().replace("\r\n", "\n")
+    # Receipt headings can appear more than once. Never count one as an ID.
+    lines = re.sub(r"(?m)^[ \t]*ORDER[ \t]+(?:SUMMARY|DETAILS|HISTORY|STATUS)[ \t]*$", "", lines)
+    # OCR can join the purchase date and order number across two columns.
+    # Split only a labeled date followed by an explicit order field.
+    lines = re.sub(
+        r"(?m)^([ \t]*ORDER[ \t]+(?:PLACED|DATE)\b[^\n]*?\d{4})"
+        r"[ \t|~]+(?=ORDER[ \t]*(?:#|ID\b|NUMBER\b|NO\b))",
+        r"\1\n",
+        lines,
+    )
 
     conflicts: list[InvoiceField] = []
 
@@ -73,12 +83,13 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
     order = unique(
         "order",
         r"ORDER(?:[ \t]*(?:ID|NO\.?|NUMBER))?",
-        r"(?!(?:NUMBER|DATE)\b)[A-Z0-9][A-Z0-9-]{2,31}",
+        r"(?!(?:NUMBER|DATE|PLACED)\b)[A-Z0-9][A-Z0-9-]{2,31}",
     )
     product = unique("product", r"(?:PRODUCT[ \t]*)?SKU", r"[A-Z0-9][A-Z0-9-]{1,31}")
     # Collect every labeled value before parsing. An unreadable second date
     # must not silently leave the first one verified.
     raw_dates = values(r"(?:(?:PURCHASE|INVOICE|ORDER)[ \t]*)?DATE", r"\S[^\n]*?")
+    raw_dates.update(values(r"ORDER[ \t]+PLACED", r"\S[^\n]*?"))
     dates = {_invoice_date(value) for value in raw_dates}
     if len(dates) > 1 or (None in dates and len(raw_dates) > 1):
         conflicts.append("purchased")
@@ -96,6 +107,13 @@ def parse_invoice(text: str, method: str = "Text") -> Invoice:
 
 
 def _ocr_header(text: str) -> str:
+    # RapidOCR can join every word in a date column. Require a named month
+    # and comma, then let the normal date parser validate the calendar date.
+    text = re.sub(
+        r"(?im)^[ \t]*order[ \t]*placed[ \t:]*([a-z]{3,9})[ \t]*(\d{1,2}),[ \t]*(\d{4})[ \t]*$",
+        r"Order placed \1 \2, \3",
+        text,
+    )
     # OCR can drop the I or split D into two glyphs. Only repair the label.
     label = r"(?im)^[ \t]*order(?:[ \t]+d|[ \t]*[i1l](?:d|[i1l]\)))(?=[ \t]*[:#])"
     return re.sub(label, "Order ID", text)

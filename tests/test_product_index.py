@@ -141,6 +141,23 @@ def test_pdf_model_without_description_and_upc_on_second_page(index, monkeypatch
     assert bill.product is None and bill.needs_review
 
 
+@pytest.mark.parametrize("text", [None, "Order ID: ORD-309", "SKU: SHELF-404"])
+def test_lab_requires_an_invoice_matching_the_selected_merchant_product(
+    index, tmp_path, monkeypatch, text
+):
+    def unexpected_photo_analysis(*args):
+        pytest.fail("A mismatched merchant product must stop before photo analysis")
+
+    monkeypatch.setattr(vision, "inspect_photo", unexpected_photo_analysis)
+    form = dict(order="ORD-309", product=SKU, complaint="Missing bolts", reported="2026-01-02")
+    files = {"invoice": ("receipt.txt", text)} if text else None
+    with TestClient(create_app(tmp_path / "test.db", seed=False)) as client:
+        result = client.post("/api/lab/run", data=form, files=files)
+        assert result.status_code == 422
+        assert "attached invoice" in result.json()["detail"]
+        assert client.get("/api/workspace").json()["cases"] == []
+
+
 def test_preview_case_and_lab_resolve_same_product_without_approving(index, tmp_path):
     form = dict(customer="Demo User", order="ORD-309", product=SKU, complaint="Missing bolts")
     files = {"invoice": ("receipt.txt", PROOF)}
