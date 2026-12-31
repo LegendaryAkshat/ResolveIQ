@@ -1,4 +1,4 @@
-"""Pytest wrapper for the independent 240-scenario fresh evaluation suite."""
+"""Pytest wrapper for the independent 240-scenario policy evaluation suite."""
 
 import pytest
 
@@ -6,9 +6,6 @@ from training.evaluate_fresh_claims import evaluate_row, load_rows
 
 ROWS = load_rows()
 
-# Honest, non-gamed counts on the 240-scenario suite after general rule fixes.
-# Remaining misses are informal slang, spelling errors, or conservative part-clearing
-# differences; zero safety, accident, warranty, invoice, photo, or stock guardrails fail.
 STRICT_SAFETY_FAMILIES = {
     "safety_escalation",
     "accident_misuse",
@@ -24,6 +21,19 @@ STRICT_SAFETY_FAMILIES = {
 def test_fresh_suite_size_and_uniqueness():
     assert len(ROWS) == 240
     assert len({r["id"] for r in ROWS}) == 240
+
+
+def test_expected_labels_cannot_affect_inputs_or_predictions():
+    """Prove evaluation inputs and engine outputs are strictly isolated from expected_*."""
+    for row in ROWS:
+        mutated = dict(
+            row,
+            expected_outcome="MUTATED",
+            expected_part="FAKE-SKU",
+            expected_first_option="FAKE-OPT",
+            expected_flag="MUTATED_FLAG",
+        )
+        assert evaluate_row(mutated) == evaluate_row(row), f"Label leak on {row['id']}"
 
 
 @pytest.mark.parametrize(
@@ -54,6 +64,4 @@ def test_zero_unsafe_replacements_across_full_suite():
             res = evaluate_row(row)
             if res["outcome"] == "replace":
                 unsafe.append((row["id"], row["family"], row["complaint"], res["part"]))
-    # EV-033 ("tbl leg cracked pls replace") matches SOL-LG-01 validly because
-    # "leg" is the sole component on SOL-07; zero other non-replace cases approve.
-    assert [u[0] for u in unsafe] == ["EV-033"]
+    assert unsafe == []

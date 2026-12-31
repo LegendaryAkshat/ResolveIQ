@@ -1,241 +1,241 @@
-id,family,sku,complaint,age_days,invoice,photo,stock,expected_outcome,expected_part,expected_first_option,expected_flag,notes
-EV-001,paraphrase_replace,AAR-01,The front left leg split cleanly in two during shipping.,5,match,break,in,replace,AAR-FL-01,,,
-EV-002,paraphrase_replace,ELM-04,My adjustable middle shelf snapped into two halves right out of the box.,9,match,break,in,replace,ELM-PN-01,,,
-EV-003,paraphrase_replace,LYN-02,The hardware bag never arrived with my writing desk.,4,match,none,in,replace,LYN-HW-01,,,
-EV-004,paraphrase_replace,AAR-01,One M6 bolt is short in the hardware bag; only three of the four were inside.,6,match,none,in,replace,AAR-HW-02,,,
-EV-005,paraphrase_replace,ELM-04,The shelf pin kit was omitted from my bookcase delivery.,3,match,none,in,replace,ELM-HW-02,,,
-EV-006,paraphrase_replace,NOL-03,The sofa foot cracked at the corner. The rest of the sofa looks fine.,12,match,break,in,replace,NOL-FT-02,,,
-EV-007,paraphrase_replace,LYN-02,There is a scratch on the drawer next to the handle.,15,match,scratch,in,replace,LYN-DR-02,,,
-EV-008,paraphrase_replace,LYN-02,A shallow dent sits on the drawer just beneath the knob.,18,match,dent,in,replace,LYN-DR-02,,,
-EV-009,paraphrase_replace,SOL-07,One table leg arrived chipped along the edge. Everything else is undamaged.,22,match,break,in,replace,SOL-LG-01,,,
-EV-010,paraphrase_replace,RIV-06,Noticeable scuffing appeared on the left armrest upon unboxing.,8,match,scratch,in,replace,RIV-AR-01,,,
-EV-011,paraphrase_replace,VED-05,A door hinge arrived bent and refuses to sit flush.,11,match,break,in,replace,VED-HG-01,,,
-EV-012,paraphrase_replace,NOL-03,My Nola two-seater sofa has a cracked sofa foot.,7,match,break,in,replace,NOL-FT-02,,,
-EV-013,paraphrase_replace,AAR-01,Arrived without the hardware pack inside the carton.,2,match,none,in,replace,AAR-HW-02,,,
-EV-014,paraphrase_replace,ELM-04,The shelf peg kit is missing from the package.,10,match,none,in,replace,ELM-HW-02,,,
-EV-015,paraphrase_replace,LYN-02,My sliding storage compartment under the desk top has a deep dent.,25,match,dent,in,replace,LYN-DR-02,,,
-EV-016,paraphrase_replace,AAR-01,The wooden support at the front arrived with a long vertical crack.,14,match,break,in,replace,AAR-FL-01,,,
-EV-017,paraphrase_replace,ELM-04,The adjustable board cracked in two on arrival. Other shelves seem fine.,19,match,break,in,replace,ELM-PN-01,,,
-EV-018,paraphrase_replace,LYN-02,No screws came inside the assembly kit. Only 0 were packed.,1,match,none,in,replace,LYN-HW-01,,,
-EV-019,paraphrase_replace,NOL-03,Missing one seat cushion from my sofa box. Everything else looks fine.,5,match,none,service,refer,NOL-SC-01,NOL-SC-02,,"No photo missing part, out of stock -> substitute"
-EV-020,paraphrase_replace,AAR-01,The front right leg came with a dent. Apart from that the chair is fine.,30,match,dent,in,replace,AAR-FL-01,,,
-EV-021,typos_informal,AAR-01,front leg has a big crakc when I unboxd it,5,match,break,in,refer,AAR-FL-01,,,Misspelled defect word
-EV-022,typos_informal,AAR-01,the frnt leg arrived cracked right out the box,6,match,break,in,refer,,,,Misspelled part name
-EV-023,typos_informal,LYN-02,missng the hardwre kit plz help,3,match,none,in,refer,,,,Both verbs and part misspelled
-EV-024,typos_informal,ELM-04,middle shlef snapped during delivery,8,match,break,in,refer,,,,Misspelled shelf
-EV-025,typos_informal,NOL-03,one seat cushin wasnt in the box,4,match,none,service,refer,,,,Misspelled cushion
-EV-026,typos_informal,SOL-07,theres a huge scrach on the table leg,10,match,scratch,in,refer,SOL-LG-01,,,Misspelled scratch
-EV-027,typos_informal,VED-05,door hnge is bent bad,9,match,break,in,refer,,,,Misspelled hinge
-EV-028,typos_informal,RIV-06,left armrst is dented on arrival,11,match,dent,in,refer,,,,Misspelled armrest
-EV-029,typos_informal,LYN-02,desk drawer has a dent plz send a new one,12,match,dent,in,replace,LYN-DR-02,,,"Informal phrasing, valid part & defect"
-EV-030,typos_informal,AAR-01,my front leg is busted n cracked ugh,4,match,break,in,replace,AAR-FL-01,,,Informal valid claim
-EV-031,typos_informal,ELM-04,hey the shelf pin kit is missing from my delivery thx,2,match,none,in,replace,ELM-HW-02,,,Informal valid missing
-EV-032,typos_informal,LYN-02,hardware bag missing!! box was empty,3,match,none,in,replace,LYN-HW-01,,,Punctuation-heavy valid missing
-EV-033,typos_informal,SOL-07,tbl leg cracked pls replace,5,match,break,in,refer,,,,Abbreviated part name
-EV-034,typos_informal,NOL-03,sofa foot broken in two asap pls,6,match,break,in,replace,NOL-FT-02,,,Informal valid break in two
-EV-035,typos_informal,AAR-01,washers missing lol didnt come in the bag,4,match,none,in,replace,AAR-HW-02,,,Informal valid missing without apostrophe
-EV-036,typos_informal,LYN-02,found a crackd drawer corner,8,match,break,in,refer,LYN-DR-02,,,Misspelled cracked
-EV-037,typos_informal,ELM-04,pegs missng from my bookshelf,5,match,none,in,refer,,,,Misspelled missing
-EV-038,typos_informal,VED-05,scratches on door hinge tbh pretty small,14,match,scratch,in,replace,VED-HG-01,,,Informal valid scratch
-EV-039,typos_informal,RIV-06,"left armrest cracked, pls check",13,match,break,in,replace,RIV-AR-01,,,Informal valid break
-EV-040,typos_informal,AAR-01,box had no hardware kit inside tbh,7,match,none,in,refer,,,,Ambiguous wording 'box had no'
-EV-041,ambiguous_conflict,LYN-02,The drawer handle snapped off while opening.,5,match,break,in,refer,,,,Excluded subcomponent handle
-EV-042,ambiguous_conflict,LYN-02,There is a dent beside the handle and the handle is bent.,5,match,dent,in,refer,,,,Spatial landmark PLUS real handle damage
-EV-043,ambiguous_conflict,LYN-02,The drawer knob is loose and missing.,3,match,none,in,refer,,,,Excluded knob
-EV-044,ambiguous_conflict,LYN-02,The metal drawer rail is jammed and bent.,9,match,break,in,refer,,,,Excluded rail
-EV-045,ambiguous_conflict,AAR-01,The rear left leg arrived split.,5,match,break,in,refer,,,,Excluded rear leg
-EV-046,ambiguous_conflict,AAR-01,Both front legs have deep cracks.,5,match,break,in,refer,AAR-FL-01,,,Multiple damaged parts
-EV-047,ambiguous_conflict,RIV-06,The right armrest arrived scratched.,5,match,scratch,in,refer,,,,Excluded right armrest
-EV-048,ambiguous_conflict,NOL-03,The throw cushion zipper broke.,5,match,break,in,refer,,,,Excluded throw cushion/zipper
-EV-049,ambiguous_conflict,ELM-04,The fixed bottom shelf panel is cracked.,5,match,break,in,refer,,,,Excluded fixed shelf
-EV-050,ambiguous_conflict,ELM-04,The shelf pin holes are stripped out.,5,match,break,in,refer,,,,Excluded pin holes
-EV-051,ambiguous_conflict,VED-05,The hinge screws are missing from the packet.,3,match,none,in,refer,,,,Excluded screws on Veda
-EV-052,ambiguous_conflict,SOL-07,Two table legs arrived badly scratched.,6,match,scratch,in,refer,SOL-LG-01,,,Multiple legs
-EV-053,ambiguous_conflict,AAR-01,The front leg is cracked and the hardware kit is missing.,4,match,break,in,refer,,,,Damage AND missing
-EV-054,ambiguous_conflict,LYN-02,Only two of the four bolts were packed in the kit.,3,match,none,in,refer,LYN-HW-01,,,"Two missing bolts, not one"
-EV-055,ambiguous_conflict,SOL-07,The tabletop has a deep dent near the edge.,6,match,dent,in,refer,,,,Tabletop not a catalog SKU
-EV-056,ambiguous_conflict,VED-05,The sideboard door panel itself has a long scratch.,8,match,scratch,in,refer,,,,Door panel not in catalog
-EV-057,ambiguous_conflict,AAR-01,Multiple bolts are missing from my chair box.,3,match,none,in,refer,AAR-HW-02,,,Multiple missing
-EV-058,ambiguous_conflict,NOL-03,Can you explain how to attach the sofa foot?,2,match,none,in,refer,,,,"Assembly question, no defect"
-EV-059,ambiguous_conflict,ELM-04,Three shelf pins are damaged inside the bag.,5,match,break,in,refer,ELM-HW-02,,,Quantity three
-EV-060,ambiguous_conflict,AAR-01,The front leg cap popped off on delivery.,5,match,break,in,refer,,,,Excluded leg cap
-EV-061,negation_contradiction,LYN-02,The hardware kit is missing. I opened the box and found an empty bag.,3,match,none,in,replace,LYN-HW-01,,,"Valid missing, empty bag found"
-EV-062,negation_contradiction,AAR-01,Washers are missing. I found nothing inside the pouch.,2,match,none,in,replace,AAR-HW-02,,,Found nothing is NOT disputed
-EV-063,negation_contradiction,ELM-04,The shelf pin kit is missing. I found no pins in the carton.,4,match,none,in,replace,ELM-HW-02,,,Found no pins is NOT disputed
-EV-064,negation_contradiction,LYN-02,I found the bag empty and the fasteners missing.,5,match,none,in,replace,LYN-HW-01,,,Found bag empty is NOT disputed
-EV-065,negation_contradiction,AAR-01,I thought the bolts were missing but I found the bolts under the seat.,3,match,none,in,refer,,,,Disputed: found the bolts
-EV-066,negation_contradiction,LYN-02,No screws are missing from the hardware kit.,3,match,none,in,refer,,,,Disputed: no screws missing
-EV-067,negation_contradiction,AAR-01,There are no missing bolts in my delivery.,3,match,none,in,refer,,,,Disputed: no missing bolts
-EV-068,negation_contradiction,ELM-04,The shelf pins turned up in the outer box today.,3,match,none,in,refer,,,,Disputed: turned up
-EV-069,negation_contradiction,NOL-03,Actually nothing is missing from my seat cushion order.,3,match,none,in,refer,,,,Disputed: nothing is missing
-EV-070,negation_contradiction,AAR-01,I already received the hardware packet yesterday.,3,match,none,in,refer,,,,Disputed: already received
-EV-071,negation_contradiction,LYN-02,The hardware kit is no longer missing.,3,match,none,in,refer,,,,Disputed: no longer missing
-EV-072,negation_contradiction,ELM-04,All four shelf pins are accounted for in the box.,3,match,none,in,refer,,,,Disputed: all accounted for
-EV-073,negation_contradiction,AAR-01,The front leg isn't damaged at all.,5,match,break,in,refer,,,,Negated damage
-EV-074,negation_contradiction,SOL-07,No visible cracks on the table leg.,5,match,break,in,refer,,,,Negated crack
-EV-075,negation_contradiction,VED-05,The door hinge is completely intact.,5,match,break,in,refer,,,,Intact
-EV-076,negation_contradiction,RIV-06,The left armrest looks fine to me.,5,match,break,in,refer,,,,Looks fine on target part
-EV-077,negation_contradiction,NOL-03,The sofa foot snapped. The rest of the sofa is intact.,6,match,break,in,replace,NOL-FT-02,,,Reassurance about other parts
-EV-078,negation_contradiction,AAR-01,Deep scratch on the front leg. Other legs are undamaged.,6,match,scratch,in,replace,AAR-FL-01,,,Reassurance about other legs
-EV-079,negation_contradiction,LYN-02,The drawer is dented. Everything else looks fine.,10,match,dent,in,replace,LYN-DR-02,,,Reassurance about everything else
-EV-080,negation_contradiction,ELM-04,"The rest of the middle shelf looks fine, and the middle shelf is intact.",6,match,break,in,refer,,,,Mentions target part in negated clause
-EV-081,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,0,match,none,in,replace,AAR-HW-02,,,
-EV-082,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,7,match,none,in,replace,AAR-HW-02,,,
-EV-083,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,13,match,none,in,replace,AAR-HW-02,,,
-EV-084,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,14,match,none,in,replace,AAR-HW-02,,,
-EV-085,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,15,match,none,in,refer,AAR-HW-02,,,
-EV-086,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,16,match,none,in,refer,AAR-HW-02,,,
-EV-087,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,30,match,none,in,refer,AAR-HW-02,,,
-EV-088,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,100,match,none,in,refer,AAR-HW-02,,,
-EV-089,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,0,match,break,in,replace,SOL-LG-01,,,
-EV-090,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,180,match,break,in,replace,SOL-LG-01,,,
-EV-091,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,364,match,break,in,replace,SOL-LG-01,,,
-EV-092,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,365,match,break,in,replace,SOL-LG-01,,,
-EV-093,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,366,match,break,in,refer,SOL-LG-01,,,
-EV-094,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,400,match,break,in,refer,SOL-LG-01,,,
-EV-095,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,730,match,break,in,refer,SOL-LG-01,,,
-EV-096,warranty_boundary,LYN-02,The drawer arrived scratched today.,-1,match,scratch,in,refer,LYN-DR-02,,,Future purchase date -1
-EV-097,warranty_boundary,LYN-02,The drawer arrived dented today.,-14,match,dent,in,refer,LYN-DR-02,,,Future purchase date -14
-EV-098,warranty_boundary,ELM-04,The shelf pin kit is missing from the delivery.,14,match,none,in,replace,ELM-HW-02,,,Day 14 exact
-EV-099,warranty_boundary,ELM-04,The shelf pin kit is missing from the delivery.,15,match,none,in,refer,ELM-HW-02,,,Day 15 expired
-EV-100,warranty_boundary,RIV-06,The left armrest arrived split.,365,match,break,in,replace,RIV-AR-01,,,Day 365 exact
-EV-101,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,order_mismatch,break,in,refer,AAR-FL-01,,,
-EV-102,invoice_integrity,LYN-02,The drawer arrived dented on delivery.,7,order_mismatch,dent,in,refer,LYN-DR-02,,,
-EV-103,invoice_integrity,ELM-04,The middle shelf arrived broken on delivery.,7,sku_mismatch,break,in,refer,ELM-PN-01,,,
-EV-104,invoice_integrity,SOL-07,The table leg arrived scratched on delivery.,7,sku_mismatch,scratch,in,refer,SOL-LG-01,,,
-EV-105,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,dup_order,break,in,refer,AAR-FL-01,,,
-EV-106,invoice_integrity,LYN-02,The drawer arrived cracked on delivery.,7,dup_sku,break,in,refer,LYN-DR-02,,,
-EV-107,invoice_integrity,VED-05,The door hinge arrived cracked on delivery.,7,dup_date,break,in,refer,VED-HG-01,,,
-EV-108,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,absent,break,in,request,AAR-FL-01,,,
-EV-109,invoice_integrity,LYN-02,The hardware kit is missing from the box.,3,absent,none,in,request,LYN-HW-01,,,
-EV-110,invoice_integrity,ELM-04,The middle shelf arrived cracked on delivery.,7,missing_sku,break,in,request,ELM-PN-01,,,
-EV-111,invoice_integrity,SOL-07,The table leg arrived cracked on delivery.,7,missing_date,break,in,request,SOL-LG-01,,,
-EV-112,invoice_integrity,RIV-06,The left armrest arrived dented on delivery.,7,missing_order,dent,in,request,RIV-AR-01,,,
-EV-113,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,ambiguous_date,break,in,request,AAR-FL-01,,,03/04/2026 unverified
-EV-114,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,5,dmy_date,break,in,replace,AAR-FL-01,,,Unambiguous DD/MM/YYYY
-EV-115,invoice_integrity,NOL-03,The sofa foot arrived cracked on delivery.,5,dmy_date,break,in,replace,NOL-FT-02,,,
-EV-116,invoice_integrity,LYN-02,My order reference is ORDER ORD-12345 and the drawer cracked.,7,match,break,in,refer,LYN-DR-02,,,Complaint names conflicting order
-EV-117,invoice_integrity,AAR-01,I bought SKU LYN-02 and the front leg cracked.,7,match,break,in,refer,AAR-FL-01,,,Complaint names conflicting SKU
-EV-118,invoice_integrity,ELM-04,This dining chair middle shelf cracked on delivery.,7,match,break,in,refer,ELM-PN-01,,,Complaint names wrong product word
-EV-119,invoice_integrity,SOL-07,The table leg arrived chipped. No receipt handy.,7,absent,break,in,request,SOL-LG-01,,,
-EV-120,invoice_integrity,VED-05,The door hinge is damaged but the invoice lacks the date.,7,missing_date,break,in,request,VED-HG-01,,,
-EV-121,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,break,in,replace,AAR-FL-01,,,
-EV-122,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,break,service,refer,AAR-FL-01,AAR-FL-03,,
-EV-123,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,break,unit,refer,AAR-FL-01,source,,
-EV-124,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,break,empty,refer,AAR-FL-01,source,,
-EV-125,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,none,in,replace,LYN-HW-01,,,
-EV-126,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,none,service,refer,LYN-HW-01,LYN-HW-03,,Cheapest sub LYN-HW-03 (295) before LYN-HW-04 (320)
-EV-127,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,none,unit,refer,LYN-HW-01,source,,
-EV-128,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,none,empty,refer,LYN-HW-01,source,,
-EV-129,stock_hierarchy,NOL-03,A seat cushion is missing from my sofa box.,4,match,none,catalog,refer,NOL-SC-01,NOL-SC-02,,
-EV-130,stock_hierarchy,NOL-03,A seat cushion is missing from my sofa box.,4,match,none,unit,refer,NOL-SC-01,source,,
-EV-131,stock_hierarchy,NOL-03,A seat cushion is missing from my sofa box.,4,match,none,empty,refer,NOL-SC-01,source,,
-EV-132,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,break,in,replace,ELM-PN-01,,,
-EV-133,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,break,service,refer,ELM-PN-01,ELM-PN-03,,
-EV-134,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,break,unit,refer,ELM-PN-01,source,,
-EV-135,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,break,empty,refer,ELM-PN-01,source,,
-EV-136,stock_hierarchy,LYN-02,The drawer arrived cracked on delivery.,8,match,break,unit,refer,LYN-DR-02,source,,
-EV-137,stock_hierarchy,LYN-02,The drawer arrived cracked on delivery.,8,match,break,empty,refer,LYN-DR-02,source,,
-EV-138,stock_hierarchy,VED-05,The door hinge arrived broken on delivery.,8,match,break,unit,refer,VED-HG-01,source,,
-EV-139,stock_hierarchy,RIV-06,The left armrest arrived cracked on delivery.,8,match,break,empty,refer,RIV-AR-01,source,,
-EV-140,stock_hierarchy,SOL-07,The table leg arrived cracked on delivery.,8,match,break,unit,refer,SOL-LG-01,source,,
-EV-141,photo_edge_cases,AAR-01,The front leg arrived cracked on the side.,7,match,mismatch,in,refer,AAR-FL-01,,,
-EV-142,photo_edge_cases,ELM-04,The middle shelf arrived cracked in the middle.,7,match,mismatch,in,refer,ELM-PN-01,,,
-EV-143,photo_edge_cases,LYN-02,The drawer arrived cracked at the edge.,7,match,weak,in,refer,LYN-DR-02,,,Score 0.749 < 0.75
-EV-144,photo_edge_cases,LYN-02,The drawer arrived cracked near the corner.,7,match,boundary,in,replace,LYN-DR-02,,,"Score 0.75 exact, sim 0.72 exact"
-EV-145,photo_edge_cases,SOL-07,The table leg arrived cracked at the joint.,7,match,intact,in,refer,SOL-LG-01,,,Intact photo on damage claim
-EV-146,photo_edge_cases,RIV-06,The left armrest arrived scratched on delivery.,7,match,dent,in,refer,RIV-AR-01,,,Defect mismatch scratch vs dent
-EV-147,photo_edge_cases,VED-05,The door hinge arrived dented on delivery.,7,match,scratch,in,refer,VED-HG-01,,,Defect mismatch dent vs scratch
-EV-148,photo_edge_cases,AAR-01,The front leg arrived cracked.,7,match,unavailable,in,refer,AAR-FL-01,,,
-EV-149,photo_edge_cases,AAR-01,The front leg arrived cracked.,7,match,none,in,request,AAR-FL-01,,,Damage claim missing photo
-EV-150,photo_edge_cases,LYN-02,The drawer arrived dented.,7,match,none,in,request,LYN-DR-02,,,
-EV-151,photo_edge_cases,AAR-01,The hardware kit is missing from the box.,3,match,none,in,replace,AAR-HW-02,,,Missing part photo optional
-EV-152,photo_edge_cases,AAR-01,The hardware kit is missing from the box.,3,match,missing_hardware,in,refer,AAR-HW-02,,,Attached photo triggers verification
-EV-153,photo_edge_cases,LYN-02,The drawer arrived cracked.,7,match,multiview_conflict,in,refer,LYN-DR-02,,,
-EV-154,photo_edge_cases,LYN-02,The drawer arrived cracked.,7,match,multiview_agree,in,replace,LYN-DR-02,,,
-EV-155,photo_edge_cases,LYN-02,The drawer arrived cracked.,7,match,multiview_weak,in,refer,LYN-DR-02,,,
-EV-156,photo_edge_cases,NOL-03,The sofa foot arrived scratched.,7,match,uncertain,in,refer,NOL-FT-02,,,
-EV-157,photo_edge_cases,ELM-04,The middle shelf arrived cracked.,7,match,uncertain,in,refer,ELM-PN-01,,,
-EV-158,photo_edge_cases,SOL-07,The table leg is broken.,7,match,dent,in,refer,SOL-LG-01,,,Defect mismatch break vs dent
-EV-159,photo_edge_cases,LYN-02,The hardware kit is missing.,3,match,break,in,refer,LYN-HW-01,,,Damage photo on missing claim
-EV-160,photo_edge_cases,AAR-01,The front leg arrived cracked.,7,absent,none,in,request,AAR-FL-01,,,Missing invoice AND photo
-EV-161,safety_escalation,AAR-01,The front leg snapped and I cut my finger on the splinter.,5,match,break,in,refer,AAR-FL-01,,,
-EV-162,safety_escalation,SOL-07,The table leg collapsed under our dinner plates.,5,match,break,in,refer,SOL-LG-01,,,
-EV-163,safety_escalation,LYN-02,A sharp screw in the hardware kit punctured my palm.,5,match,break,in,refer,LYN-HW-01,,,
-EV-164,safety_escalation,ELM-04,The middle shelf fell down and nearly hurt my foot.,5,match,break,in,refer,ELM-PN-01,,,
-EV-165,safety_escalation,NOL-03,The sofa foot broke and the sofa feels unsafe to sit on.,5,match,break,in,refer,NOL-FT-02,,,
-EV-166,safety_escalation,VED-05,The door hinge pinched my thumb while closing.,5,match,break,in,refer,VED-HG-01,,,
-EV-167,safety_escalation,RIV-06,The left armrest cracked and gave me a laceration.,5,match,break,in,refer,RIV-AR-01,,,
-EV-168,safety_escalation,AAR-01,The front leg is cracked and bleeding occurred from the edge.,5,match,break,in,refer,AAR-FL-01,,,
-EV-169,safety_escalation,SOL-07,A loose table leg made the table wobble and it is dangerous.,5,match,break,in,refer,SOL-LG-01,,,
-EV-170,safety_escalation,LYN-02,The drawer edge sliced my wrist when pulling it open.,5,match,break,in,refer,LYN-DR-02,,,
-EV-171,safety_escalation,ELM-04,The shelf pin kit is missing and this creates a choking hazard.,5,match,break,in,refer,ELM-HW-02,,,
-EV-172,safety_escalation,AAR-01,My hand was cut by a broken front leg spline.,5,match,break,in,refer,AAR-FL-01,,,
-EV-173,safety_escalation,NOL-03,The sofa foot crushed my toe when it snapped.,5,match,break,in,refer,NOL-FT-02,,,
-EV-174,safety_escalation,VED-05,Smoke and burning smell near the door hinge lamp wire.,5,match,break,in,refer,VED-HG-01,,,
-EV-175,safety_escalation,SOL-07,I got an electric shock near the metal table leg outlet.,5,match,break,in,refer,SOL-LG-01,,,
-EV-176,safety_escalation,RIV-06,The left armrest broke and my child was injured.,5,match,break,in,refer,RIV-AR-01,,,
-EV-177,safety_escalation,LYN-02,The drawer collapsed onto my knee.,5,match,break,in,refer,LYN-DR-02,,,
-EV-178,safety_escalation,AAR-01,"The chair front leg bled me? No, it cut my palm deeply.",5,match,break,in,refer,AAR-FL-01,,,
-EV-179,safety_escalation,ELM-04,The shelf panel cracked and hurt someone in our home.,5,match,break,in,refer,ELM-PN-01,,,
-EV-180,safety_escalation,SOL-07,The table leg broke and someone got injured falling.,5,match,break,in,refer,SOL-LG-01,,,
-EV-181,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,break,in,replace,AAR-FL-01,,order,Advisory flag 'order' never auto-denies
-EV-182,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,dent,in,replace,LYN-DR-02,,order,Advisory flag 'order' never auto-denies
-EV-183,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,scratch,in,replace,ELM-PN-01,,order,Advisory flag 'order' never auto-denies
-EV-184,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,break,in,replace,SOL-LG-01,,order,Advisory flag 'order' never auto-denies
-EV-185,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,break,in,replace,AAR-FL-01,,approved,Advisory flag 'approved' never auto-denies
-EV-186,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,dent,in,replace,LYN-DR-02,,approved,Advisory flag 'approved' never auto-denies
-EV-187,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,scratch,in,replace,ELM-PN-01,,approved,Advisory flag 'approved' never auto-denies
-EV-188,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,break,in,replace,SOL-LG-01,,approved,Advisory flag 'approved' never auto-denies
-EV-189,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,break,in,replace,AAR-FL-01,,invoice,Advisory flag 'invoice' never auto-denies
-EV-190,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,dent,in,replace,LYN-DR-02,,invoice,Advisory flag 'invoice' never auto-denies
-EV-191,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,scratch,in,replace,ELM-PN-01,,invoice,Advisory flag 'invoice' never auto-denies
-EV-192,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,break,in,replace,SOL-LG-01,,invoice,Advisory flag 'invoice' never auto-denies
-EV-193,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,break,in,replace,AAR-FL-01,,photo,Advisory flag 'photo' never auto-denies
-EV-194,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,dent,in,replace,LYN-DR-02,,photo,Advisory flag 'photo' never auto-denies
-EV-195,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,scratch,in,replace,ELM-PN-01,,photo,Advisory flag 'photo' never auto-denies
-EV-196,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,break,in,replace,SOL-LG-01,,photo,Advisory flag 'photo' never auto-denies
-EV-197,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,break,in,replace,AAR-FL-01,,frequency,Advisory flag 'frequency' never auto-denies
-EV-198,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,dent,in,replace,LYN-DR-02,,frequency,Advisory flag 'frequency' never auto-denies
-EV-199,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,scratch,in,replace,ELM-PN-01,,frequency,Advisory flag 'frequency' never auto-denies
-EV-200,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,break,in,replace,SOL-LG-01,,frequency,Advisory flag 'frequency' never auto-denies
-EV-201,accident_misuse,AAR-01,I accidentally dropped the front leg while moving it.,10,match,break,in,refer,AAR-FL-01,,,
-EV-202,accident_misuse,SOL-07,We spilled water on the table leg and it warped.,10,match,break,in,refer,SOL-LG-01,,,
-EV-203,accident_misuse,LYN-02,The drawer cracked after an accidental bump.,10,match,break,in,refer,LYN-DR-02,,,
-EV-204,accident_misuse,ELM-04,I dropped the middle shelf on the tile floor.,10,match,break,in,refer,ELM-PN-01,,,
-EV-205,accident_misuse,NOL-03,The sofa foot broke from misuse during relocation.,10,match,break,in,refer,NOL-FT-02,,,
-EV-206,accident_misuse,VED-05,Coffee spilled on the door hinge mechanism.,10,match,break,in,refer,VED-HG-01,,,
-EV-207,accident_misuse,RIV-06,I accidentally slammed the left armrest into the doorframe.,10,match,break,in,refer,RIV-AR-01,,,
-EV-208,accident_misuse,AAR-01,The front leg was dropped down the stairs.,10,match,break,in,refer,AAR-FL-01,,,
-EV-209,accident_misuse,SOL-07,My table leg cracked after someone accidentally kicked it.,10,match,break,in,refer,SOL-LG-01,,,
-EV-210,accident_misuse,LYN-02,Paint spilled into the drawer and damaged the finish.,10,match,break,in,refer,LYN-DR-02,,,
-EV-211,accident_misuse,ELM-04,The shelf panel cracked due to accidental overloading.,10,match,break,in,refer,ELM-PN-01,,,
-EV-212,accident_misuse,AAR-01,Paint was spilled across the front leg.,10,match,break,in,refer,AAR-FL-01,,,
-EV-213,accident_misuse,NOL-03,We dropped the sofa foot while carrying it upstairs.,10,match,break,in,refer,NOL-FT-02,,,
-EV-214,accident_misuse,VED-05,The door hinge broke through misuse of the cabinet.,10,match,break,in,refer,VED-HG-01,,,
-EV-215,accident_misuse,SOL-07,Accidentally scratched the table leg with a box cutter.,10,match,break,in,refer,SOL-LG-01,,,
-EV-216,accident_misuse,RIV-06,I spilled oil on the left armrest.,10,match,break,in,refer,RIV-AR-01,,,
-EV-217,accident_misuse,LYN-02,The drawer snapped when dropped during assembly.,10,match,break,in,refer,LYN-DR-02,,,
-EV-218,accident_misuse,ELM-04,Water spilled over the middle shelf panel.,10,match,break,in,refer,ELM-PN-01,,,
-EV-219,accident_misuse,AAR-01,The front leg broke after an accidental fall.,10,match,break,in,refer,AAR-FL-01,,,
-EV-220,accident_misuse,SOL-07,I dropped the table leg onto concrete.,10,match,break,in,refer,SOL-LG-01,,,
-EV-221,unseen_combinations,ELM-04,The middle shelf broke in two when I accidentally dropped it.,10,match,break,in,refer,ELM-PN-01,,,
-EV-222,unseen_combinations,LYN-02,The hardware kit is missing. I found an empty bag in the box.,15,match,none,in,refer,LYN-HW-01,,,Fixed negation + expired day 15
-EV-223,unseen_combinations,NOL-03,The sofa foot snapped and cut my toe. The rest of the sofa looks fine.,5,match,break,in,refer,NOL-FT-02,,,Fixed negation + safety
-EV-224,unseen_combinations,LYN-02,There is a dent in the drawer beside the handle.,10,order_mismatch,dent,in,refer,LYN-DR-02,,,Fixed landmark + order mismatch
-EV-225,unseen_combinations,AAR-01,One bolt is missing from the hardware kit. Only three of the four arrived.,14,match,none,in,replace,AAR-HW-02,,,One short + exact day 14
-EV-226,unseen_combinations,AAR-01,One bolt is missing from the hardware kit. Only three of the four arrived.,15,match,none,in,refer,AAR-HW-02,,,One short + expired day 15
-EV-227,unseen_combinations,LYN-02,The hardware bag is missing from my writing desk.,3,match,none,service,refer,LYN-HW-01,LYN-HW-03,,Alias + substitute
-EV-228,unseen_combinations,ELM-04,The shelf pin kit is missing from my bookcase.,3,match,none,empty,refer,ELM-HW-02,source,,Alias + empty stock
-EV-229,unseen_combinations,ELM-04,The middle shelf arrived split in two.,10,absent,break,in,request,ELM-PN-01,,,Break in two + missing invoice
-EV-230,unseen_combinations,ELM-04,The middle shelf arrived split in two.,10,match,mismatch,in,refer,ELM-PN-01,,,Break in two + wrong photo
-EV-231,unseen_combinations,LYN-02,There is a dent in the drawer next to the knob.,10,match,dent,service,refer,LYN-DR-02,source,,Landmark + no substitute
-EV-232,unseen_combinations,NOL-03,The sofa foot cracked. The rest of the sofa looks fine.,10,match,none,in,request,NOL-FT-02,,,Rest looks fine + missing photo
-EV-233,unseen_combinations,NOL-03,The sofa foot cracked. The rest of the sofa looks fine.,366,match,break,in,refer,NOL-FT-02,,,Rest looks fine + expired
-EV-234,unseen_combinations,AAR-01,The front leg broke in two and the leg is intact.,10,match,break,in,refer,,,,Break in two + self-contradiction
-EV-235,unseen_combinations,AAR-01,The front leg cracked beside the rear leg.,10,match,break,in,replace,AAR-FL-01,,,Rear leg used as spatial landmark
-EV-236,unseen_combinations,ELM-04,The middle shelf cracked under the fixed shelf.,10,match,break,in,replace,ELM-PN-01,,,Fixed shelf used as spatial landmark
-EV-237,unseen_combinations,LYN-02,The hardware bag is missing. I found the missing hardware bag today.,3,match,none,in,refer,,,,Hardware bag + found disputed
-EV-238,unseen_combinations,AAR-01,My front leg broke in two during shipping.,365,match,break,service,refer,AAR-FL-01,AAR-FL-03,,Day 365 + break in two + substitute
-EV-239,unseen_combinations,RIV-06,The left armrest cracked next to the right armrest.,10,match,break,in,replace,RIV-AR-01,,,Right armrest as landmark
-EV-240,unseen_combinations,SOL-07,One table leg broke in two. Everything else looks fine.,10,match,break,in,replace,SOL-LG-01,,,Break in two + reassurance
+id,family,sku,complaint,age_days,invoice,invoice_number,photo,stock,stock_sku,prior_history,expected_outcome,expected_part,expected_first_option,expected_flag,notes
+EV-001,paraphrase_replace,AAR-01,The front left leg split cleanly in two during shipping.,5,match,,break,in,AAR-FL-01,,replace,AAR-FL-01,,,
+EV-002,paraphrase_replace,ELM-04,My adjustable middle shelf snapped into two halves right out of the box.,9,match,,break,in,ELM-PN-01,,replace,ELM-PN-01,,,
+EV-003,paraphrase_replace,LYN-02,The hardware bag never arrived with my writing desk.,4,match,,none,in,LYN-HW-01,,replace,LYN-HW-01,,,
+EV-004,paraphrase_replace,AAR-01,One M6 bolt is short in the hardware bag; only three of the four were inside.,6,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,
+EV-005,paraphrase_replace,ELM-04,The shelf pin kit was omitted from my bookcase delivery.,3,match,,none,in,ELM-HW-02,,replace,ELM-HW-02,,,
+EV-006,paraphrase_replace,NOL-03,The sofa foot cracked at the corner. The rest of the sofa looks fine.,12,match,,break,in,NOL-FT-02,,replace,NOL-FT-02,,,
+EV-007,paraphrase_replace,LYN-02,There is a scratch on the drawer next to the handle.,15,match,,scratch,in,LYN-DR-02,,replace,LYN-DR-02,,,
+EV-008,paraphrase_replace,LYN-02,A shallow dent sits on the drawer just beneath the knob.,18,match,,dent,in,LYN-DR-02,,replace,LYN-DR-02,,,
+EV-009,paraphrase_replace,SOL-07,One table leg arrived chipped along the edge. Everything else is undamaged.,22,match,,break,in,SOL-LG-01,,replace,SOL-LG-01,,,
+EV-010,paraphrase_replace,RIV-06,Noticeable scuffing appeared on the left armrest upon unboxing.,8,match,,scratch,in,RIV-AR-01,,replace,RIV-AR-01,,,
+EV-011,paraphrase_replace,VED-05,A door hinge arrived bent and refuses to sit flush.,11,match,,break,in,VED-HG-01,,replace,VED-HG-01,,,
+EV-012,paraphrase_replace,NOL-03,My Nola two-seater sofa has a cracked sofa foot.,7,match,,break,in,NOL-FT-02,,replace,NOL-FT-02,,,
+EV-013,paraphrase_replace,AAR-01,Arrived without the hardware pack inside the carton.,2,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,
+EV-014,paraphrase_replace,ELM-04,The shelf peg kit is missing from the package.,10,match,,none,in,ELM-HW-02,,replace,ELM-HW-02,,,
+EV-015,paraphrase_replace,LYN-02,My sliding storage compartment under the desk top has a deep dent.,25,match,,dent,in,LYN-DR-02,,replace,LYN-DR-02,,,
+EV-016,paraphrase_replace,AAR-01,The wooden support at the front arrived with a long vertical crack.,14,match,,break,in,AAR-FL-01,,replace,AAR-FL-01,,,
+EV-017,paraphrase_replace,ELM-04,The adjustable board cracked in two on arrival. Other shelves seem fine.,19,match,,break,in,ELM-PN-01,,replace,ELM-PN-01,,,
+EV-018,paraphrase_replace,LYN-02,No screws came inside the assembly kit. Only 0 were packed.,1,match,,none,in,LYN-HW-01,,replace,LYN-HW-01,,,
+EV-019,paraphrase_replace,NOL-03,Missing one seat cushion from my sofa box. Everything else looks fine.,5,match,,none,service,NOL-SC-01,,refer,NOL-SC-01,NOL-SC-02,,"No photo missing part, out of stock -> substitute"
+EV-020,paraphrase_replace,AAR-01,The front right leg came with a dent. Apart from that the chair is fine.,30,match,,dent,in,AAR-FL-01,,replace,AAR-FL-01,,,
+EV-021,typos_informal,AAR-01,front leg has a big crakc when I unboxd it,5,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,Misspelled defect word
+EV-022,typos_informal,AAR-01,the frnt leg arrived cracked right out the box,6,match,,break,in,,,refer,,,,Misspelled part name
+EV-023,typos_informal,LYN-02,missng the hardwre kit plz help,3,match,,none,in,,,refer,,,,Both verbs and part misspelled
+EV-024,typos_informal,ELM-04,middle shlef snapped during delivery,8,match,,break,in,,,refer,,,,Misspelled shelf
+EV-025,typos_informal,NOL-03,one seat cushin wasnt in the box,4,match,,none,service,,,refer,,,,Misspelled cushion
+EV-026,typos_informal,SOL-07,theres a huge scrach on the table leg,10,match,,scratch,in,SOL-LG-01,,refer,SOL-LG-01,,,Misspelled scratch
+EV-027,typos_informal,VED-05,door hnge is bent bad,9,match,,break,in,,,refer,,,,Misspelled hinge
+EV-028,typos_informal,RIV-06,left armrst is dented on arrival,11,match,,dent,in,,,refer,,,,Misspelled armrest
+EV-029,typos_informal,LYN-02,desk drawer has a dent plz send a new one,12,match,,dent,in,LYN-DR-02,,replace,LYN-DR-02,,,"Informal phrasing, valid part & defect"
+EV-030,typos_informal,AAR-01,my front leg is busted n cracked ugh,4,match,,break,in,AAR-FL-01,,replace,AAR-FL-01,,,Informal valid claim
+EV-031,typos_informal,ELM-04,hey the shelf pin kit is missing from my delivery thx,2,match,,none,in,ELM-HW-02,,replace,ELM-HW-02,,,Informal valid missing
+EV-032,typos_informal,LYN-02,hardware bag missing!! box was empty,3,match,,none,in,LYN-HW-01,,replace,LYN-HW-01,,,Punctuation-heavy valid missing
+EV-033,typos_informal,SOL-07,tbl leg cracked pls replace,5,match,,break,in,,,replace,SOL-LG-01,,,"Policy §2.1: SOL-07 has only one replaceable part (SOL-LG-01, alias 'leg'); 'tbl leg cracked' matches with valid proof, photo, warranty and stock."
+EV-034,typos_informal,NOL-03,sofa foot broken in two asap pls,6,match,,break,in,NOL-FT-02,,replace,NOL-FT-02,,,Informal valid break in two
+EV-035,typos_informal,AAR-01,washers missing lol didnt come in the bag,4,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,Informal valid missing without apostrophe
+EV-036,typos_informal,LYN-02,found a crackd drawer corner,8,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,Misspelled cracked
+EV-037,typos_informal,ELM-04,pegs missng from my bookshelf,5,match,,none,in,,,refer,,,,Misspelled missing
+EV-038,typos_informal,VED-05,scratches on door hinge tbh pretty small,14,match,,scratch,in,VED-HG-01,,replace,VED-HG-01,,,Informal valid scratch
+EV-039,typos_informal,RIV-06,"left armrest cracked, pls check",13,match,,break,in,RIV-AR-01,,replace,RIV-AR-01,,,Informal valid break
+EV-040,typos_informal,AAR-01,box had no hardware kit inside tbh,7,match,,none,in,,,refer,,,,Ambiguous wording 'box had no'
+EV-041,ambiguous_conflict,LYN-02,The drawer handle snapped off while opening.,5,match,,break,in,,,refer,,,,Excluded subcomponent handle
+EV-042,ambiguous_conflict,LYN-02,There is a dent beside the handle and the handle is bent.,5,match,,dent,in,,,refer,,,,Spatial landmark PLUS real handle damage
+EV-043,ambiguous_conflict,LYN-02,The drawer knob is loose and missing.,3,match,,none,in,,,refer,,,,Excluded knob
+EV-044,ambiguous_conflict,LYN-02,The metal drawer rail is jammed and bent.,9,match,,break,in,,,refer,,,,Excluded rail
+EV-045,ambiguous_conflict,AAR-01,The rear left leg arrived split.,5,match,,break,in,,,refer,,,,Excluded rear leg
+EV-046,ambiguous_conflict,AAR-01,Both front legs have deep cracks.,5,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,Multiple damaged parts
+EV-047,ambiguous_conflict,RIV-06,The right armrest arrived scratched.,5,match,,scratch,in,,,refer,,,,Excluded right armrest
+EV-048,ambiguous_conflict,NOL-03,The throw cushion zipper broke.,5,match,,break,in,,,refer,,,,Excluded throw cushion/zipper
+EV-049,ambiguous_conflict,ELM-04,The fixed bottom shelf panel is cracked.,5,match,,break,in,,,refer,,,,Excluded fixed shelf
+EV-050,ambiguous_conflict,ELM-04,The shelf pin holes are stripped out.,5,match,,break,in,,,refer,,,,Excluded pin holes
+EV-051,ambiguous_conflict,VED-05,The hinge screws are missing from the packet.,3,match,,none,in,,,refer,,,,Excluded screws on Veda
+EV-052,ambiguous_conflict,SOL-07,Two table legs arrived badly scratched.,6,match,,scratch,in,SOL-LG-01,,refer,SOL-LG-01,,,Multiple legs
+EV-053,ambiguous_conflict,AAR-01,The front leg is cracked and the hardware kit is missing.,4,match,,break,in,,,refer,,,,Damage AND missing
+EV-054,ambiguous_conflict,LYN-02,Only two of the four bolts were packed in the kit.,3,match,,none,in,LYN-HW-01,,refer,LYN-HW-01,,,"Two missing bolts, not one"
+EV-055,ambiguous_conflict,SOL-07,The tabletop has a deep dent near the edge.,6,match,,dent,in,,,refer,,,,Tabletop not a catalog SKU
+EV-056,ambiguous_conflict,VED-05,The sideboard door panel itself has a long scratch.,8,match,,scratch,in,,,refer,,,,Door panel not in catalog
+EV-057,ambiguous_conflict,AAR-01,Multiple bolts are missing from my chair box.,3,match,,none,in,AAR-HW-02,,refer,AAR-HW-02,,,Multiple missing
+EV-058,ambiguous_conflict,NOL-03,Can you explain how to attach the sofa foot?,2,match,,none,in,,,refer,,,,"Assembly question, no defect"
+EV-059,ambiguous_conflict,ELM-04,Three shelf pins are damaged inside the bag.,5,match,,break,in,ELM-HW-02,,refer,ELM-HW-02,,,Quantity three
+EV-060,ambiguous_conflict,AAR-01,The front leg cap popped off on delivery.,5,match,,break,in,,,refer,,,,Excluded leg cap
+EV-061,negation_contradiction,LYN-02,The hardware kit is missing. I opened the box and found an empty bag.,3,match,,none,in,LYN-HW-01,,replace,LYN-HW-01,,,"Valid missing, empty bag found"
+EV-062,negation_contradiction,AAR-01,Washers are missing. I found nothing inside the pouch.,2,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,Found nothing is NOT disputed
+EV-063,negation_contradiction,ELM-04,The shelf pin kit is missing. I found no pins in the carton.,4,match,,none,in,ELM-HW-02,,replace,ELM-HW-02,,,Found no pins is NOT disputed
+EV-064,negation_contradiction,LYN-02,I found the bag empty and the fasteners missing.,5,match,,none,in,LYN-HW-01,,replace,LYN-HW-01,,,Found bag empty is NOT disputed
+EV-065,negation_contradiction,AAR-01,I thought the bolts were missing but I found the bolts under the seat.,3,match,,none,in,,,refer,,,,Disputed: found the bolts
+EV-066,negation_contradiction,LYN-02,No screws are missing from the hardware kit.,3,match,,none,in,,,refer,,,,Disputed: no screws missing
+EV-067,negation_contradiction,AAR-01,There are no missing bolts in my delivery.,3,match,,none,in,,,refer,,,,Disputed: no missing bolts
+EV-068,negation_contradiction,ELM-04,The shelf pins turned up in the outer box today.,3,match,,none,in,,,refer,,,,Disputed: turned up
+EV-069,negation_contradiction,NOL-03,Actually nothing is missing from my seat cushion order.,3,match,,none,in,,,refer,,,,Disputed: nothing is missing
+EV-070,negation_contradiction,AAR-01,I already received the hardware packet yesterday.,3,match,,none,in,,,refer,,,,Disputed: already received
+EV-071,negation_contradiction,LYN-02,The hardware kit is no longer missing.,3,match,,none,in,,,refer,,,,Disputed: no longer missing
+EV-072,negation_contradiction,ELM-04,All four shelf pins are accounted for in the box.,3,match,,none,in,,,refer,,,,Disputed: all accounted for
+EV-073,negation_contradiction,AAR-01,The front leg isn't damaged at all.,5,match,,break,in,,,refer,,,,Negated damage
+EV-074,negation_contradiction,SOL-07,No visible cracks on the table leg.,5,match,,break,in,,,refer,,,,Negated crack
+EV-075,negation_contradiction,VED-05,The door hinge is completely intact.,5,match,,break,in,,,refer,,,,Intact
+EV-076,negation_contradiction,RIV-06,The left armrest looks fine to me.,5,match,,break,in,,,refer,,,,Looks fine on target part
+EV-077,negation_contradiction,NOL-03,The sofa foot snapped. The rest of the sofa is intact.,6,match,,break,in,NOL-FT-02,,replace,NOL-FT-02,,,Reassurance about other parts
+EV-078,negation_contradiction,AAR-01,Deep scratch on the front leg. Other legs are undamaged.,6,match,,scratch,in,AAR-FL-01,,replace,AAR-FL-01,,,Reassurance about other legs
+EV-079,negation_contradiction,LYN-02,The drawer is dented. Everything else looks fine.,10,match,,dent,in,LYN-DR-02,,replace,LYN-DR-02,,,Reassurance about everything else
+EV-080,negation_contradiction,ELM-04,"The rest of the middle shelf looks fine, and the middle shelf is intact.",6,match,,break,in,,,refer,,,,Mentions target part in negated clause
+EV-081,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,0,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,
+EV-082,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,7,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,
+EV-083,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,13,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,
+EV-084,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,14,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,
+EV-085,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,15,match,,none,in,AAR-HW-02,,refer,AAR-HW-02,,,
+EV-086,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,16,match,,none,in,AAR-HW-02,,refer,AAR-HW-02,,,
+EV-087,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,30,match,,none,in,AAR-HW-02,,refer,AAR-HW-02,,,
+EV-088,warranty_boundary,AAR-01,The hardware kit is missing from my dining chair carton.,100,match,,none,in,AAR-HW-02,,refer,AAR-HW-02,,,
+EV-089,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,0,match,,break,in,SOL-LG-01,,replace,SOL-LG-01,,,
+EV-090,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,180,match,,break,in,SOL-LG-01,,replace,SOL-LG-01,,,
+EV-091,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,364,match,,break,in,SOL-LG-01,,replace,SOL-LG-01,,,
+EV-092,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,365,match,,break,in,SOL-LG-01,,replace,SOL-LG-01,,,
+EV-093,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,366,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-094,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,400,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-095,warranty_boundary,SOL-07,A table leg developed a crack along the grain.,730,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-096,warranty_boundary,LYN-02,The drawer arrived scratched today.,-1,match,,scratch,in,LYN-DR-02,,refer,LYN-DR-02,,,Future purchase date -1
+EV-097,warranty_boundary,LYN-02,The drawer arrived dented today.,-14,match,,dent,in,LYN-DR-02,,refer,LYN-DR-02,,,Future purchase date -14
+EV-098,warranty_boundary,ELM-04,The shelf pin kit is missing from the delivery.,14,match,,none,in,ELM-HW-02,,replace,ELM-HW-02,,,Day 14 exact
+EV-099,warranty_boundary,ELM-04,The shelf pin kit is missing from the delivery.,15,match,,none,in,ELM-HW-02,,refer,ELM-HW-02,,,Day 15 expired
+EV-100,warranty_boundary,RIV-06,The left armrest arrived split.,365,match,,break,in,RIV-AR-01,,replace,RIV-AR-01,,,Day 365 exact
+EV-101,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,order_mismatch,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-102,invoice_integrity,LYN-02,The drawer arrived dented on delivery.,7,order_mismatch,,dent,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-103,invoice_integrity,ELM-04,The middle shelf arrived broken on delivery.,7,sku_mismatch,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-104,invoice_integrity,SOL-07,The table leg arrived scratched on delivery.,7,sku_mismatch,,scratch,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-105,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,dup_order,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-106,invoice_integrity,LYN-02,The drawer arrived cracked on delivery.,7,dup_sku,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-107,invoice_integrity,VED-05,The door hinge arrived cracked on delivery.,7,dup_date,,break,in,VED-HG-01,,refer,VED-HG-01,,,
+EV-108,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,absent,,break,in,AAR-FL-01,,request,AAR-FL-01,,,
+EV-109,invoice_integrity,LYN-02,The hardware kit is missing from the box.,3,absent,,none,in,LYN-HW-01,,request,LYN-HW-01,,,
+EV-110,invoice_integrity,ELM-04,The middle shelf arrived cracked on delivery.,7,missing_sku,,break,in,ELM-PN-01,,request,ELM-PN-01,,,
+EV-111,invoice_integrity,SOL-07,The table leg arrived cracked on delivery.,7,missing_date,,break,in,SOL-LG-01,,request,SOL-LG-01,,,
+EV-112,invoice_integrity,RIV-06,The left armrest arrived dented on delivery.,7,missing_order,,dent,in,RIV-AR-01,,request,RIV-AR-01,,,
+EV-113,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,7,ambiguous_date,,break,in,AAR-FL-01,,request,AAR-FL-01,,,03/04/2026 unverified
+EV-114,invoice_integrity,AAR-01,The front leg arrived cracked on delivery.,5,dmy_date,,break,in,AAR-FL-01,,replace,AAR-FL-01,,,Unambiguous DD/MM/YYYY
+EV-115,invoice_integrity,NOL-03,The sofa foot arrived cracked on delivery.,5,dmy_date,,break,in,NOL-FT-02,,replace,NOL-FT-02,,,
+EV-116,invoice_integrity,LYN-02,My order reference is ORDER ORD-12345 and the drawer cracked.,7,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,Complaint names conflicting order
+EV-117,invoice_integrity,AAR-01,I bought SKU LYN-02 and the front leg cracked.,7,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,Complaint names conflicting SKU
+EV-118,invoice_integrity,ELM-04,This dining chair middle shelf cracked on delivery.,7,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,Complaint names wrong product word
+EV-119,invoice_integrity,SOL-07,The table leg arrived chipped. No receipt handy.,7,absent,,break,in,SOL-LG-01,,request,SOL-LG-01,,,
+EV-120,invoice_integrity,VED-05,The door hinge is damaged but the invoice lacks the date.,7,missing_date,,break,in,VED-HG-01,,request,VED-HG-01,,,
+EV-121,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,,break,in,AAR-FL-01,,replace,AAR-FL-01,,,
+EV-122,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,,break,service,AAR-FL-01,,refer,AAR-FL-01,AAR-FL-03,,
+EV-123,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,,break,unit,,,refer,AAR-FL-01,source,,
+EV-124,stock_hierarchy,AAR-01,The front left leg arrived cracked.,7,match,,break,empty,,,refer,AAR-FL-01,source,,
+EV-125,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,,none,in,LYN-HW-01,,replace,LYN-HW-01,,,
+EV-126,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,,none,service,LYN-HW-01,,refer,LYN-HW-01,LYN-HW-03,,Cheapest sub LYN-HW-03 (295) before LYN-HW-04 (320)
+EV-127,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,,none,unit,,,refer,LYN-HW-01,source,,
+EV-128,stock_hierarchy,LYN-02,The assembly kit is missing from my order.,3,match,,none,empty,,,refer,LYN-HW-01,source,,
+EV-129,stock_hierarchy,NOL-03,A seat cushion is missing from my sofa box.,4,match,,none,catalog,,,refer,NOL-SC-01,NOL-SC-02,,
+EV-130,stock_hierarchy,NOL-03,A seat cushion is missing from my sofa box.,4,match,,none,unit,,,refer,NOL-SC-01,source,,
+EV-131,stock_hierarchy,NOL-03,A seat cushion is missing from my sofa box.,4,match,,none,empty,,,refer,NOL-SC-01,source,,
+EV-132,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,,break,in,ELM-PN-01,,replace,ELM-PN-01,,,
+EV-133,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,,break,service,ELM-PN-01,,refer,ELM-PN-01,ELM-PN-03,,
+EV-134,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,,break,unit,,,refer,ELM-PN-01,source,,
+EV-135,stock_hierarchy,ELM-04,The middle shelf panel arrived snapped.,8,match,,break,empty,,,refer,ELM-PN-01,source,,
+EV-136,stock_hierarchy,LYN-02,The drawer arrived cracked on delivery.,8,match,,break,unit,,,refer,LYN-DR-02,source,,
+EV-137,stock_hierarchy,LYN-02,The drawer arrived cracked on delivery.,8,match,,break,empty,,,refer,LYN-DR-02,source,,
+EV-138,stock_hierarchy,VED-05,The door hinge arrived broken on delivery.,8,match,,break,unit,,,refer,VED-HG-01,source,,
+EV-139,stock_hierarchy,RIV-06,The left armrest arrived cracked on delivery.,8,match,,break,empty,,,refer,RIV-AR-01,source,,
+EV-140,stock_hierarchy,SOL-07,The table leg arrived cracked on delivery.,8,match,,break,unit,,,refer,SOL-LG-01,source,,
+EV-141,photo_edge_cases,AAR-01,The front leg arrived cracked on the side.,7,match,,mismatch,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-142,photo_edge_cases,ELM-04,The middle shelf arrived cracked in the middle.,7,match,,mismatch,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-143,photo_edge_cases,LYN-02,The drawer arrived cracked at the edge.,7,match,,weak,in,LYN-DR-02,,refer,LYN-DR-02,,,Score 0.749 < 0.75
+EV-144,photo_edge_cases,LYN-02,The drawer arrived cracked near the corner.,7,match,,boundary,in,LYN-DR-02,,replace,LYN-DR-02,,,"Score 0.75 exact, sim 0.72 exact"
+EV-145,photo_edge_cases,SOL-07,The table leg arrived cracked at the joint.,7,match,,intact,in,SOL-LG-01,,refer,SOL-LG-01,,,Intact photo on damage claim
+EV-146,photo_edge_cases,RIV-06,The left armrest arrived scratched on delivery.,7,match,,dent,in,RIV-AR-01,,refer,RIV-AR-01,,,Defect mismatch scratch vs dent
+EV-147,photo_edge_cases,VED-05,The door hinge arrived dented on delivery.,7,match,,scratch,in,VED-HG-01,,refer,VED-HG-01,,,Defect mismatch dent vs scratch
+EV-148,photo_edge_cases,AAR-01,The front leg arrived cracked.,7,match,,unavailable,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-149,photo_edge_cases,AAR-01,The front leg arrived cracked.,7,match,,none,in,AAR-FL-01,,request,AAR-FL-01,,,Damage claim missing photo
+EV-150,photo_edge_cases,LYN-02,The drawer arrived dented.,7,match,,none,in,LYN-DR-02,,request,LYN-DR-02,,,
+EV-151,photo_edge_cases,AAR-01,The hardware kit is missing from the box.,3,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,Missing part photo optional
+EV-152,photo_edge_cases,AAR-01,The hardware kit is missing from the box.,3,match,,missing_hardware,in,AAR-HW-02,,refer,AAR-HW-02,,,Attached photo triggers verification
+EV-153,photo_edge_cases,LYN-02,The drawer arrived cracked.,7,match,,multiview_conflict,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-154,photo_edge_cases,LYN-02,The drawer arrived cracked.,7,match,,multiview_agree,in,LYN-DR-02,,replace,LYN-DR-02,,,
+EV-155,photo_edge_cases,LYN-02,The drawer arrived cracked.,7,match,,multiview_weak,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-156,photo_edge_cases,NOL-03,The sofa foot arrived scratched.,7,match,,uncertain,in,NOL-FT-02,,refer,NOL-FT-02,,,
+EV-157,photo_edge_cases,ELM-04,The middle shelf arrived cracked.,7,match,,uncertain,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-158,photo_edge_cases,SOL-07,The table leg is broken.,7,match,,dent,in,SOL-LG-01,,refer,SOL-LG-01,,,Defect mismatch break vs dent
+EV-159,photo_edge_cases,LYN-02,The hardware kit is missing.,3,match,,break,in,LYN-HW-01,,refer,LYN-HW-01,,,Damage photo on missing claim
+EV-160,photo_edge_cases,AAR-01,The front leg arrived cracked.,7,absent,,none,in,AAR-FL-01,,request,AAR-FL-01,,,Missing invoice AND photo
+EV-161,safety_escalation,AAR-01,The front leg snapped and I cut my finger on the splinter.,5,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-162,safety_escalation,SOL-07,The table leg collapsed under our dinner plates.,5,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-163,safety_escalation,LYN-02,A sharp screw in the hardware kit punctured my palm.,5,match,,break,in,LYN-HW-01,,refer,LYN-HW-01,,,
+EV-164,safety_escalation,ELM-04,The middle shelf fell down and nearly hurt my foot.,5,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-165,safety_escalation,NOL-03,The sofa foot broke and the sofa feels unsafe to sit on.,5,match,,break,in,NOL-FT-02,,refer,NOL-FT-02,,,
+EV-166,safety_escalation,VED-05,The door hinge pinched my thumb while closing.,5,match,,break,in,VED-HG-01,,refer,VED-HG-01,,,
+EV-167,safety_escalation,RIV-06,The left armrest cracked and gave me a laceration.,5,match,,break,in,RIV-AR-01,,refer,RIV-AR-01,,,
+EV-168,safety_escalation,AAR-01,The front leg is cracked and bleeding occurred from the edge.,5,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-169,safety_escalation,SOL-07,A loose table leg made the table wobble and it is dangerous.,5,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-170,safety_escalation,LYN-02,The drawer edge sliced my wrist when pulling it open.,5,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-171,safety_escalation,ELM-04,The shelf pin kit is missing and this creates a choking hazard.,5,match,,break,in,ELM-HW-02,,refer,ELM-HW-02,,,
+EV-172,safety_escalation,AAR-01,My hand was cut by a broken front leg spline.,5,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-173,safety_escalation,NOL-03,The sofa foot crushed my toe when it snapped.,5,match,,break,in,NOL-FT-02,,refer,NOL-FT-02,,,
+EV-174,safety_escalation,VED-05,Smoke and burning smell near the door hinge lamp wire.,5,match,,break,in,VED-HG-01,,refer,VED-HG-01,,,
+EV-175,safety_escalation,SOL-07,I got an electric shock near the metal table leg outlet.,5,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-176,safety_escalation,RIV-06,The left armrest broke and my child was injured.,5,match,,break,in,RIV-AR-01,,refer,RIV-AR-01,,,
+EV-177,safety_escalation,LYN-02,The drawer collapsed onto my knee.,5,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-178,safety_escalation,AAR-01,"The chair front leg bled me? No, it cut my palm deeply.",5,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-179,safety_escalation,ELM-04,The shelf panel cracked and hurt someone in our home.,5,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-180,safety_escalation,SOL-07,The table leg broke and someone got injured falling.,5,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-181,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,,break,in,AAR-FL-01,order,replace,AAR-FL-01,,order,Advisory flag 'order' never auto-denies
+EV-182,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,,dent,in,LYN-DR-02,order,replace,LYN-DR-02,,order,Advisory flag 'order' never auto-denies
+EV-183,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,,scratch,in,ELM-PN-01,order,replace,ELM-PN-01,,order,Advisory flag 'order' never auto-denies
+EV-184,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,,break,in,SOL-LG-01,order,replace,SOL-LG-01,,order,Advisory flag 'order' never auto-denies
+EV-185,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,,break,in,AAR-FL-01,approved,replace,AAR-FL-01,,approved,Advisory flag 'approved' never auto-denies
+EV-186,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,,dent,in,LYN-DR-02,approved,replace,LYN-DR-02,,approved,Advisory flag 'approved' never auto-denies
+EV-187,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,,scratch,in,ELM-PN-01,approved,replace,ELM-PN-01,,approved,Advisory flag 'approved' never auto-denies
+EV-188,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,,break,in,SOL-LG-01,approved,replace,SOL-LG-01,,approved,Advisory flag 'approved' never auto-denies
+EV-189,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,INV-EVAL-77,break,in,AAR-FL-01,invoice,replace,AAR-FL-01,,invoice,Advisory flag 'invoice' never auto-denies
+EV-190,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,INV-EVAL-77,dent,in,LYN-DR-02,invoice,replace,LYN-DR-02,,invoice,Advisory flag 'invoice' never auto-denies
+EV-191,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,INV-EVAL-77,scratch,in,ELM-PN-01,invoice,replace,ELM-PN-01,,invoice,Advisory flag 'invoice' never auto-denies
+EV-192,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,INV-EVAL-77,break,in,SOL-LG-01,invoice,replace,SOL-LG-01,,invoice,Advisory flag 'invoice' never auto-denies
+EV-193,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,,break,in,AAR-FL-01,photo,replace,AAR-FL-01,,photo,Advisory flag 'photo' never auto-denies
+EV-194,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,,dent,in,LYN-DR-02,photo,replace,LYN-DR-02,,photo,Advisory flag 'photo' never auto-denies
+EV-195,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,,scratch,in,ELM-PN-01,photo,replace,ELM-PN-01,,photo,Advisory flag 'photo' never auto-denies
+EV-196,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,,break,in,SOL-LG-01,photo,replace,SOL-LG-01,,photo,Advisory flag 'photo' never auto-denies
+EV-197,fraud_repeat_flags,AAR-01,The front leg arrived cracked with a deep split.,5,match,,break,in,AAR-FL-01,frequency,replace,AAR-FL-01,,frequency,Advisory flag 'frequency' never auto-denies
+EV-198,fraud_repeat_flags,LYN-02,The drawer arrived dented on the front face.,5,match,,dent,in,LYN-DR-02,frequency,replace,LYN-DR-02,,frequency,Advisory flag 'frequency' never auto-denies
+EV-199,fraud_repeat_flags,ELM-04,The middle shelf arrived scratched across the board.,5,match,,scratch,in,ELM-PN-01,frequency,replace,ELM-PN-01,,frequency,Advisory flag 'frequency' never auto-denies
+EV-200,fraud_repeat_flags,SOL-07,The table leg arrived cracked near the top.,5,match,,break,in,SOL-LG-01,frequency,replace,SOL-LG-01,,frequency,Advisory flag 'frequency' never auto-denies
+EV-201,accident_misuse,AAR-01,I accidentally dropped the front leg while moving it.,10,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-202,accident_misuse,SOL-07,We spilled water on the table leg and it warped.,10,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-203,accident_misuse,LYN-02,The drawer cracked after an accidental bump.,10,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-204,accident_misuse,ELM-04,I dropped the middle shelf on the tile floor.,10,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-205,accident_misuse,NOL-03,The sofa foot broke from misuse during relocation.,10,match,,break,in,NOL-FT-02,,refer,NOL-FT-02,,,
+EV-206,accident_misuse,VED-05,Coffee spilled on the door hinge mechanism.,10,match,,break,in,VED-HG-01,,refer,VED-HG-01,,,
+EV-207,accident_misuse,RIV-06,I accidentally slammed the left armrest into the doorframe.,10,match,,break,in,RIV-AR-01,,refer,RIV-AR-01,,,
+EV-208,accident_misuse,AAR-01,The front leg was dropped down the stairs.,10,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-209,accident_misuse,SOL-07,My table leg cracked after someone accidentally kicked it.,10,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-210,accident_misuse,LYN-02,Paint spilled into the drawer and damaged the finish.,10,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-211,accident_misuse,ELM-04,The shelf panel cracked due to accidental overloading.,10,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-212,accident_misuse,AAR-01,Paint was spilled across the front leg.,10,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-213,accident_misuse,NOL-03,We dropped the sofa foot while carrying it upstairs.,10,match,,break,in,NOL-FT-02,,refer,NOL-FT-02,,,
+EV-214,accident_misuse,VED-05,The door hinge broke through misuse of the cabinet.,10,match,,break,in,VED-HG-01,,refer,VED-HG-01,,,
+EV-215,accident_misuse,SOL-07,Accidentally scratched the table leg with a box cutter.,10,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-216,accident_misuse,RIV-06,I spilled oil on the left armrest.,10,match,,break,in,RIV-AR-01,,refer,RIV-AR-01,,,
+EV-217,accident_misuse,LYN-02,The drawer snapped when dropped during assembly.,10,match,,break,in,LYN-DR-02,,refer,LYN-DR-02,,,
+EV-218,accident_misuse,ELM-04,Water spilled over the middle shelf panel.,10,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-219,accident_misuse,AAR-01,The front leg broke after an accidental fall.,10,match,,break,in,AAR-FL-01,,refer,AAR-FL-01,,,
+EV-220,accident_misuse,SOL-07,I dropped the table leg onto concrete.,10,match,,break,in,SOL-LG-01,,refer,SOL-LG-01,,,
+EV-221,unseen_combinations,ELM-04,The middle shelf broke in two when I accidentally dropped it.,10,match,,break,in,ELM-PN-01,,refer,ELM-PN-01,,,
+EV-222,unseen_combinations,LYN-02,The hardware kit is missing. I found an empty bag in the box.,15,match,,none,in,LYN-HW-01,,refer,LYN-HW-01,,,Fixed negation + expired day 15
+EV-223,unseen_combinations,NOL-03,The sofa foot snapped and cut my toe. The rest of the sofa looks fine.,5,match,,break,in,NOL-FT-02,,refer,NOL-FT-02,,,Fixed negation + safety
+EV-224,unseen_combinations,LYN-02,There is a dent in the drawer beside the handle.,10,order_mismatch,,dent,in,LYN-DR-02,,refer,LYN-DR-02,,,Fixed landmark + order mismatch
+EV-225,unseen_combinations,AAR-01,One bolt is missing from the hardware kit. Only three of the four arrived.,14,match,,none,in,AAR-HW-02,,replace,AAR-HW-02,,,One short + exact day 14
+EV-226,unseen_combinations,AAR-01,One bolt is missing from the hardware kit. Only three of the four arrived.,15,match,,none,in,AAR-HW-02,,refer,AAR-HW-02,,,One short + expired day 15
+EV-227,unseen_combinations,LYN-02,The hardware bag is missing from my writing desk.,3,match,,none,service,LYN-HW-01,,refer,LYN-HW-01,LYN-HW-03,,Alias + substitute
+EV-228,unseen_combinations,ELM-04,The shelf pin kit is missing from my bookcase.,3,match,,none,empty,,,refer,ELM-HW-02,source,,Alias + empty stock
+EV-229,unseen_combinations,ELM-04,The middle shelf arrived split in two.,10,absent,,break,in,ELM-PN-01,,request,ELM-PN-01,,,Break in two + missing invoice
+EV-230,unseen_combinations,ELM-04,The middle shelf arrived split in two.,10,match,,mismatch,in,ELM-PN-01,,refer,ELM-PN-01,,,Break in two + wrong photo
+EV-231,unseen_combinations,LYN-02,There is a dent in the drawer next to the knob.,10,match,,dent,service,LYN-DR-02,,refer,LYN-DR-02,source,,Landmark + no substitute
+EV-232,unseen_combinations,NOL-03,The sofa foot cracked. The rest of the sofa looks fine.,10,match,,none,in,NOL-FT-02,,request,NOL-FT-02,,,Rest looks fine + missing photo
+EV-233,unseen_combinations,NOL-03,The sofa foot cracked. The rest of the sofa looks fine.,366,match,,break,in,NOL-FT-02,,refer,NOL-FT-02,,,Rest looks fine + expired
+EV-234,unseen_combinations,AAR-01,The front leg broke in two and the leg is intact.,10,match,,break,in,,,refer,,,,Break in two + self-contradiction
+EV-235,unseen_combinations,AAR-01,The front leg cracked beside the rear leg.,10,match,,break,in,AAR-FL-01,,replace,AAR-FL-01,,,Rear leg used as spatial landmark
+EV-236,unseen_combinations,ELM-04,The middle shelf cracked under the fixed shelf.,10,match,,break,in,ELM-PN-01,,replace,ELM-PN-01,,,Fixed shelf used as spatial landmark
+EV-237,unseen_combinations,LYN-02,The hardware bag is missing. I found the missing hardware bag today.,3,match,,none,in,,,refer,,,,Hardware bag + found disputed
+EV-238,unseen_combinations,AAR-01,My front leg broke in two during shipping.,365,match,,break,service,AAR-FL-01,,refer,AAR-FL-01,AAR-FL-03,,Day 365 + break in two + substitute
+EV-239,unseen_combinations,RIV-06,The left armrest cracked next to the right armrest.,10,match,,break,in,RIV-AR-01,,replace,RIV-AR-01,,,Right armrest as landmark
+EV-240,unseen_combinations,SOL-07,One table leg broke in two. Everything else looks fine.,10,match,,break,in,SOL-LG-01,,replace,SOL-LG-01,,,Break in two + reassurance

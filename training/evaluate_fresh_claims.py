@@ -28,8 +28,11 @@ FIELDS = (
     "complaint",
     "age_days",
     "invoice",
+    "invoice_number",
     "photo",
     "stock",
+    "stock_sku",
+    "prior_history",
     "expected_outcome",
     "expected_part",
     "expected_first_option",
@@ -162,8 +165,8 @@ def make_invoice(row: dict[str, str], order: str) -> Invoice:
         lines.append(f"Date: {(purchased - timedelta(days=20)).isoformat()}")
     if mode == "missing_order":
         lines = [line for line in lines if not line.startswith("Order ID:")]
-    if row["expected_flag"] == "invoice":
-        lines.append("Invoice No: INV-EVAL-77")
+    if row["invoice_number"]:
+        lines.append(f"Invoice No: {row['invoice_number']}")
     bill, _, _ = read_invoice("\n".join(lines).encode("utf-8"), "eval.txt")
     return bill
 
@@ -171,6 +174,7 @@ def make_invoice(row: dict[str, str], order: str) -> Invoice:
 def make_stock(row: dict[str, str]) -> dict[str, int]:
     stock = service_stock()
     mode = row["stock"]
+    target_sku = row["stock_sku"]
     if mode == "empty":
         return {}
     if mode == "unit":
@@ -178,16 +182,16 @@ def make_stock(row: dict[str, str]) -> dict[str, int]:
     if mode == "catalog":
         return stock
     if mode == "in":
-        if row["expected_part"]:
-            stock[row["expected_part"]] = max(1, stock.get(row["expected_part"], 0))
+        if target_sku:
+            stock[target_sku] = max(1, stock.get(target_sku, 0))
         return stock
     if mode == "service":
-        if row["expected_part"]:
-            stock[row["expected_part"]] = 0
+        if target_sku:
+            stock[target_sku] = 0
         return stock
     if mode == "no_sub":
-        if row["expected_part"]:
-            stock[row["expected_part"]] = 0
+        if target_sku:
+            stock[target_sku] = 0
         for sku in list(stock):
             if sku.endswith(("-03", "-04")) or sku == "NOL-SC-02":
                 stock[sku] = 0
@@ -196,6 +200,7 @@ def make_stock(row: dict[str, str]) -> dict[str, int]:
 
 
 def evaluate_row(row: dict[str, str]) -> dict[str, object]:
+    """Run investigation using ONLY input columns; never access expected_* labels."""
     claim = Claim(
         customer="Eval Buyer",
         order=row["id"],
@@ -211,7 +216,8 @@ def evaluate_row(row: dict[str, str]) -> dict[str, object]:
         first_opt = "source" if finding.options[0].kind == "source" else finding.options[0].sku
 
     flags: list[str] = []
-    if row["expected_flag"]:
+    history = row["prior_history"]
+    if history:
         case = {
             "id": 2,
             "status": "In review",
@@ -225,15 +231,15 @@ def evaluate_row(row: dict[str, str]) -> dict[str, object]:
         prior = case | {
             "id": 1,
             "created": "2026-12-27T00:00:00+00:00",
-            "status": "Approved" if row["expected_flag"] == "approved" else "In review",
-            "order": claim.order if row["expected_flag"] in {"order", "approved"} else "ORD-PRIOR",
-            "invoice": (bill.model_dump(mode="json") if row["expected_flag"] == "invoice" else {}),
-            "photo_ids": ["same_hash"] if row["expected_flag"] == "photo" else [],
+            "status": "Approved" if history == "approved" else "In review",
+            "order": claim.order if history in {"order", "approved"} else "ORD-PRIOR",
+            "invoice": (bill.model_dump(mode="json") if history == "invoice" else {}),
+            "photo_ids": ["same_hash"] if history == "photo" else [],
         }
-        if row["expected_flag"] == "invoice":
+        if history == "invoice":
             prior["invoice"]["purchased"] = "2026-12-01"
         extras = [prior]
-        if row["expected_flag"] == "frequency":
+        if history == "frequency":
             extras.append(
                 prior | {"id": 0, "order": "ORD-PRIOR-0", "created": "2026-12-25T00:00:00+00:00"}
             )
