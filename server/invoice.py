@@ -17,8 +17,14 @@ MAX_FILE_BYTES = 4 * 1024 * 1024
 def clean_image(raw: bytes) -> bytes:
     try:
         with Image.open(BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as image:
-            if image.width * image.height > 16_000_000 or min(image.size) < 64:
-                raise ValueError("Use an image between 64 pixels per side and 16 megapixels.")
+            max_pixels = 32_000_000 if image.format == "JPEG" else 16_000_000
+            if image.width * image.height > max_pixels or min(image.size) < 64:
+                limit = max_pixels // 1_000_000
+                raise ValueError(f"Use an image between 64 pixels per side and {limit} megapixels.")
+            # Let libjpeg decode directly at a reduced DCT scale to bound RAM on
+            # high-resolution phone photographs within the 512 MiB container limit.
+            if image.format == "JPEG":
+                image.draft("RGB", (2000, 2000))
             image.thumbnail((2000, 2000))
             output = BytesIO()
             ImageOps.exif_transpose(image).convert("RGB").save(output, "JPEG", quality=93)
