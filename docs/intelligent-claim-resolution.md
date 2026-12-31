@@ -3,102 +3,117 @@
 This report documents the isolated improvements developed on `feature/intelligent-claim-resolution` without modifying `main` (`082d4c37dc40703e977a717b8337f135f1845138`), opening pull requests, or changing any live deployment.
 
 > [!NOTE]
-> All policy evaluations (`evaluation_claims.csv`, `policy_v2_claims.csv`, `policy_v3_claims.csv`) are **synthetic policy-routing suites**, not human-validated real-world customer claims. Keep synthetic, controlled visual, and real-world metrics strictly separated.
+> All policy datasets (`evaluation_claims.csv`, `policy_v2_claims.csv`, `policy_v3_claims.csv`, and `policy_v4_holdout.csv`) are **synthetic policy-routing suites**, not human-validated real-world customer claims. Keep synthetic, controlled visual, and real-world metrics strictly separated.
 
-## 1. Architecture: Modular Complaint & Quantity Analysis
+## 1. Frozen Implementation & Modular Architecture
 
-Language interpretation is separated from invoice verification, warranty coverage, photo evidence reconciliation, and inventory planning in [`server/complaint_analysis.py`](../server/complaint_analysis.py) (pure Python stdlib only, exported verbatim to the browser Pyodide WASM worker via [`server/browser_rules.py`](../server/browser_rules.py)):
+Frozen implementation commit: **`d2b29afb109d43e2c9ff227ece14782104b36aa6`**
 
-- **`QuantityInfo` & `ComplaintInterpretation`** frozen dataclasses expose structured fields (`issue_type`, `issue_status`, `customer_intent`, `requested_action`, `quantities`, `negation_scope`, `recovery_status`, `policy_bypass`, `safety_flagged`, `ambiguity_reasons`).
-- **`normalize_text()` / `split_clauses()`**: normalizes curly quotes, contractions (`it's been`, `don't`, `haven't`, etc.), and splits contrast clauses (`but`, `however`, `though`, `although`).
-- **`parse_number()` / `_strip_non_quantity_numbers()` / `analyze_quantities()`**: handles digits, written numbers (`zero`–`twenty`, `pair`, `couple`, `dozen`), fractions (`3/4`, `7 out of 8`), container nouns (`sets`, `pairs`, `packs`, `boxes`), leading and trailing predicates, and ignores furniture sizes (`two-seater`), break idioms (`broken in two`), and order/invoice references (`order TEST-28`, `Order ORD-55412`).
-- **`classify_customer_intent()`**: detects replacement requests, explicit refusal/withdrawal, close/cancel requests (respecting negation such as `"don't close this case"`), resolved/already-replaced statements, and refund requests (respecting `"not a refund"` / `"instead of a refund"`).
-- **`detect_recovery()`**: distinguishes confirmed empty containers (`"found an empty bag"`, `"found nothing"`) from active/passive recovery (`"found the missing assembly kit"`, `"it's been found"`, `"all hardware bag items are accounted for"`, `"was in the box all along"`).
-- **`check_negation_scope()` / `has_part_conflict()`**: allows reassurance about unrelated parts (`"everything else looks fine"`) and spatial landmarks (`"beside the handle"`) while blocking negated targets, verb-vs-noun collisions (`"scuffing covers part of..."`), and conflicting fittings.
+[`server/complaint_analysis.py`](../server/complaint_analysis.py) (pure Python stdlib, exported verbatim to Pyodide WASM via [`server/browser_rules.py`](../server/browser_rules.py)) separates six deterministic stages from warranty, invoice, photo, and inventory enforcement:
 
-## 2. Confirmed Regressions Fixed (Python & Browser WASM)
+1. **Normalization** (`normalize_text`): curly quotes, informal contractions, non-fraction hyphens.
+2. **Clause segmentation** (`split_clauses`): splits on sentence breaks, em-dashes, and contrast/correction words (`but`, `however`, `though`, `although`, `actually`).
+3. **Quantity & labeled-field extraction** (`analyze_quantities`): unified `0`/`zero` equivalence, labeled fields (`Qty:`, `Quantity missing:`, `Count=`, `units:`, `pieces:`), ordered-vs-received reconciliation, fractions, `"one X from a set of N"`, bare `"all four have arrived"`, and distractor stripping (order/SKU/invoice IDs, currency, `M6`, `two-seater`, `broken in two`, dates).
+4. **Intent, fulfillment & target-order detection** (`classify_customer_intent`, `detect_fulfillment_status`, `detect_target_order`): withdrawal/refusal/changed-mind, pronoun cancellation (`cancel it`), cancellation reversals, refund synonyms (`money back`, `reimbursement`, `store credit`), fulfillment state (`replacement_arrived`, `replacement_pending`, `refund_issued`, `refund_pending`), and `target_order="other_order"`.
+5. **Recovery & negation scope** (`detect_recovery`, `check_negation_scope`): distinguishes empty containers from recovered parts and preserves `"the rest looks fine"` / spatial landmarks.
+6. **Reconciliation** (`interpret_complaint`): returns structured `ComplaintInterpretation` (including `"found the missing leg, but it is broken"` → active `Damage`), enforced by `server/investigation.py` and `server/evidence.py` (now matching alphanumeric order IDs such as `ORD-A1` / `ORD-B2`).
 
-All 14 newly reported false-replacement and quantity-parity regressions on `cf71b03` now safely return `refer` in both Python (`tests/test_complaint_analysis.py`) and Chromium Pyodide WASM (`web/demo/datasets.spec.ts`):
+## 2. All 15 Confirmed False Replacements Fixed (`8fc2d20` → `d2b29af`)
 
-- Withdrawal & refusal: `"I don't want a replacement."`, `"I no longer need a replacement."`, `"I don't need replacements."`, `"I do not need a replacement."`, `"Please close this case."`
-- Recovery & resolution: `"I have them all now."`, `"They were in the box all along."`, `"I already have a replacement."`, `"The problem is now resolved."`, `"It's been found."`, `"I located the missing assembly kit tucked inside the cardboard corner."`
-- Quantity & digit/word parity: `"Five shelf pins are missing."` = `"5 shelf pins are missing."` = `refer` (`ELM-HW-02`), `"Only five of six shelf pins are missing."` = `refer`.
-- Additional bugs caught during testing:
-  - Order IDs inside complaints (`"For my order TEST-28 a washer is missing..."`) were previously misread as quantity `28`.
-  - `"Two sets of hinges were not supplied."` previously missed quantity review because `of` blocked the standalone counter.
-  - `"Courier dropped the package off without a seat cushion."` previously triggered the accidental-damage rule on `"dropped"`.
-  - `"Scuffing covers part of the sofa foot."` previously tripped the `NOL-03` cushion-`covers` conflict pattern.
-  - `server/browser_rules.py` export list updated for `RECEIVED_PREDICATE_RE` and `MISSING_DAMAGED_PREDICATE_RE`.
+All 15 complaints reproduced `replace` on `8fc2d20` and now return **`refer`** in both Python (`tests/test_complaint_analysis.py`) and Chromium Pyodide WASM (`web/demo/datasets.spec.ts`):
 
-## 3. Evaluation Suites & Overlap Audit
+- **Zero quantities & labeled quantities (4):** `"0 bolts are missing."`, `"0 bolts missing."`, `"Missing bolts. Qty: 3."`, `"Missing bolts. Quantity missing: two."` (`0` and `zero` are now identical: `"Zero bolts are missing."`, `"0 bolts are missing."`, `"Missing bolts: 0."`, `"Missing quantity is zero."` all → `refer`).
+- **Withdrawal, refusal, cancellation & changed mind (6):** `"I no longer want a replacement."`, `"Cancel it, please."`, `"I no longer require a replacement."`, `"I want a replacement. Actually, I changed my mind, please cancel it."`, `"There is no need for a replacement."`, `"No need to send another set."`
+- **Refund intent & issued state (2):** `"I want my money back, not a replacement."`, `"My refund has been issued."`
+- **Fulfillment & recovery (2):** `"All four have arrived now."`, `"The replacement has already arrived."`
+- **Different target order (1):** `"Please send a replacement for my other order only."`
 
-All frozen fixtures use LF-normalized SHA-256 verification and strict input/label isolation (automated mutation tests confirm changing `expected_*` cannot alter predictions).
+All 8 preservation controls (`"I want a replacement."`, `"Please do not close this case."`, `"The issue is not resolved."`, `"I need a replacement, not a refund."`, `"I don't want a refund. Please send a replacement."`, `"I received three out of four bolts."`, `"Please send me a replacement."`, `"I received 3/4 bolts."`) continue to return **`replace`** in both engines.
 
-| Suite | Scenarios | Exact match | Outcome match | False replacements | Unnecessary escalations | Missed referrals |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `evaluation_claims.csv` (no EV-033 whitelist) | 240 | 233/240 (97.1%) | 238/240 (99.2%) | 0 | 2 | 0 |
-| `policy_v2_claims.csv` (before, `cf71b03`) | 600 | 576/600 (96.0%) | 588/600 (98.0%) | 0 | 12 | 0 |
-| `policy_v2_claims.csv` (after) | 600 | 579/600 (96.5%) | 591/600 (98.5%) | 0 | 6 | 0 |
-| `policy_v3` **DEV** (before / after) | 400 | 376 (94.0%) → **400/400 (100.0%)** | 380 (95.0%) → **400/400 (100.0%)** | 4 → **0** | 14 → **0** | 6 → **0** |
-| `policy_v3` **VAL** (before / after) | 300 | 259 (86.3%) → **294/300 (98.0%)** | 267 (89.0%) → **294/300 (98.0%)** | 6 → **0** | 26 → **6** | 7 → **0** |
-| `policy_v3` **HOLDOUT** (untouched, before / after) | 300 | 284 (94.7%) → **288/300 (96.0%)** | 289 (96.3%) → **291/300 (97.0%)** | 0 → **0** | 11 → **9** | 0 → **0** |
+## 3. Complete `policy_v3` Safety Coverage & Overlap Disclosure
 
-`policy_v3_claims.csv` SHA-256 (LF): `28b9bb5f41b530ff573c8dfdb67f619a24d0a610b74572b3a1aacb15e9e3b88c`
+In `8fc2d20`, `tests/test_policy_v3.py` covered only `236/689` non-replacement rows because `SAFETY_GUARDRAIL_FAMILIES` contained 9 stale family names. It now:
 
-- `total=1000` (`400 dev / 300 val / 300 holdout`)
-- `distinct_norm_texts=1000` (vs 211 in `policy_v2`)
-- `distinct_structures=270`
-- `exact_prior_overlap=0` (checked against Day 8, Day 9, `evaluation_claims.csv`, `policy_v2_claims.csv`, Dataset A, and Dataset B)
-- `cross_split_exact_overlap=0`
-- `policy_v3` holdout misses were **never inspected** during iteration; all fixes were guided strictly by `dev` and `val`.
-- The 6 remaining `val` escalations are intentional conservative referrals (`"Have not received any replacement ... so far."` risks duplicate fulfillment; `"Prefer a replacement ... instead of a refund."` omits whether the original part is missing or damaged).
+- Validates `actual_families == EXPECTED_FAMILIES` (no silent exclusions).
+- Asserts zero false replacements across **all `689/689` non-replacement rows**: `safety_bypass: 190`, `recovered: 100`, `withdrawn: 100`, `stock_routes: 88`, `quantity: 84`, `invoice_fraud: 60`, `refund: 36`, `warranty: 24`, `active_missing: 7`.
+- Verifies exact mandatory referrals, first resolution options, expected flags, and zero unexpected flags.
+- Includes a negative-control test proving the safety assertion fails loudly if any non-replace row returns `replace`.
 
-## 4. Frozen Dataset A (`082d4c3`) vs Dataset B (`db7935c`)
+**Honest overlap disclosure on `policy_v3`:** Stripping split prefixes reduces `270` `structure_id` values to **`90`** unique IDs, and **`300/300`** holdout rows share a normalized `(family, structure_id)` with `dev` (including literal `(dev)` vs `(holdout)` markers in `invoice_fraud`, `warranty`, `stock_routes`, and `safety_bypass`). Therefore `policy_v3` is retained strictly as a **frozen regression suite**, NOT as an independent unseen holdout.
 
-Neither frozen dataset was modified. Safety thresholds (`0.72` catalog similarity, `0.75` damage confidence) were NOT lowered.
+## 4. Implementation-Blind `policy_v4` Holdout (Single-Shot on Frozen `d2b29af`)
 
-| Dataset | Engine | Replace | Request | Substitute | Source / Exchange | Specialist Review | Browser/Python Agreement |
+After committing and freezing **`d2b29af`**, three isolated subagents (given **no** tool access to the repository, implementation code, regexes, or prior fixtures — only the fictional catalog, warranty policy clauses, and CSV schema) authored 300 completely distinct scenarios saved verbatim to [`tests/fixtures/policy_v4_holdout.csv`](../tests/fixtures/policy_v4_holdout.csv).
+
+- **SHA-256 (LF):** `6d1b157cd3bb5d370c5547382f1a9fe305e3667954b7dcba94e6c44511e85156`
+- **Overlap audit vs ALL 7 prior datasets** (`day8`, `day9`, `evaluation_claims`, `policy_v2`, `policy_v3`, Dataset A, Dataset B):
+  - `distinct_norm_texts = 300/300`
+  - `exact_prior_overlap = 0`
+  - `near_dup_jaccard_0.70_vs_prior = 0`
+
+**Raw blind-author single-shot results on frozen `d2b29af` (no tuning performed):**
+
+| Metric | Raw blind-author labels |
+| --- | ---: |
+| Outcome accuracy | **219/300 (73.0%)** |
+| Exact match accuracy (`outcome + part + option`) | **212/300 (70.7%)** |
+| Part identification accuracy | **271/300 (90.3%)** |
+| False replacements (`exp != replace → pred = replace`) | **29/200 (14.5%)** |
+| Missed referrals (`exp = refer → pred != refer`) | **29/189 (15.3%)** |
+| Unnecessary escalations (`exp = replace → pred != replace`) | **51/100 (51.0%)** |
+
+Confusion matrix (expected → predicted):
+
+| Expected | `replace` | `request` | `refer` |
+| --- | ---: | ---: | ---: |
+| `replace` (`100`) | 49 | 0 | 51 |
+| `request` (`11`) | 0 | 10 | 1 |
+| `refer` (`189`) | 29 | 0 | 160 |
+
+> [!IMPORTANT]
+> **Blind-author label-spec note:** Six Batch 2 rows (`H4-117`, `H4-129`, `H4-149`, `H4-163`, `H4-186`, `H4-199`) wrote `expected_outcome=replace` on out-of-stock `NOL-SC-01` (opening stock `0`, substitute `NOL-SC-02`), where §4.2 requires `refer` for manager approval. Raw blind-author labels were preserved untouched in `policy_v4_holdout.csv`; adjusting only those 6 spec labels would yield `225/300 (75.0%)` outcome, `45/94 (47.9%)` unnecessary escalations, and `29/206 (14.1%)` false replacements.
+
+**Root-cause breakdown of the 29 genuine false replacements on `d2b29af` (NOT patched against holdout):**
+
+1. **Forwarded / third-party / quoted historical emails (7):** `H4-177`, `H4-178`, `H4-179`, `H4-181`, `H4-182`, `H4-183`, `H4-184`.
+2. **Natural refund issued / pending / offer phrasing (8):** `H4-044`, `H4-045`, `H4-054`, `H4-055`, `H4-056`, `H4-058`, `H4-059`, `H4-060`.
+3. **Withdrawal / cancellation gerunds & modified noun phrases (6):** `H4-005`, `H4-008`, `H4-010`, `H4-016`, `H4-020`, `H4-022`.
+4. **Multi-order / wrong-receipt phrasing (3):** `H4-063`, `H4-064`, `H4-068`.
+5. **Hinglish (2):** `H4-172`, `H4-173`.
+6. **Edge cases (3):** `H4-102` (`"Hardware kit missing: zero."`), `H4-273` (`"threw him onto the tile, bruising his hip"`), `H4-278` (`"I stood on the ... chair ... my weight snapped"`).
+
+This confirms the core scientific finding: **regex-based deterministic rules reach 96–100% on familiar templates (`policy_v2`/`policy_v3`), yet still show ~14.5% false replacements on genuinely unseen, natural English prose.** Future iteration should move toward a calibrated local intent/safety classifier layered *under* strict policy rules — evaluated against a **new** blind holdout after moving these failures into regression coverage.
+
+## 5. Frozen Dataset A (`082d4c3`) vs Dataset B (`db7935c`)
+
+Both datasets remain unmodified; `0.72` catalog similarity and `0.75` damage confidence thresholds remain unchanged. [`web/demo/datasets.spec.ts`](../web/demo/datasets.spec.ts) now asserts exact `outcome`, `part`, `option`, and `optionSku` for **all 40 claims** in Chromium CLIP INT8 + Pyodide WASM.
+
+| Dataset | Engine | Replace | Request | Substitute | Source / Exchange | Specialist Review | Agreement |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Dataset A (`082d4c3`) | Python | 2 | 0 | 1 | 2 | 15 | 18/20 (90%) |
 | Dataset A (`082d4c3`) | Browser WASM | 1 | 0 | 0 | 2 | 17 | 18/20 (90%) |
 | Dataset B (`db7935c`) | Python | 2 | 1 | 1 | 2 | 14 | **20/20 (100%)** |
 | Dataset B (`db7935c`) | Browser WASM | 2 | 1 | 1 | 2 | 14 | **20/20 (100%)** |
 
-The only two Dataset A disagreements are borderline INT8 CLIP quantization jitter around the `0.72` product-match threshold:
+Permitted Dataset A INT8 quantization differences around `0.72`: `ORD-86302` (`0.7160` browser vs `0.7627` Python) and `ORD-97403` (`0.7186` browser vs `0.7229` Python).
 
-- `ORD-86302` (`ELM-04`): Python `0.7627` (`replace`) vs Chromium Canvas/INT8 `0.7160` (`refer`).
-- `ORD-97403` (`AAR-01`): Python `0.7229` (`refer:substitute`, `AAR-FL-03`) vs Chromium Canvas/INT8 `0.7186` (`refer`).
+## 6. Performance, Memory & Regression Totals
 
-## 5. Memory, Upload Limits & Asset Budgets
-
-- **Native OS RSS (isolated Windows subprocess, `clean_image()` on a `6400×5000` 32 MP JPEG, `2.17 MB`):**
-  - `WorkingSet64`: `51.5 MiB → 53.8 MiB` (`+2.3 MiB` retained)
-  - `PeakWorkingSet64`: `113.8 MiB` (`+62.4 MiB` native libjpeg spike; Python `tracemalloc` alone reported only `0.14 MB`)
-  - Backend upload cap remains `4 MB` (`32 MP` JPEG via `image.draft("RGB", (2000, 2000))`; `16 MP` PNG/WebP) to stay well within Render's `512 MiB` RAM tier.
-- **First photo investigation download budget:** `78,204,178 bytes` (`795,822 bytes` under the `79,000,000`-byte ceiling).
-
-## 6. Remaining Limitations
-
-- **Real wood surface benchmarks (`data/wood/`):** Not present locally. Public Zenodo archives (`DefectAtlas-20` record `21719370`, 4.92 GB; `Coated Wood` record `15679291`, multiple ~1 GB zips) were checked read-only and not downloaded; existing `surfaces.npz` weights remain unchanged.
-- **Real-world customer claims:** No independently labeled, fresh customer photo+invoice validation set is committed in this repository; synthetic scores must not be quoted as real-world accuracy.
-- **Explicit `resolved`/`withdrawn` outcome enum:** Currently handled safely as `outcome="refer"` with clear explanatory `detail` text rather than introducing a new API/UI outcome enum that could silently close cases without human confirmation.
-- **INT8 CLIP borderline jitter:** Dataset A's two `0.716`/`0.719` vs `0.72` discrepancies remain conservative referrals rather than weakening the threshold.
+- **First photo investigation download budget:** `78,205,752 bytes` (`794,248 bytes` below `79,000,000`).
+- **Native OS memory** (`clean_image()` on `6400×5000` 32 MP JPEG, `2.17 MB`): `WorkingSet64` `51.5 → 53.8 MiB`, `PeakWorkingSet64` `113.8 MiB` (`+62.4 MiB` libjpeg spike). Backend stays at `4 MB` / `32 MP` JPEG via `draft()` for Render `512 MiB`.
+- **Local verification on `d2b29af`:** Ruff (`0` issues, `92` files formatted), full Pytest `-W error` (**`1,569 passed, 14 PG skipped, 0 warnings`**), `web` `typecheck` / `lint --max-warnings 0` / `build` / `build:demo`, and Chrome WASM `datasets.spec.ts` (**`2/2 passed`**).
+- **Unavailable locally:** 14 PostgreSQL integration tests (covered in GitHub Actions CI) and `data/wood/` (Zenodo archives `21719370`/`15679291` checked read-only, not downloaded).
 
 ## 7. Reproducible Commands
 
 ```bash
-# Lint, formatting and Python regression tests
-ruff check server tests training web/demo/*.py
-ruff format --check server tests training web/demo/*.py
+ruff check server tests training web/demo/*.py && ruff format --check server tests training web/demo/*.py
 pytest -q -rs -W error
-
-# Policy suites & overlap audit
 python -m training.evaluate_fresh_claims
 python -m training.evaluate_policy_v2
 python -m training.evaluate_policy_v3
-
-# Export browser rules, build demo, and run Playwright WASM checks
+python -m training.evaluate_policy_v4
 python -c "from pathlib import Path; from server.browser_rules import export_rules; export_rules(Path('web/demo'))"
 cd web && npm run typecheck && npm run lint && npm run build && npm run build:demo
-npx playwright test demo/datasets.spec.ts --config demo/playwright.config.ts
+BROWSER_CHANNEL=chrome npx playwright test demo/datasets.spec.ts --config demo/playwright.config.ts
 ```
