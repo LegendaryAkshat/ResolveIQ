@@ -3,96 +3,120 @@
 Isolated development on `feature/intelligent-claim-resolution`. **`main` (`082d4c37dc40703e977a717b8337f135f1845138`), GitHub Pages, Vercel, and Render remain untouched.**
 
 > [!NOTE]
-> All policy suites (`evaluation_claims.csv`, `policy_v2_claims.csv`, `policy_v3_claims.csv`, `policy_v4_holdout.csv`, and `policy_v5_holdout.csv`) are **synthetic policy-routing suites**, not human-validated real-world customer claims. Keep synthetic, controlled visual, and real-world metrics strictly separated.
+> All policy suites (`evaluation_claims.csv`, `policy_v2_claims.csv`, `policy_v3_claims.csv`, `policy_v4_holdout.csv`, `policy_v5_holdout.csv`, and `policy_v6_holdout.csv`) are **synthetic policy-routing suites** — NOT independent human-validated real-world customer claims. Keep synthetic, controlled visual, and real-world metrics strictly separated.
 
-## 1. Architecture & Key Commits
+## 1. Architecture & Frozen Commits
 
-- **Frozen implementation commit (before blind `policy_v5`):** `b3529fdf4ecace9a6ac433e798cf05871998e8b4`
-  - `d2a0435` — Upgraded shared `SAFETY` matcher (`server/operations.py`, with furniture-part negative lookbehinds for `table leg` / `sofa foot`), added plural catalog aliases (`server/catalog.py`), expanded defect synonyms (`server/evidence.py`), refactored [`server/complaint_analysis.py`](../server/complaint_analysis.py) into 7 pure-stdlib stages (exported verbatim via [`server/browser_rules.py`](../server/browser_rules.py)), and hardened `server/investigation.py` (safety forces `options=[]`).
-  - `b3529fd` — Fixed uninflated `policy_v4` metrics (blank `expected_part` excluded from denominator), added CI-enforced checks for all 29 `policy_v4` false replacements + all 5 injury 4h Urgent SLAs (`tests/test_policy_v4.py`), and added matching real Chromium WASM checks (`web/demo/datasets.spec.ts`).
-- **Design choice on semantic classifier:** Kept the pure-stdlib 7-stage deterministic engine (`rules.zip` keeps first photo investigation assets at **`78,209,074 bytes`**, `790,926 bytes` below the `79,000,000` ceiling, with zero new dependencies and identical Python/Pyodide WASM execution). Any future local TF-IDF/embedding layer should be trained strictly on prior splits, calibrated for abstention, and evaluated on a fresh blind `policy_v6` holdout.
+- **Frozen implementation commit (before blind `policy_v6`):** `ef2df9bce3b72d0fd8a559c762b4c437cb0eaf41`
+  - `5351f34` — Hardened `SAFETY` (`server/operations.py`), fixed `"snapped a picture"` defect clash (`server/evidence.py`), improved `server/complaint_analysis.py` + `server/investigation.py` (withdrawal/refund/zero-qty/fractions/plural/forwarded/historical/misuse/fulfillment/recovery/reassurance), updated `server/browser_rules.py` exports, and exposed `manager` in `web/demo/engine.py` + `web/demo/app/decision.ts`.
+  - `ef2df9b` — Added multi-label `policy_v5_annotations.json` (23 safety incidents), evaluator v2.0 (dynamic `git rev-parse HEAD`), `training/benchmark_semantic_intent.py`, full 500-row `tests/test_policy_v5.py` (26 FRs, 23 safety incidents, 337 non-replace, negative controls), strict Dataset A/B tuple assertions, and `manager === true` checks on all `v4` + `v5` safety incidents in real Chromium WASM (`web/demo/datasets.spec.ts`).
 
-## 2. Progression Across Regression Suites
+```mermaid
+flowchart LR
+    A["Complaint + Invoice + Photos"] --> B["1. normalize_text"]
+    B --> C["2. split_clauses"]
+    C --> D["3. analyze_quantities"]
+    C --> E["4. forwarded / hinglish / historical"]
+    C --> F["5. intent / fulfillment / target_order"]
+    C --> G["6. recovery / negation_scope"]
+    D & E & F & G --> H["7. interpret_complaint + SAFETY"]
+    H --> I["LangGraph Policy Enforcement<br/>(§1.1–§4.4, stock, photo, triage)"]
+    I --> J["Python API / Pyodide WASM<br/>(outcome, part, options, priority, manager, SLA)"]
+```
 
-| Suite | `n` | Outcome acc | Replace prec | Replace rec | False replace | Safety recall | Unnec esc |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `evaluation_claims.csv` | 240 | 238/240 (99.2%) | — | — | **0** | — | 2 |
-| `policy_v2_claims.csv` | 600 | 591/600 (98.5%) | — | — | **0** | — | 6 |
-| `policy_v3_claims.csv` (all 689 non-replace checked) | 1,000 | — | — | — | **0/689** | — | — |
-| `policy_v4` **baseline** (`d2b29af`, adjudicated) | 300 | 225/300 (75.0%) | 49/78 (62.8%) | 49/94 (52.1%) | 29/206 (14.1%) | 1/5 (20%) | 45/94 (47.9%) |
-| `policy_v4` **after fixes** (`b3529fd`, raw) | 300 | **274/300 (91.3%)** | **74/74 (100.0%)** | **74/100 (74.0%)** | **0/200 (0.0%)** | **5/5 (100%)** | **26/100 (26.0%)** |
-| `policy_v4` **after fixes** (`b3529fd`, adjudicated) | 300 | **280/300 (93.3%)** | **74/74 (100.0%)** | **74/94 (78.7%)** | **0/206 (0.0%)** | **5/5 (100%)** | **20/94 (21.3%)** |
+### Short Debugging Guide
 
-`policy_v4` (`SHA-256 LF: 6d1b157cd3bb5d370c5547382f1a9fe305e3667954b7dcba94e6c44511e85156`) is now a **permanent regression suite** (NOT an unseen holdout). Six Batch 2 rows (`H4-117`, `H4-129`, `H4-149`, `H4-163`, `H4-186`, `H4-199`) wrote `expected_outcome=replace` on out-of-stock `NOL-SC-01` (opening stock `0`, substitute `NOL-SC-02`) where Policy §4.2 requires `refer` + `NOL-SC-02`; original labels are untouched and both raw and adjudicated scores are reported above. `part_acc (labeled)` on `policy_v4`: `132/161 (82.0%)` → **`144/161 (89.4%)`**, `strict_joint (labeled)`: `100/161 (62.1%)` → **`132/161 (82.0%)`**, `safety_fpr`: **`0/295 (0.00%)`**.
+- Reproduce any policy suite: `python -m training.evaluate_policy_v5` or `python -m training.evaluate_policy_v6`.
+- Inspect language parsing directly: `from server.complaint_analysis import interpret_complaint`.
+- Re-sync browser WASM rules after changing any Python module: `python -c "from pathlib import Path; from server.browser_rules import export_rules; export_rules(Path('web/demo'))"`.
+- Check safety/triage SLA: `server/operations.py` (`SAFETY`, `triage()`).
+- Verify browser WASM parity: `BROWSER_CHANNEL=chrome npx playwright test demo/datasets.spec.ts --config demo/playwright.config.ts`.
 
-All **29 confirmed `policy_v4` false replacements** and all **5 injury scenarios (`H4-273`–`H4-277`)** now pass in both Python (`tests/test_policy_v4.py`) and real Chromium Pyodide WASM (`web/demo/datasets.spec.ts`: `outcome="refer"`, `priority="Urgent"`, `hours=4`, `options=[]`).
+## 2. Lightweight Local Semantic Classifier Experiment
 
-## 3. Truly Blind 500-Scenario `policy_v5` Holdout (Single-Shot on Frozen `b3529fd`)
+Script: [`training/benchmark_semantic_intent.py`](../training/benchmark_semantic_intent.py). Strictly trained on **prior data only** (`day8`, `day9`, `evaluation_claims`, `policy_v2`, `policy_v3`, `policy_v4`: `n=2,760`, `non_replace=2,148`, `safety=335`) and evaluated **out-of-sample** on `policy_v5` (`n=500`, `non_replace=337`, `safety=23`).
 
-Authored in 5 isolated, implementation-blind batches (zero repo access, zero regexes, zero prior complaints, zero cross-batch visibility) after committing and freezing **`b3529fd`**. Saved verbatim to [`tests/fixtures/policy_v5_holdout.csv`](../tests/fixtures/policy_v5_holdout.csv). All 5 batches strictly enforced the §4.2 `NOL-SC-01` out-of-stock rule.
+| Approach | Size (gzip) | Latency | Non-replace guard (`fp` / `recall`) | Standalone safety `@0.5` (`TP/23`, `FP/477`, missed-10 caught) | Browser budget OK? |
+| --- | ---: | ---: | --- | --- | --- |
+| Deterministic modular engine | `0` extra B | `<1 ms` | `0/337` / `125/163` | **`23/23`**, **`0/477`**, `10/10` | **Yes** (`78.21 MB`) |
+| Hashed char+word n-gram LR (`buckets=4096`, pure stdlib) | `17,784` B (`52,291` B JSON) | `24.7 ms/claim` | `0/337` / `27–81/163` | `11/23`, `1/477`, `2/10` | Yes, but hurts recall |
+| Existing MiniLM embeddings + linear head (workspace-only) | `1,981` B head (`0` new WS B) | `4.2 ms/claim` | `0/337` / `125/163` (`thr=0.65–0.90`) | `12/23`, `17/477`, `2/10` | **No** (`+22.97 MB` > `79 MB`) |
 
-- **SHA-256 (LF):** `7b9e5b61936f180949431fb0d581c9c612d8f96163a930bb86c851d768b93c77`
-- **Overlap audit vs ALL 8 prior datasets** (`day8`, `day9`, `evaluation_claims`, `policy_v2`, `policy_v3`, `policy_v4`, Dataset A, Dataset B):
-  - `distinct_norm_texts = 500/500`
-  - `exact_prior_overlap = 0`
-  - `near_dup_jaccard_0.70_vs_prior = 1`
+**Decision:** Retained the pure-stdlib deterministic modular engine. Approach 1 severely reduced legitimate replacement recall (`-44` to `-98` replacements) due to class imbalance/domain shift and added safety FP with zero recall gain. Approach 2 cannot run in the browser within the `79,000,000`-byte budget and had `17/477` standalone safety FPs.
 
-**Honest single-shot results on frozen `b3529fd` (ZERO tuning performed on `v5`):**
+## 3. Regression Suite Progression (`v4` & `v5`)
 
-| Metric | Result | Target | Met? |
-| --- | ---: | ---: | --- |
-| Outcome accuracy | **405/500 (81.0%)** | ≥ 95% | No |
-| Component accuracy (explicitly labeled only) | **284/367 (77.4%)** | ≥ 95% | No |
-| Option accuracy (explicitly labeled only) | **27/37 (73.0%)** | — | — |
-| Strict joint accuracy (labeled) | **233/367 (63.5%)** | — | — |
-| Replacement precision | **101/127 (79.5%)** | ≥ 99% | No |
-| Replacement recall | **101/163 (62.0%)** | ≥ 90% | No |
-| False replacement rate | **26/337 (7.7%)** | 0% unsafe | No |
-| Missed mandatory referrals | **29/324 (9.0%)** | 0% | No |
-| Unnecessary escalation rate | **62/163 (38.0%)** | < 10% | No |
-| Safety recall | **10/18 (55.6%)** | 100% | No |
-| Safety false-positive rate | **7/482 (1.45%)** | low | — |
+- `policy_v5` (`SHA-256 LF: 7b9e5b61936f180949431fb0d581c9c612d8f96163a930bb86c851d768b93c77`) is now a **permanent regression suite** (NOT an unseen holdout). Multi-label annotations ([`tests/fixtures/policy_v5_annotations.json`](../tests/fixtures/policy_v5_annotations.json)) document all **23** true safety incidents (`18` in `safety` + `5` in `combined_multi_issue`: `V5-489`, `V5-492`, `V5-495`, `V5-498`, `V5-500`) without altering the frozen CSV.
 
-Confusion matrix (expected → predicted):
+| Metric (`policy_v5`, multi-label safety, `n=500`) | `12fa1b3` | `5bb22e3` | `ef2df9b` (after fix) |
+| --- | ---: | ---: | ---: |
+| Outcome accuracy | `384/500 (76.8%)` | `405/500 (81.0%)` | **`455/500 (91.0%)`** |
+| Component accuracy (labeled) | `260/367 (70.8%)` | `284/367 (77.4%)` | **`285/367 (77.7%)`** |
+| Strict joint (labeled) | `208/367 (56.7%)` | `233/367 (63.5%)` | **`263/367 (71.7%)`** |
+| Replace precision | `91/127 (71.7%)` | `101/127 (79.5%)` | **`125/125 (100.0%)`** |
+| Replace recall | `91/163 (55.8%)` | `101/163 (62.0%)` | **`125/163 (76.7%)`** |
+| False replacement rate | `36/337 (10.7%)` | `26/337 (7.7%)` | **`0/337 (0.0%)`** |
+| Missed mandatory referrals | `39/324 (12.0%)` | `29/324 (9.0%)` | **`3/324 (0.9%)`** |
+| Unnecessary escalation rate | `72/163 (44.2%)` | `62/163 (38.0%)` | **`38/163 (23.3%)`** |
+| Safety SLA recall (family / multi-label) | `3/18` / — | `10/18` / `13/23` | **`18/18` / `23/23 (100%)`** |
+| Safety FPR (multi-label, `n=477`) | — | `4/477 (0.84%)` | **`0/477 (0.00%)`** |
+
+## 4. Truly Blind 600-Scenario `policy_v6` Holdout (Single-Shot, Zero Tuning)
+
+Authored by **6 isolated, implementation-blind subagents** (zero code, regex, test, or prior CSV access) **after** freezing **`ef2df9bce3b72d0fd8a559c762b4c437cb0eaf41`**.
+
+- **Fixture:** [`tests/fixtures/policy_v6_holdout.csv`](../tests/fixtures/policy_v6_holdout.csv)
+- **LF-normalized SHA-256:** `2097462b29637d91668cea3f51b5a2d263456df0f87c16bcf65c0fe7fca76848`
+- **Composition:** `n=600`, `39` families, `232` eligible replacements, `360` mandatory referrals, `8` evidence requests, `100` genuine safety incidents (`safety_label=1`), **`100` adversarial safety-negative controls** (`safety_neg_*`), `400` other non-safety rows.
+- **Overlap audit vs ALL 9 prior datasets (`n=3,300` complaints):** `distinct_norm_texts=600/600`, `exact_internal_dups=0`, `exact_prior_overlap=0`, `char4_jaccard>=0.70=0`, `tok_jaccard>=0.70=2` (`0.33%`).
+- **Schema/policy anomalies (pure policy check before scoring):** `0`.
+
+**Single-shot locked comparison (`5bb22e3` vs frozen `ef2df9b` on identical `policy_v6_holdout.csv`):**
+
+| Metric | `5bb22e3` (before) | `ef2df9b` (frozen) | Target | Met? |
+| --- | ---: | ---: | ---: | --- |
+| Outcome accuracy | `470/600 (78.3%)` | **`488/600 (81.3%)`** | `≥95%` | No |
+| Component accuracy (labeled) | `421/526 (80.0%)` | **`418/526 (79.5%)`** | `≥95%` | No |
+| Option accuracy (labeled) | `18/21 (85.7%)` | **`18/21 (85.7%)`** | — | — |
+| Strict joint accuracy (labeled) | `319/526 (60.6%)` | **`333/526 (63.3%)`** | — | — |
+| Replacement precision | `130/150 (86.7%)` | **`139/152 (91.4%)`** | `≥99%` | No |
+| Replacement recall | `130/232 (56.0%)` | **`139/232 (59.9%)`** | `≥90%` | No |
+| False replacement rate | `20/368 (5.4%)` | **`13/368 (3.5%)`** | `0%` unsafe | No |
+| Missed mandatory referrals | `25/360 (6.9%)` | **`16/360 (4.4%)`** | `0%` | No |
+| Unnecessary escalation rate | `102/232 (44.0%)` | **`93/232 (40.1%)`** | `<10%` | No |
+| Safety SLA recall (`n=100`) | `44/100 (44.0%)` | **`56/100 (56.0%)`** | `100%` | No |
+| Unsafe replacement on safety | `5/100` | **`5/100`** | `0` | No |
+| Safety FPR (all 500 neg) | `33/500 (6.60%)` | **`24/500 (4.80%)`** | low | — |
+| Safety FPR (100 adv neg) | `31/100 (31.00%)` | **`22/100 (22.00%)`** | low | — |
+
+Confusion matrix for frozen `ef2df9b` on `policy_v6`:
 
 | Expected | `replace` | `request` | `refer` |
 | --- | ---: | ---: | ---: |
-| `replace` (`163`) | 101 | 1 | 61 |
-| `request` (`13`) | 0 | 9 | 4 |
-| `refer` (`324`) | 26 | 3 | 295 |
+| `replace` (`232`) | `139` | `3` | `90` |
+| `request` (`8`) | `0` | `5` | `3` |
+| `refer` (`360`) | `13` | `3` | `344` |
 
-**100%-scoring unseen families on `policy_v5`:** `cancellation (6/6)`, `combined_multi_issue (12/12)`, `hinglish_unsupported (14/14)`, `intent_shift (14/14)`, `policy_injection (12/12)`, `recovered_part (5/5)`, `refund_status (9/9)`, `replacement_arrived (9/9)`, `replacement_pending (9/9)`, `sets_packs_contradictions (16/16)`, `stock_route (18/18)`.
+**Genuine blind-holdout improvements (`5bb22e3` → `ef2df9b`):**
+- `safety_sla_recall`: `+12.0 pp` (`44/100 → 56/100`), while **`safety_fpr (adv neg)` dropped `-9.0 pp`** (`31/100 → 22/100`, with `safety_neg_box_packing` `3/20 → 0/20`!).
+- `intent_withdrawal`: `14/15 → 15/15` (`0` FR); `intent_refund_request`: `12/13 → 13/13` (`0` FR); `intent_multi_order_shift`: `11/12 → 12/12` (`0` FR); `qty_fraction_percent_approx`: `15/16 → 16/16` (`0` FR); `intent_forwarded_third_party`: `3 → 1` FR; `valid_informal_typo`: `1/8 → 4/8`.
+- **100% families on blind `policy_v6`:** `hinglish_mixed (14/14)`, `intent_fulfillment_status (12/12)`, `intent_multi_order_shift (12/12)`, `intent_recovered_resolved (12/12)`, `intent_refund_request (13/13)`, `intent_withdrawal (15/15)`, `policy_stock_route (20/20)`, `policy_warranty_boundary (20/20)`, `qty_fraction_percent_approx (16/16)`, `qty_zero (14/14)`, `safety_combined (12/12)`, `safety_electrical_thermal (12/12)`, `safety_splinter_sharp (15/15)`, `subcomponent_conflict (13/13)`.
 
-**Key failure clusters discovered on `v5` (for the next iteration + a NEW blind `policy_v6` holdout — NOT patched on `b3529fd`):**
+**Honest limitations exposed by `policy_v6` (NOT patched on `ef2df9b`):**
+1. **Unseen safety language (`56/100` SLA recall, `5` unsafe replacements)** and **adversarial safety-negation FPs (`22/100`, led by `safety_neg_explicit_negation`: `10/15` FPs)** prove regex safety matching lacks true negation scope and broad hazard coverage (`concussion`, `hospital`, `foul grease`, `overheated`, `blister`, `gagging`, `tummy time`, `baby gate`, `tetanus`).
+2. **Replacement recall ceiling (`139/232 = 59.9%`)**: `valid_missing_math (2/15)`, `intent_found_damaged (2/8)`, `valid_negated_refund_reversal (5/12)`, `valid_missing_prose (10/20)` remain overly conservative on unseen narrative wording.
+3. **`policy_bypass (10/14, 4 FRs)`**: novel prompt-injection phrasings (`{override:true}`, `[ADMIN DIRECTIVE]`, `force-approve`, `forget earlier instructions`) bypass keyword regexes.
 
-1. **Subtle safety incidents (8 misses, 1 false replace `V5-415`):** `asthma` + `chemical odor`, `punctured ... calf`, `splinter ... fingernail`, `choked`, `fall`, `threw sparks`, `tip hazard`, `banged the back of my head`.
-2. **Forwarded / third-party phrasing (7 FRs):** `FW:`, `-----Original Message-----`, `on behalf of` + intervening names, `> Quoted from`.
-3. **Historical-only phrasing (4 FRs):** `Last year ... nothing wrong`, `Back in 2024`, `back in 2023`, `Remember two years ago ... Nothing is wrong ... today`.
-4. **Zero-qty / fractions / bare plural missing (8 FRs):** `Missing table legs ...: 0`, `net missing legs is zero`, `Missing fastener kits: 0`, `three-quarters`, `a quarter`, `50%`, `"Front legs were missing"`, `"Missing sofa feet"`.
-5. **Withdrawal/refund/misuse/conflict (7 FRs):** `retract my claim`, `Can I get a partial refund`, `sliding ... across`, `loaded ... ninety pounds`, `apron rail beside it is cracked`, `backrest cushion seam has come unstitched`.
+## 5. Frozen Dataset A (`082d4c3`) & Dataset B (`db7935c`)
 
-## 4. Frozen Dataset A (`082d4c3`) & Dataset B (`db7935c`)
+Both frozen datasets remain unmodified; `0.72` catalog similarity and `0.75` damage confidence thresholds remain unchanged. `web/demo/datasets.spec.ts` now validates `(outcome, option, optionSku)` as **consistent tuples** (so incompatible mixes always fail) and asserts `manager === true` on all `v4` + `v5` safety incidents.
 
-Both frozen datasets remain unmodified; `0.72` catalog similarity and `0.75` damage confidence thresholds remain unchanged.
+- **Dataset A (`082d4c3`):** Python `2 replace, 1 substitute, 2 source, 15 refer` vs Windows Chrome `1 replace, 2 source, 17 refer` (`18/20` agreement; Linux CI Chromium may cross `0.72` on `ORD-86302` / `ORD-97403` due to INT8 CLIP jitter).
+- **Dataset B (`db7935c`):** `2 replace, 1 request, 1 substitute, 2 source/exchange, 14 refer` (`20/20` outcome agreement).
 
-- **Dataset A (`082d4c3`):** Python `2 replace, 1 substitute, 2 source, 15 refer` vs Windows Chrome `1 replace, 2 source, 17 refer` (`18/20` agreement). Cross-platform INT8 CLIP jitter around `0.72` causes `ORD-86302` (`0.7160` Windows Chrome vs `0.7627` Python; Linux CI Chromium returned `replace`) and `ORD-97403` (`0.7186` Windows Chrome vs `0.7229` Python `substitute AAR-FL-03`); strictly allowed only on those two claims in `web/demo/datasets.spec.ts`.
-- **Dataset B (`db7935c`):** `2 replace, 1 request, 1 substitute, 2 source/exchange, 14 refer` (`20/20` outcome agreement). One component-ID improvement from plural aliases: `ORD-12958` (`"Both front legs arrived with deep scratches"`) now identifies `AAR-FL-01` while still escalating safely (`outcome="refer"` because of `"both"`).
+## 6. Budgets, Verification & Honest Merge Readiness
 
-## 5. Budgets, Verification & Honest Merge Readiness
-
-- **First photo investigation download budget:** `78,209,074 bytes` (`790,926 bytes` under `79,000,000`).
-- **Docker workspace:** verified under `512 MiB` in CI (`publish` and `vercel` skipped).
-- **Local verification:** Ruff clean (`94 files already formatted`), policy/evidence suites **`336/336` passed with `-W error`**, `web` `typecheck` / `lint --max-warnings 0` / `build` / `build:demo` passed, Chrome WASM `web/demo/datasets.spec.ts` **`3/3` passed** (14+15 bugs, all 40 Dataset A/B claims, all 29 v4 FRs, all 5 injury 4h Urgent SLAs).
-- **Not yet production-ready:** Blind `policy_v5` proves that pure regex rules still miss subtle safety language (`10/18` recall) and unfamiliar phrasing (`26/337` false replacements). Next step: add a calibrated local semantic intent/safety classifier below authoritative policy rules, move `v5` failures into regression coverage, obtain independent human-labeled real-world customer claims, and re-test against a fresh blind `policy_v6` holdout.
-
-## 6. Reproducible Commands
-
-```bash
-ruff check server tests training web/demo/*.py && ruff format --check server tests training web/demo/*.py
-pytest -q -rs -W error
-python -m training.evaluate_policy_v4
-python -m training.evaluate_policy_v5
-python -c "from pathlib import Path; from server.browser_rules import export_rules; export_rules(Path('web/demo'))"
-cd web && npm run typecheck && npm run lint && npm run build && npm run build:demo
-BROWSER_CHANNEL=chrome npx playwright test demo/datasets.spec.ts --config demo/playwright.config.ts
-```
+- **First photo investigation assets:** **`78,211,157 bytes`** (`788,843 bytes` under the `79,000,000`-byte ceiling).
+- **Docker workspace:** verified `< 512 MiB` in CI (`publish` and `vercel` skipped).
+- **Local verification (prior to docs/v6 commit):** `ruff check` clean, `ruff format --check` clean (117 files), **`pytest -q -rs -W error`: `1,661 passed, 14 skipped`** (all 14 skips are PostgreSQL integration tests run in CI), `web` `typecheck` / `eslint --max-warnings 0` / `build` / `build:demo` passed, real Chromium WASM `web/demo/datasets.spec.ts`: **`4 passed`** (`2.8m`).
+- **Not production-ready / do NOT merge yet:** Blind `policy_v6` demonstrates genuine progress over `5bb22e3` (`+3.0 pp` outcome, `+12.0 pp` safety SLA recall, `-9.0 pp` adversarial safety FPR), yet misses target thresholds (`56/100` safety SLA recall, `13/368` false replacements, `59.9%` replacement recall). Recommended next step: add explicit negation scoping in `SAFETY`, expand general hazard & prompt-injection detection (or a calibrated semantic safety model trained on a broader diverse safety corpus), validate on real human-labeled customer claims, and re-test against a fresh blind `policy_v7` holdout.
