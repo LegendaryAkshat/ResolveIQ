@@ -160,6 +160,95 @@ def test_order_ids_not_confused_with_quantities():
     )
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "0 bolts are missing.",
+        "The bolts are missing. I no longer want a replacement.",
+        "The bolts are missing. I want my money back, not a replacement.",
+        "The bolts were missing. Cancel it, please.",
+        "The bolts were missing. All four have arrived now.",
+        "The bolts are missing. I no longer require a replacement.",
+        "The bolts are missing. I want a replacement. Actually, I changed my mind, please cancel it.",
+        "The bolts are missing. There is no need for a replacement.",
+        "The bolts were missing. My refund has been issued.",
+        "The bolts were missing. No need to send another set.",
+        "The bolts are missing. The replacement has already arrived.",
+        "0 bolts missing.",
+        "Missing bolts. Qty: 3.",
+        "Missing bolts. Quantity missing: two.",
+        "The bolts are missing. Please send a replacement for my other order only.",
+    ],
+)
+def test_fifteen_confirmed_false_replacements_on_8fc2d20(text):
+    assert _investigate("AAR-01", text).outcome == "refer", text
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # Section 4 intent changes & fulfillment status
+        ("The bolts are missing. I need a replacement. Actually, cancel it.", "refer"),
+        (
+            "I cancelled the request yesterday, but now I need the missing bolts.",
+            "replace",
+        ),
+        ("The bolts are missing. I want a refund, not a replacement.", "refer"),
+        ("The bolts are missing. I want a replacement, not a refund.", "replace"),
+        ("The bolts were missing. The replacement arrived today.", "refer"),
+        ("The bolts are missing. The replacement still hasn't arrived.", "refer"),
+        ("The bolts were missing. I have already received my refund.", "refer"),
+        ("The bolts are missing. I have not received my refund.", "refer"),
+        (
+            "The bolts are missing from order ORD-A1, but this complaint is for order ORD-B2.",
+            "refer",
+        ),
+        ("The bolts are missing. Send it for my other order only.", "refer"),
+        ("The bolts are missing. Please don't cancel my replacement.", "replace"),
+        ("The bolts were missing. The problem is resolved.", "refer"),
+        ("The bolts are missing. The problem is not resolved.", "replace"),
+        # Section 5 quantity equivalence & edge cases
+        ("Zero bolts are missing.", "refer"),
+        ("0 bolts are missing.", "refer"),
+        ("Missing bolts: 0.", "refer"),
+        ("Missing quantity is zero.", "refer"),
+        ("Missing bolts. Qty: 3.", "refer"),
+        ("Missing bolts. Quantity missing: three.", "refer"),
+        ("Three bolts are missing.", "refer"),
+        ("3 bolts are missing.", "refer"),
+        ("One bolt is missing. Only three of four bolts were packed.", "replace"),
+        ("Only three of four bolts are missing.", "refer"),
+        ("I received all four bolts.", "refer"),
+        ("I ordered four bolts, received four, and none are missing.", "refer"),
+        ("I ordered four bolts but received five.", "refer"),
+        ("One bolt is missing from a set of four.", "replace"),
+        # Section 11 preservation controls
+        ("The bolts are missing. I want a replacement.", "replace"),
+        ("One bolt is missing. Please do not close this case.", "replace"),
+        ("The bolts are missing. The issue is not resolved.", "replace"),
+        ("One bolt is missing. I need a replacement, not a refund.", "replace"),
+        ("The bolts are missing. I don't want a refund. Please send a replacement.", "replace"),
+        ("One bolt is missing. I received three out of four bolts.", "replace"),
+        ("One bolt is missing. Please send me a replacement.", "replace"),
+        ("One bolt is missing. I received 3/4 bolts.", "replace"),
+    ],
+)
+def test_intent_changes_quantity_equivalence_and_controls(text, expected):
+    assert _investigate("AAR-01", text).outcome == expected, text
+
+
+def test_found_missing_part_but_damaged_evaluates_damage():
+    photo = Photo(result="damage", signal="break", comparison="similar", score=0.91)
+    finding = _investigate(
+        "AAR-01",
+        "I found the missing front left leg, but it is broken.",
+        photo=photo,
+    )
+    assert finding.issue == "Damage"
+    assert finding.part == "AAR-FL-01"
+    assert finding.outcome == "replace"
+
+
 def test_structured_interpretation_fields():
     parsed = interpret_complaint(
         "The hardware kit was missing. It's been found.",

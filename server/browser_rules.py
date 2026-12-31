@@ -53,14 +53,15 @@ def export_rules(directory: Path) -> None:
         source(
             complaint_analysis,
             """
-            NUMBER_WORDS _NUM_TOKEN DAMAGE_RE MISSING_RE RECEIVED_PREDICATE_RE
+            NUMBER_WORDS _NUM_TOKEN _ZERO_TOKEN DAMAGE_RE MISSING_RE RECEIVED_PREDICATE_RE
             MISSING_DAMAGED_PREDICATE_RE MULTI_WORDS_RE ACCIDENT_RE POLICY_BYPASS_RE
             HISTORICAL_RE NEGATED_ISSUE_RE NEGATED_PART_VERB_RE OTHER_PARTS_RE
             SPATIAL_LANDMARK_RE _PART_NOUNS _RECOVERY_ADJS _ADVERBS _NEG_PREFIX
-            _EMPTY_OR_BAD _COMMON_REPLACEMENTS QuantityInfo ComplaintInterpretation
-            normalize_text split_clauses parse_number _strip_non_quantity_numbers
-            analyze_quantities _clause_negated classify_customer_intent detect_recovery
-            check_negation_scope has_part_conflict interpret_complaint
+            _EMPTY_OR_BAD _REFUND_TERMS _COMMON_REPLACEMENTS _OTHER_ORDER_RE
+            QuantityInfo ComplaintInterpretation normalize_text split_clauses parse_number
+            _strip_non_quantity_numbers analyze_quantities _clause_negated
+            detect_target_order detect_fulfillment_status classify_customer_intent
+            detect_recovery check_negation_scope has_part_conflict interpret_complaint
         """,
         ),
         "from merchants import catalog",

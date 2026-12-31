@@ -30,7 +30,7 @@ def identity_conflicts(claim: Claim, bill: Invoice) -> list[str]:
     codes.update(re.findall(r"\bSKU[\s:#]+([A-Z]{3}-\d+)\b", text))
     if codes - {claim.product}:
         conflicts.append(f"The complaint names a different product code. Verify {claim.product}.")
-    orders = re.findall(r"\bORDER(?:\s+ID)?[\s:#]+([A-Z0-9]+-\d+|\d{3,})\b", text)
+    orders = re.findall(r"\bORDER(?:\s+ID)?[\s:#]+([A-Z0-9]+-[A-Z0-9]*\d|\d{3,})\b", text)
     if any(order != claim.order for order in orders):
         conflicts.append(f"The order in the complaint differs from {claim.order}.")
     for word, products in PRODUCT_WORDS.items():

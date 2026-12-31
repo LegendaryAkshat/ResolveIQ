@@ -136,6 +136,9 @@ def identify(state: State) -> dict:
         part
         and issue != "Unclear"
         and parsed.issue_status == "active"
+        and parsed.target_order == "current"
+        and parsed.fulfillment_status == "none"
+        and not parsed.quantities.zero_missing
         and parsed.customer_intent
         not in {
             "withdraw",
@@ -151,7 +154,21 @@ def identify(state: State) -> dict:
     )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     reference = part
-    if parsed.issue_status in {"withdrawn", "resolved", "recovered"}:
+    if parsed.target_order == "other_order":
+        detail = (
+            "The complaint directs the replacement to a different order. "
+            "Verify which order is affected."
+        )
+    elif parsed.fulfillment_status in {"replacement_arrived", "refund_issued"}:
+        detail = (
+            "A replacement or refund has already been completed. "
+            "Confirm before taking further action."
+        )
+    elif parsed.fulfillment_status in {"replacement_pending", "refund_pending"}:
+        detail = "Check the status of the existing replacement or refund before issuing a new one."
+    elif parsed.quantities.zero_missing:
+        detail = "No missing or damaged quantity was reported. Confirm before taking action."
+    elif parsed.issue_status in {"withdrawn", "resolved", "recovered"}:
         detail = "The customer withdrew the request, recovered the item, or reported the issue resolved. Confirm before taking action."
     elif parsed.issue_status == "historical":
         detail = (

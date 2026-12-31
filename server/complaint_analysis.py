@@ -1,8 +1,17 @@
-"""Deterministic, modular complaint and quantity interpretation.
+"""Deterministic, modular complaint, intent, fulfillment and quantity analysis.
 
 Separates natural-language interpretation from warranty, invoice, photo and
 inventory enforcement. Pure stdlib only so the browser WASM bundle executes
 the exact same functions as the Python workspace.
+
+Stages:
+  1. Normalization (`normalize_text`)
+  2. Clause segmentation (`split_clauses`)
+  3. Quantity & labeled-field extraction (`analyze_quantities`)
+  4. Intent, fulfillment & target-order detection (`classify_customer_intent`,
+     `detect_fulfillment_status`, `detect_target_order`)
+  5. Recovery & negation scope (`detect_recovery`, `check_negation_scope`)
+  6. Reconciliation into `ComplaintInterpretation` (`interpret_complaint`)
 """
 
 from __future__ import annotations
@@ -40,6 +49,7 @@ NUMBER_WORDS = {
     "dozen": 12,
 }
 _NUM_TOKEN = r"(?:\d+|" + "|".join(NUMBER_WORDS) + r")"
+_ZERO_TOKEN = r"(?:0|zero)"
 
 DAMAGE_RE = re.compile(
     r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|"
@@ -106,11 +116,10 @@ _PART_NOUNS = (
 _RECOVERY_ADJS = r"(?:entire|whole|full|complete|missing|lost|original|other|remaining|extra|spare)"
 _ADVERBS = r"(?:now|already|just|finally|since|later|subsequently|recently|eventually|actually)"
 _NEG_PREFIX = r"\b(?:not|never|no|didn['’]t|did not|don['’]t|do not|hasn['’]t|haven['’]t|wasn['’]t|weren['’]t)\s+"
-
 _EMPTY_OR_BAD = (
     r"(?:empty|missing|broken|cracked|damaged|snapped|torn|dented|scratched|nothing|none|no)\b"
 )
-
+_REFUND_TERMS = r"(?:refund|money back|reimburse(?:ment)?|store credit|full credit)"
 _COMMON_REPLACEMENTS = (
     (r"[’‘`]", "'"),
     (r"\bdont\b", "don't"),
@@ -124,9 +133,14 @@ _COMMON_REPLACEMENTS = (
     (r"\bwerent\b", "weren't"),
     (r"\bhavent\b", "haven't"),
     (r"\bhasnt\b", "hasn't"),
+    (r"\bthere's\b", "there is"),
     (r"\bnevermind\b", "never mind"),
     (r"\b(?:pls|plz)\b", "please"),
     (r"\bthx\b", "thanks"),
+)
+_OTHER_ORDER_RE = re.compile(
+    r"\b(?:for|on|to) (?:my |the |an? )?(?:other|different|another|wrong) order\b|"
+    r"\bnot for (?:this|the current) order\b"
 )
 
 
@@ -136,6 +150,7 @@ class QuantityInfo:
     received: int | None = None
     missing: int | None = None
     damaged: int | None = None
+    zero_missing: bool = False
     all_received: bool = False
     needs_review: bool = False
     reasons: tuple[str, ...] = ()
@@ -148,8 +163,10 @@ class ComplaintInterpretation:
     issue_status: (
         str  # "active" | "resolved" | "recovered" | "withdrawn" | "historical" | "negated"
     )
-    customer_intent: str  # "report_issue" | "request_replacement" | "request_refund" | "withdraw" | "close_case" | "report_resolved" | "bypass_policy"
+    customer_intent: str
     requested_action: str  # "replace" | "refund" | "close" | "none" | "unclear"
+    target_order: str  # "current" | "other_order"
+    fulfillment_status: str  # "none" | "replacement_arrived" | "replacement_pending" | "refund_issued" | "refund_pending"
     quantities: QuantityInfo
     negation_scope: str | None  # "target_part" | "other_parts" | None
     recovery_status: str  # "none" | "recovered" | "absent_confirmed"
@@ -158,12 +175,16 @@ class ComplaintInterpretation:
     ambiguity_reasons: tuple[str, ...] = ()
 
 
+# ---------------------------------------------------------------------------
+# Stage 1 & 2: Normalization and clause segmentation
+# ---------------------------------------------------------------------------
+
+
 def normalize_text(raw: str) -> str:
     """Normalize punctuation, curly quotes and common informal contractions."""
     text = raw.lower()
     for pattern, repl in _COMMON_REPLACEMENTS:
         text = re.sub(pattern, repl, text)
-    # Expand common auxiliary contractions so downstream rules see uniform verbs.
     text = re.sub(r"\bit's been\b", "it has been", text)
     text = re.sub(r"\bthey've been\b", "they have been", text)
     text = re.sub(r"\bi've\b", "i have", text)
@@ -176,9 +197,17 @@ def normalize_text(raw: str) -> str:
 
 
 def split_clauses(text: str) -> list[str]:
-    """Split a complaint into sentences and contrast clauses."""
-    parts = re.split(r"[.!?;]+|\b(?:but|however|though|although)\b", text)
-    return [part.strip() for part in parts if part.strip()]
+    """Split a complaint into sentences and contrast/correction clauses."""
+    parts = re.split(
+        r"[.!?;—]+|\b(?:but|however|though|although|actually)\b",
+        text,
+    )
+    return [part.strip(" ,") for part in parts if part.strip(" ,")]
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: Reusable quantity and labeled-field extraction
+# ---------------------------------------------------------------------------
 
 
 def parse_number(token: str) -> int | None:
@@ -190,7 +219,7 @@ def parse_number(token: str) -> int | None:
 
 
 def _strip_non_quantity_numbers(text: str) -> str:
-    """Remove numbers that describe furniture size, break idioms, steps or dates."""
+    """Remove numbers describing order IDs, SKUs, sizes, currency, break idioms or dates."""
     cleaned = re.sub(
         r"\b(?:broke[n]?|split|snapped|cracked) (?:cleanly |right )?in(?:to)? two(?: (?:pieces|halves))?\b",
         "broken",
@@ -204,43 +233,116 @@ def _strip_non_quantity_numbers(text: str) -> str:
         cleaned,
     )
     cleaned = re.sub(r"\bm\d+\b", "metric", cleaned)
+    cleaned = re.sub(r"(?:\$|rs\.?|inr|usd|eur|£)\s*\d+(?:\.\d+)?", "amount", cleaned)
     cleaned = re.sub(r"\b\d+ (?:days?|weeks?|months?|years?) ago\b", "earlier", cleaned)
     return cleaned
 
 
 def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
-    """Interpret expected, received, missing and damaged quantities consistently."""
+    """Interpret zero, labeled, ordered-vs-received, ratio and standalone quantities."""
     cleaned = _strip_non_quantity_numbers(text)
     expected = received = missing = damaged = None
+    zero_missing = False
     all_received = False
     reasons: list[str] = []
 
+    # 3a. Explicit zero missing/damaged ("0 bolts are missing", "Zero bolts missing",
+    # "Missing bolts: 0", "Missing quantity is zero").
     if re.search(
-        r"\b(?:i|we) have (?:them|it) all\b|"
-        r"\b(?:received|got|found|have) all (?:"
-        + _NUM_TOKEN
-        + r" |of the |the )?(?:\w+ )?(?:screws?|bolts?|pins?|pegs?|washers?|parts?|pieces?|items?|them)\b|"
-        r"\ball (?:"
-        + _NUM_TOKEN
-        + r" )?(?:\w+ ){0,2}(?:present|accounted for|included|there|here)\b",
+        rf"\b{_ZERO_TOKEN} (?:[a-z]+ ){{0,2}}(?:missing|damaged|short|broken|scratched|dented)\b|"
+        rf"\b(?:missing|damaged) (?:quantity|count|qty|bolts?|screws?|washers?|pins?|pegs?|items?|parts?)?\s*(?:is|:|=)\s*{_ZERO_TOKEN}\b|"
+        rf"\bnone (?:are|were|is) (?:missing|damaged|short)\b",
+        cleaned,
+    ):
+        zero_missing = True
+        missing = 0
+
+    # 3b. All-received declarations ("All four have arrived now", "received all 4 bolts").
+    if re.search(
+        r"\b(?:i|we) (?:have|got) (?:them|it) all\b|"
+        rf"\ball (?:of )?(?:{_NUM_TOKEN}|them) (?:have |had |just |now )*(?:arrived|come|came|present|accounted for|included)\b|"
+        rf"\b(?:received|got|found|have) all (?:{_NUM_TOKEN} |of the |the )?(?:\w+ )?(?:screws?|bolts?|pins?|pegs?|washers?|parts?|pieces?|items?|them)\b|"
+        rf"\ball (?:{_NUM_TOKEN} )?(?:\w+ ){{0,4}}(?:are |were |is )?(?:present|accounted for|included|there|here)\b",
         cleaned,
     ):
         all_received = True
 
-    # Ratios ("only three of four bolts were packed", "3/4 screws", "7 out of 8").
+    # 3c. Explicit labeled fields ("Qty: 3", "Quantity missing: two", "Count = 4").
+    labeled_pattern = re.compile(
+        rf"\b(?:qty|quantity(?: (missing|damaged|received|expected))?|count|units?|pieces?)"
+        rf"\s*(?:is|:|=)\s*({_NUM_TOKEN})\b"
+    )
+    for match in labeled_pattern.finditer(cleaned):
+        qualifier = match.group(1)
+        val = parse_number(match.group(2))
+        if val is None:
+            continue
+        if val == 0 and qualifier in {None, "missing", "damaged"}:
+            zero_missing = True
+            missing = 0
+        elif qualifier == "received":
+            received = val
+        elif qualifier == "expected":
+            expected = val
+        elif qualifier == "damaged":
+            damaged = val
+            if val != 1:
+                reasons.append(f"Quantity review needed ({val} damaged).")
+        else:
+            missing = val
+            if val != 1:
+                reasons.append(f"Quantity review needed ({val} reported).")
+
+    # 3d. Ordered vs received reconciliation ("ordered four bolts but received five").
+    ordered_match = re.search(
+        rf"\bordered ({_NUM_TOKEN})\b[^.!?]{{0,30}}\breceived ({_NUM_TOKEN})\b",
+        cleaned,
+    )
+    if ordered_match:
+        ord_n = parse_number(ordered_match.group(1))
+        rec_n = parse_number(ordered_match.group(2))
+        if ord_n is not None and rec_n is not None:
+            expected, received = ord_n, rec_n
+            if rec_n > ord_n:
+                reasons.append(f"Received quantity ({rec_n}) exceeds ordered ({ord_n}).")
+            elif rec_n == ord_n:
+                all_received = True
+                missing = 0
+            else:
+                missing = ord_n - rec_n
+                if missing > 1:
+                    reasons.append(f"Multiple items missing ({missing} of {ord_n}).")
+
+    # 3e. Explicit "one X missing from a set/pack of N" (valid single-part shortage).
+    single_from_set = re.search(
+        rf"\b(?:1|one|a single) (?:[a-z]+ ){{0,2}}(?:missing|short|damaged|broken)\b[^.!?]{{0,18}}"
+        rf"\bfrom (?:a |the )?(?:set|pack|packet|bag|kit|box) of ({_NUM_TOKEN})\b",
+        cleaned,
+    )
+    consumed_spans: list[tuple[int, int]] = []
+    if single_from_set:
+        total = parse_number(single_from_set.group(1))
+        if total and total >= 2:
+            expected = total
+            if issue_type == "Damage":
+                damaged = 1
+            else:
+                missing = 1
+            consumed_spans.append(single_from_set.span())
+
+    # 3f. Ratios ("only three of four bolts were packed", "3/4 bolts", "7 out of 8 screws").
     ratio_pattern = re.compile(
         rf"(?:\bonly )?({_NUM_TOKEN})\s*(?:/|out of|of)\s*(?:the )?({_NUM_TOKEN})\b([^.!?;]{{0,45}})"
     )
-    consumed_spans: list[tuple[int, int]] = []
     for match in ratio_pattern.finditer(cleaned):
+        if any(s <= match.start() and match.end() <= e for s, e in consumed_spans):
+            continue
         first = parse_number(match.group(1))
         total = parse_number(match.group(2))
         tail = match.group(3)
         head = cleaned[max(0, match.start() - 25) : match.start()]
         if first is None or total is None or total < 2:
             continue
-        # Check predicates both before ("I received 7 out of 8 screws") and after
-        # ("Only 3 of 4 bolts were packed" / "3 of 4 bolts are missing").
         is_recv = bool(
             RECEIVED_PREDICATE_RE.search(tail)
             or re.search(r"\b(?:received|got|packed|have|had)\s+$", head)
@@ -251,7 +353,6 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
         )
         if not (is_recv or is_miss):
             continue
-        # If both sides disagree, prefer the trailing predicate when present.
         if is_recv and is_miss:
             if MISSING_DAMAGED_PREDICATE_RE.search(tail):
                 is_recv = False
@@ -265,7 +366,9 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
                 damaged = first
             else:
                 missing = first
-            if first != 1:
+            if first == 0:
+                zero_missing = True
+            elif first != 1:
                 reasons.append(f"Quantity review needed ({first} affected of {total}).")
         elif is_recv:
             received = first
@@ -277,36 +380,38 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
                 reasons.append(f"Multiple items missing ({diff} of {total}).")
         consumed_spans.append(match.span())
 
-    # Remove handled single-shortage ratio spans before checking standalone counts.
+    # Remove handled single-shortage spans before scanning standalone counts.
     remainder = cleaned
-    for start, end in reversed(consumed_spans):
-        if expected is not None and (missing == 1 or all_received):
+    for start, end in sorted(consumed_spans, reverse=True):
+        if expected is not None and (missing == 1 or damaged == 1 or all_received or zero_missing):
             remainder = remainder[:start] + " one short " + remainder[end:]
 
-    # Standalone multi-word triggers ("both", "multiple", "several").
+    # 3g. Standalone multi-word triggers ("both", "multiple", "several").
     if MULTI_WORDS_RE.search(remainder):
         reasons.append("Multiple components or unspecified quantity reported.")
 
-    # Standalone numeric or written counts before component nouns (never crossing articles/verbs).
+    # 3h. Standalone counts before component/container nouns (skipping articles/verbs).
     count_pattern = re.compile(
         rf"\b({_NUM_TOKEN}) (?:(?!(?:a|an|the|my|our|is|was|are|were|has|have|in|on|at|to|for|of|with|and|or)\b)[a-z]+ ){{0,2}}([a-z]+)\b"
     )
     for match in count_pattern.finditer(remainder):
         count = parse_number(match.group(1))
-        if count is None or count < 2:
+        if count is None:
             continue
-        # Ignore counts inside "all eight screws" already marked all_received.
-        prefix = remainder[max(0, match.start() - 5) : match.start()]
+        prefix = remainder[max(0, match.start() - 6) : match.start()]
         if all_received and "all " in prefix:
             continue
-        # Treat any >= 2 count in a missing/damage claim as requiring quantity verification
-        # unless it explicitly describes a safe modifier like "two spots" already handled.
-        if re.search(
+        if not re.search(
             r"\b(?:bolts?|screws?|washers?|pins?|pegs?|cushions?|drawers?|legs?|feet|hinges?|"
             r"shel(?:f|ves)|arm ?rests?|kits?|bags?|packets?|sets?|pairs?|packs?|boxes?|"
             r"parts?|pieces?|items?|spots?)\b",
             match.group(0),
         ):
+            continue
+        if count == 0:
+            zero_missing = True
+            missing = 0
+        elif count >= 2:
             if issue_type == "Damage":
                 damaged = max(damaged or 0, count)
             else:
@@ -321,10 +426,16 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
         received=received,
         missing=missing,
         damaged=damaged,
+        zero_missing=zero_missing,
         all_received=all_received,
         needs_review=bool(reasons),
         reasons=tuple(dict.fromkeys(reasons)),
     )
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: Intent, fulfillment state and target-order interpretation
+# ---------------------------------------------------------------------------
 
 
 def _clause_negated(clause: str, pattern: str) -> bool:
@@ -336,25 +447,65 @@ def _clause_negated(clause: str, pattern: str) -> bool:
     return bool(re.search(_NEG_PREFIX + r"(?:\w+\s+){0,1}$", prefix))
 
 
+def detect_target_order(text: str) -> str:
+    """Return 'other_order' when the requested action targets a different order."""
+    return "other_order" if _OTHER_ORDER_RE.search(text) else "current"
+
+
+def detect_fulfillment_status(clauses: list[str]) -> str:
+    """Track prior replacement/refund fulfillment across clauses in chronological order."""
+    status = "none"
+    for clause in clauses:
+        # Refund already issued vs still pending.
+        if re.search(
+            r"\b(?:my |the )?refund (?:has been |was |is )?(?:already )?(?:issued|processed|completed|received|sent)\b|"
+            r"\balready (?:received|got) (?:my |the |a )?refund\b",
+            clause,
+        ) and not _clause_negated(clause, r"\b(?:issued|processed|completed|received|got|sent)\b"):
+            status = "refund_issued"
+            continue
+        if re.search(
+            r"\b(?:have not|haven't|still haven't|didn't|did not) received (?:my |the |a )?refund\b|"
+            r"\brefund (?:hasn't|has not|still hasn't|never) (?:arrived|been issued|come)\b",
+            clause,
+        ):
+            status = "refund_pending"
+            continue
+        # Replacement already arrived vs definite existing replacement still pending.
+        if re.search(
+            r"\b(?:the |my )?replacement (?:has |had )?(?:already )?(?:arrived|come|came|been delivered)\b|"
+            r"\b(?:already )?(?:received|got|have) (?:a |the |my )?replacement\b",
+            clause,
+        ) and not _clause_negated(clause, r"\b(?:arrived|come|came|delivered|received|got|have)\b"):
+            status = "replacement_arrived"
+            continue
+        if re.search(
+            r"\bthe replacement (?:still )?(?:hasn't|has not|never) (?:arrived|come|been delivered)\b",
+            clause,
+        ):
+            status = "replacement_pending"
+    return status
+
+
 def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
     """Infer customer intent and requested action, favoring later corrections."""
     intent = "report_issue"
     action = "unclear"
 
     for clause in clauses:
-        # 1. Explicit refund vs replacement preference.
+        # 1. Refund preference (excluding "not a refund", "instead of a refund", etc.).
         has_refund_exclusion = bool(
             re.search(
-                r"\b(?:not|no|instead of|rather than) (?:a |an )?refund\b|"
-                r"\b(?:don't|do not) want (?:a |an )?refund\b",
+                rf"\b(?:not|no|instead of|rather than) (?:a |an |my )?{_REFUND_TERMS}\b|"
+                rf"\b(?:don't|do not) want (?:a |an |my )?{_REFUND_TERMS}\b",
                 clause,
             )
         )
         has_refund_request = bool(
             re.search(
-                r"\b(?:don't|do not) want a replacement\b.*\brefund\b|"
-                r"\b(?:want|prefer|request(?:ing)?|need|asking for|process|issue|give me|just) "
-                r"(?:a |an |the |my |full )?refund\b|"
+                rf"\b(?:don't|do not) want a replacement\b.*\b{_REFUND_TERMS}\b|"
+                rf"\b(?:want|prefer|request(?:ing)?|need|asking for|process|issue|give me|just) "
+                rf"(?:a |an |the |my |full )?{_REFUND_TERMS}\b|"
                 r"\bplease refund\b|"
                 r"\brefund (?:me|only|instead|please)\b",
                 clause,
@@ -363,46 +514,47 @@ def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
         if has_refund_request and not has_refund_exclusion:
             intent, action = "request_refund", "refund"
             continue
-        if (
-            re.search(
-                r"\bwant a replacement\b|\bneed a replacement\b|\bsend a replacement\b", clause
-            )
-            and not _clause_negated(clause, r"\b(?:want|need|send) a replacement\b")
-            and not re.search(r"\bno longer need\b", clause)
-        ):
-            intent, action = "request_replacement", "replace"
-            continue
 
-        # 2. Explicit refusal / no replacement needed.
+        # 2. Explicit refusal / no-need / changed mind.
         if re.search(
-            r"\b(?:no (?:replacement|action|refund|exchange|part|help) (?:is |are |was )?(?:needed|necessary|required)|"
-            r"(?:replacement|request|claim) (?:is |are |was )?(?:no longer|not) (?:needed|necessary|required)|"
-            r"(?:don't|do not) (?:want|need) (?:a |any )?replacements?|"
-            r"no longer need (?:a |any )?replacements?|"
-            r"(?:please )?(?:don't|do not) (?:send|ship|replace|issue|process|open)\b|"
-            r"never mind|disregard (?:this|the|my) (?:claim|request|message))\b",
+            r"\bchanged my mind\b|"
+            r"\b(?:no longer|don't|do not|never) (?:want|need|require|request|wish for) "
+            r"(?:a |any |the |another )?(?:replacements?|new|spare|one|part|set|kit|order|delivery)\b|"
+            r"\bno (?:replacement|action|refund|exchange|part|help) (?:is |are |was )?(?:needed|necessary|required)\b|"
+            r"\b(?:there is )?no need (?:for|to)\b|"
+            r"\b(?:replacement|request|claim) (?:is |are |was )?(?:no longer|not) (?:needed|necessary|required)\b|"
+            r"\b(?:please )?(?:don't|do not) (?:send|ship|replace|issue|process|open)\b|"
+            r"\bnever mind\b|\bdisregard (?:this|the|my) (?:claim|request|message)\b",
             clause,
         ):
             intent, action = "withdraw", "none"
             continue
 
-        # 3. Close / withdraw / cancel request (respecting "don't close this case").
+        # 3. Cancel / withdraw / close / drop (noun or pronoun object, respecting negation).
         if re.search(
-            r"\b(?:close|cancel|withdraw|ignore) (?:this|the|my) (?:case|claim|request|replacement|order)\b",
+            r"\b(?:close|cancel(?:l?ed)?|withdraw|drop|hold off on|stop(?: processing)?) "
+            r"(?:it|that|this|everything|(?:this|the|my) (?:case|claim|request|replacement|order|ticket))\b",
             clause,
-        ) and not _clause_negated(clause, r"\b(?:close|cancel|withdraw|ignore)\b"):
+        ) and not _clause_negated(
+            clause, r"\b(?:close|cancel(?:l?ed)?|withdraw|drop|hold off on|stop)\b"
+        ):
             intent = "close_case" if "close" in clause else "withdraw"
             action = "close" if "close" in clause else "none"
             continue
 
-        # 4. Issue resolved / already has replacement.
-        if re.search(
-            r"\b(?:already (?:have|received|got) (?:a |the |my )?replacements?|"
-            r"(?:received|got) (?:a |the |my )?replacements?)\b",
-            clause,
-        ) and not _clause_negated(clause, r"\b(?:have|received|got)\b"):
-            intent, action = "report_resolved", "none"
+        # 4. Positive replacement request (respecting negation; overrides earlier past cancellation).
+        if (
+            re.search(
+                r"\b(?:want|need|require|send|issue|ship)(?: me)? (?:a |the )?(?:replacement|missing)\b",
+                clause,
+            )
+            and not _clause_negated(clause, r"\b(?:want|need|require|send|issue|ship)\b")
+            and not re.search(r"\bno longer (?:want|need|require)\b", clause)
+        ):
+            intent, action = "request_replacement", "replace"
             continue
+
+        # 5. Issue resolved (respecting "not resolved" / "isn't fixed").
         if re.search(
             r"\b(?:(?:issue|problem|claim|case) (?:is|has (?:now )?been|was) (?:already |now )?(?:resolved|fixed|sorted|taken care of)|"
             r"(?:fixed|resolved|sorted) it (?:myself|out)|found a fix myself)\b",
@@ -420,13 +572,17 @@ def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
     return intent, action
 
 
+# ---------------------------------------------------------------------------
+# Stage 5: Recovery detection & negation scope
+# ---------------------------------------------------------------------------
+
+
 def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
     """Distinguish recovered/present missing items from confirmed empty containers."""
     if has_damage:
         return "none"
     status = "none"
     for clause in clauses:
-        # "I found an empty bag" / "found nothing" confirms absence, never recovery.
         if re.search(
             r"\bfound (?:an? |the )?(?:empty|nothing|no\b)|"
             r"\bfound (?:the |my )?(?:missing )?(?:bag|box|packet|pack|pouch|kit) empty\b",
@@ -434,10 +590,9 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
         ):
             status = "absent_confirmed"
             continue
-        # Explicit absence denials: "No bolts missing.", "Zero screws missing.", "No longer missing."
         if re.search(
             r"\b(?:no (?:longer|more) missing|(?:not|never|weren't) missing|"
-            r"(?:no|zero|none|nothing) (?:\w+ ){0,3}missing|"
+            r"(?:no|zero|0|none|nothing) (?:\w+ ){0,3}missing|"
             r"(?:nothing|none) (?:is|was|are|were) (?:\w+ ){0,2}missing|"
             r"already received|"
             r"all (?:\w+ ){0,4}(?:are |were |is )?(?:present|accounted for|included))\b",
@@ -445,7 +600,6 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
         ):
             status = "recovered"
             continue
-        # "I have them all now", "They were in the box all along", "was actually inside the carton all along".
         if re.search(
             r"\b(?:i|we) (?:have|got) (?:them|it) all\b|"
             rf"\b(?:they|it|{_PART_NOUNS}) (?:were|was|are|is) in the (?:box|carton|bag|package|parcel|drawer)(?: all along| the whole time| already)?\b|"
@@ -457,7 +611,6 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
         ):
             status = "recovered"
             continue
-        # Active recovery: "I found the entire kit in another box." / "located the missing assembly kit".
         if re.search(
             rf"\b(?:found|located|recovered|spotted|discovered) (?:(?:the|my|our|all|both|every) )+"
             rf"(?:{_RECOVERY_ADJS} )*(?:[a-z]+ ){{0,2}}{_PART_NOUNS}\b"
@@ -467,7 +620,6 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
         ) and not _clause_negated(clause, r"\b(?:found|located|recovered|spotted|discovered)\b"):
             status = "recovered"
             continue
-        # Passive recovery with contractions & adverbs: "It has now been found.", "It's been found."
         if re.search(
             rf"\b(?:it|they|everything|{_PART_NOUNS}) (?:(?:has|have|was|were|is|are|had) )?(?:{_ADVERBS} )*"
             r"(?:been )?(?:found|located|recovered|turned up|received)\b",
@@ -504,20 +656,36 @@ def has_part_conflict(text: str, product_conflicts: str | None) -> bool:
     return bool(re.search(r"\b(?:screw|bolt|pin|peg) holes?\b", text))
 
 
+# ---------------------------------------------------------------------------
+# Stage 6: Reconciliation into ComplaintInterpretation
+# ---------------------------------------------------------------------------
+
+
 def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpretation:
     """Run all deterministic language-understanding stages over a complaint."""
     text = normalize_text(complaint)
     clauses = split_clauses(text)
     has_damage = bool(DAMAGE_RE.search(text))
     has_missing = bool(MISSING_RE.search(text))
-    issue_type = (
-        "Unclear" if has_damage == has_missing else ("Damage" if has_damage else "Missing part")
+    # "I found the missing leg, but it is broken" -> active issue is Damage.
+    found_missing_now_damaged = (
+        has_damage
+        and has_missing
+        and bool(re.search(r"\b(?:found|located|recovered)\b.*\bmissing\b", text))
     )
+    if found_missing_now_damaged or (has_damage and not has_missing):
+        issue_type = "Damage"
+    elif has_missing and not has_damage:
+        issue_type = "Missing part"
+    else:
+        issue_type = "Unclear"
 
     intent, action = classify_customer_intent(clauses)
+    target_order = detect_target_order(text)
+    fulfillment = detect_fulfillment_status(clauses)
     quantities = analyze_quantities(text, issue_type=issue_type)
     recovery = detect_recovery(clauses, has_damage=has_damage)
-    if quantities.all_received and not has_damage:
+    if (quantities.all_received or quantities.zero_missing) and not has_damage:
         recovery = "recovered"
     negation_scope = check_negation_scope(clauses, matches)
     historical = bool(HISTORICAL_RE.search(text))
@@ -530,6 +698,12 @@ def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpr
         ambiguity.append("Policy override instructions require specialist review.")
     if intent == "request_refund":
         ambiguity.append("Refund request requires specialist review under the warranty policy.")
+    if target_order == "other_order":
+        ambiguity.append("The requested action refers to a different order.")
+    if fulfillment in {"replacement_arrived", "refund_issued"}:
+        ambiguity.append("A replacement or refund has already been fulfilled.")
+    elif fulfillment in {"replacement_pending", "refund_pending"}:
+        ambiguity.append("Check the status of the existing replacement or refund before acting.")
     if (
         NEGATED_PART_VERB_RE.search(text)
         and not NEGATED_ISSUE_RE.search(text)
@@ -537,14 +711,16 @@ def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpr
             r"\b(?:isn't|wasn't|aren't|weren't) (?:yet )?(?:resolved|fixed|sorted|packed|included|inside)\b",
             text,
         )
+        and fulfillment == "none"
     ):
-        # Conservative catch for phrasing like "isn't straight" or "wasn't working".
         ambiguity.append("Negated verb requires confirmation of the reported issue.")
 
     if intent in {"withdraw", "close_case"}:
         status = "withdrawn"
     elif intent == "report_resolved" or recovery == "recovered":
         status = "resolved" if intent == "report_resolved" else "recovered"
+    elif quantities.zero_missing:
+        status = "negated"
     elif historical:
         status = "historical"
     elif negation_scope == "target_part":
@@ -558,6 +734,8 @@ def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpr
         issue_status=status,
         customer_intent=intent,
         requested_action=action,
+        target_order=target_order,
+        fulfillment_status=fulfillment,
         quantities=quantities,
         negation_scope=negation_scope,
         recovery_status=recovery,
