@@ -114,7 +114,8 @@ def _filter_reassured_matches(text: str, matches: list[Part]) -> list[Part]:
     if len(matches) <= 1:
         return matches
     reassured = re.compile(
-        r"\b(?:intact|undamaged|fine|spotless|in great shape|zero marks|no issues)\b"
+        r"\b(?:intact|undamaged|fine|spotless|flawless|pristine|unblemished|great condition|"
+        r"in great shape|brand new|zero marks|no issues|no blemishes)\b"
     )
     clauses = re.split(r"[.!?;—]+|\b(?:but|however|though|although)\b", text)
     active: list[Part] = []

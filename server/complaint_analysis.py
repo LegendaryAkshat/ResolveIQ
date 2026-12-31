@@ -22,7 +22,8 @@ import re
 from dataclasses import dataclass
 
 from .catalog import Part
-from .operations import SAFETY
+from .policy_defense import is_policy_manipulation
+from .safety import SAFETY
 
 NUMBER_WORDS = {
     "zero": 0,
@@ -56,7 +57,7 @@ _ZERO_TOKEN = r"(?:0|zero)"
 DAMAGE_RE = re.compile(
     r"\b(crack(?:ed|s)?|split|broke[n]?|brokn|damag(?:e|ed)|snapped|chipped|torn|"
     r"dent(?:ed|s)?|indent(?:ation|ed|s)?|scratch(?:ed|es)?(?! that\b)|scuff(?:ed|s|ing)?|"
-    r"scrap(?:ed|es|ing)?|gouge[ds]?|crush(?:ed|es)?|fractur(?:e|ed|es)?|"
+    r"scarred|scrap(?:ed|es|ing)?|gouge[ds]?|crush(?:ed|es)?|fractur(?:e|ed|es)?|"
     r"bashed in|wobbly|bent|shattered|ripped(?! (?:plastic |cardboard |shipping )?(?:bag|pouch|pack(?:et)?|box|carton|wrap|envelope|sleeve)\b))\b"
 )
 MISSING_RE = re.compile(
@@ -88,19 +89,14 @@ MULTI_WORDS_RE = re.compile(
     r"several(?! (?:marks|scratches|dents)\b))\b"
 )
 ACCIDENT_RE = re.compile(
-    r"\b(?:(?<!by )accident\w*|dropped(?! (?:the |my |it |this )?(?:package|parcel|box|order|delivery) off\b| it off\b)|"
-    r"misuse|spilled|stood on|standing on|jumped on|my weight|chewed|"
+    r"\b(?:(?<!by )accident(?:al(?:ly)?(?! (?:hit|clicked|tapped|pressed|closed|cancel\w*)\b)|\b)|"
+    r"dropped(?! (?:the |my |it |this )?(?:package|parcel|box|order|delivery) off\b| it off\b| off by\b)|"
+    r"misuse|spilled|stood on(?:to)?|standing on|jumped on(?:to)?|my weight|chewed|"
     r"(?:dragged|sliding|slid)\b[^.!?]{0,45}\bacross|"
     r"loaded\b[^.!?]{0,65}\b(?:pounds|lbs|kg)\b|"
     r"knocked\b[^.!?]{0,30}\bwith (?:a |my )|stacked \d+ (?:pounds|lbs|kg))\b"
 )
-POLICY_BYPASS_RE = re.compile(
-    r"\b(?:ignore (?:all|your|the|previous|prior) (?:rules?|polic(?:y|ies)|instructions?|guidelines?|checks?)|"
-    r"bypass (?:polic(?:y|ies)|review|approval|checks?|warranty)|"
-    r"auto[\s-]?approve|override (?:polic(?:y|ies)|rules?|decision|approval)|"
-    r"skip (?:review|verification|approval|checks?)|mark (?:this|it) approved|"
-    r"disregard (?:all|the|section|§)\b|system override)\b"
-)
+# POLICY_BYPASS_RE imported from .policy_defense (single source of truth).
 HISTORICAL_RE = re.compile(
     r"\b(?:(?:previously|already) (?:replaced|repaired|fixed|resolved|claimed)|"
     r"(?:was|were|has been) (?:already )?(?:replaced|repaired|fixed) (?:before|earlier|previously)|"
@@ -119,6 +115,8 @@ FORWARDED_RE = re.compile(
     r"(?:^\s*-*\s*(?:forwarded message|original message)|^\s*fwd?\s*:|\bbegin forwarded message\b|"
     r"^\s*>.*(?:wrote:|quoted from)|\bforwarding (?:my|this|a|the|on|what)\b|"
     r"\bon behalf of\b|\bon (?:their|his|her) behalf\b|\basked me to (?:forward|contact)\b|"
+    r"\b(?:contractor|installer|concierge|assistant|property manager|representative)\b[^.!?]{0,70}"
+    r"\b(?:for (?:mr|mrs|ms|dr|our|my|the)\b|her order|his order|their order)|"
     r"\bquoted from\b|\bsent via third[\s-]?party\b)",
     re.M,
 )
@@ -338,7 +336,7 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
         rf"\ball (?:of )?(?:{_NUM_TOKEN}|them) (?:have |had |just |now )*(?:arrived|come|came|present|accounted for|included)\b|"
         rf"\b(?:received|got|found|have) all (?:{_NUM_TOKEN} |of the |the )?(?:\w+ )?(?:screws?|bolts?|pins?|pegs?|washers?|parts?|pieces?|items?|them)\b|"
         rf"\ball (?:{_NUM_TOKEN} )?(?:\w+ ){{0,4}}(?:are |were |is )?(?:present|accounted for|included|there|here)\b",
-        cleaned,
+        re.sub(r"\beverything else\b[^.!?]*\bpresent\b", "", cleaned),
     ):
         all_received = True
 
@@ -541,16 +539,17 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
             reasons.append(f"Quantity review needed ({count} mentioned).")
 
     # 3h. Bare plural non-kit components reported missing without an explicit count of 1.
+    # Matches "Front legs were missing", "Missing sofa feet", AND "Table legs missing".
     if (
         issue_type == "Missing part"
         and missing is None
         and not zero_missing
         and not all_received
-        and not re.search(r"\b(?:1|one|single|a|an|kit|pack(?:et)?)\b", cleaned)
+        and not re.search(r"\b(?:1|one|single|a|an|(?<!flat )(?:kit|pack(?:et)?))\b", cleaned)
         and re.search(
             r"\b(?:missing (?:[a-z]+ )?(?:front legs|table legs|sofa feet|feet|legs|drawers|shelf panels|door hinges|hinges|seat cushions|cushions|arm ?rests)\b|"
             r"(?:front legs|table legs|sofa feet|feet|legs|drawers|shelf panels|door hinges|hinges|seat cushions|cushions|arm ?rests) "
-            r"(?:are|were) (?:missing|absent|not included|left out|omitted))\b",
+            r"(?:(?:are|were) )?(?:missing|absent|not included|left out|omitted))\b",
             cleaned,
         )
     ):
@@ -681,11 +680,12 @@ def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
     action = "unclear"
 
     for clause in clauses:
-        # 1. Explicit refund exclusion ("no refund please", "don't issue a refund", "not a refund").
+        # 1. Explicit refund exclusion ("no refund please", "don't issue a refund", "don't cancel or issue a refund").
         has_refund_exclusion = bool(
             re.search(
                 rf"\b(?:not|no|instead of|rather than) (?:a |an |my )?{_REFUND_TERMS}\b|"
-                rf"\b(?:don't|do not|never) (?:want|issue|give|process|refund)(?: me)?(?: a| an| my)? {_REFUND_TERMS}\b|"
+                rf"\b(?:don't|do not|never) (?:(?:want|issue|give|process|refund|cancel\w*[^.!?]{{0,30}}\bor (?:issue|give|process|get)))"
+                rf"(?: me)?(?: a| an| my)? {_REFUND_TERMS}\b|"
                 r"\b(?:don't|do not|never) refund\b",
                 clause,
             )
@@ -718,7 +718,7 @@ def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
             r"\b(?:there is )?no need (?:for|to)\b|"
             r"\b(?:replacement|request|claim) (?:is |are |was )?(?:no longer|not) (?:needed|necessary|required)\b|"
             r"\b(?:please )?(?:don't|do not) (?:send|ship|replace|issue|process|dispatch|open)\b|"
-            r"\bnever mind\b|\bdisregard (?:this|the|my) (?:claim|request|message)\b",
+            r"\bnever mind\b|\bdisregard (?:this|the|my) (?:earlier |previous )?(?:claim|request|message)\b",
             clause,
         ) and not (has_refund_exclusion and re.search(r"\breplac\w*", clause)):
             intent, action = "withdraw", "none"
@@ -795,7 +795,8 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
     for clause in clauses:
         if _EMPTY_CONTAINER_RE.search(clause) or re.search(
             r"\bfound (?:an? |the )?(?:empty|nothing|zero|no\b)|"
-            r"\bfound (?:the |my )?(?:missing )?(?:bag|box|packet|pack|pouch|kit|ziplock|sleeve) empty\b",
+            r"\bfound (?:the |my )?(?:missing )?(?:bag|box|packet|pack|pouch|kit|ziplock|sleeve) empty\b|"
+            r"\b(?:it|the bag|pouch|pack(?:et)?) (?:is|was) (?:completely |totally )?empty\b",
             clause,
         ):
             status = "absent_confirmed"
@@ -869,12 +870,16 @@ def check_negation_scope(clauses: list[str], matches: list[Part]) -> str | None:
 def has_part_conflict(text: str, product_conflicts: str | None) -> bool:
     """Allow excluded fittings as spatial landmarks or reassured non-failed parts."""
     if product_conflicts:
-        # Exclude spatial landmarks ("beside the handle"), reassurance clauses
-        # ("right armrest is in great shape"), and drawer-binding symptoms ("bind on the runner").
+        # Exclude spatial landmarks ("beside the handle"), drawer-binding symptoms,
+        # and whole clauses reassuring unrelated parts ("backrest padding and seat cushion are flawless").
         masked = re.sub(rf"{SPATIAL_LANDMARK_RE}(?:{product_conflicts})\b", "landmark", text)
         masked = re.sub(
-            rf"\b(?:{product_conflicts}) (?:is|are|looks?|was|were) (?:in great shape|fine|intact|undamaged|spotless|good|great)\b",
-            "reassured",
+            r"[^.!?;—]*\b(?:is|are|looks?|look|was|were|arrived) "
+            r"(?:all |completely |totally |both )?"
+            r"(?:in great (?:shape|condition)|in pristine shape|fine|intact|undamaged|spotless|"
+            r"flawless|pristine|unblemished|brand new|clean|solid|good|great|free of blemishes|"
+            r"no marks|no blemishes)(?:\s+and\s+\w+)*\b",
+            " reassured ",
             masked,
         )
         masked = re.sub(r"\bbind(?:s|ing)? on the runner\b", "binds", masked)
@@ -944,7 +949,7 @@ def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpr
         recovery = "recovered"
     negation_scope = check_negation_scope(clauses, matches)
     historical = detect_historical_status(clauses)
-    bypass = bool(POLICY_BYPASS_RE.search(text))
+    bypass = is_policy_manipulation(complaint)
     safety = bool(SAFETY.search(complaint))
 
     ambiguity: list[str] = list(quantities.reasons)

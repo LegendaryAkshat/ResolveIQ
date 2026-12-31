@@ -15,7 +15,9 @@ from . import (
     invoice_ocr,
     operations,
     photos,
+    policy_defense,
     product_index,
+    safety,
     surfaces,
     vision,
 )
@@ -49,12 +51,20 @@ def export_rules(directory: Path) -> None:
         "InvoiceItem, Option, Photo, suggest_part)",
         inspect.getsource(catalog),
         "from dataclasses import dataclass",
-        source(operations, "SAFETY TERMINAL customer_due triage"),
+        source(
+            safety,
+            "BODY_PART PERSON INJURY_VERB _NON_HAZARD_MASKS _NEGATED_SAFETY_RE HAZARD_RE "
+            "SafetyAssessment _mask_non_hazards _split_safety_clauses assess_safety "
+            "_SafetyMatcher",
+        ),
+        "SAFETY = _SafetyMatcher()",
+        source(policy_defense, "POLICY_BYPASS_RE is_policy_manipulation"),
+        source(operations, "TERMINAL customer_due triage"),
         source(
             complaint_analysis,
             """
             NUMBER_WORDS _NUM_TOKEN _ZERO_TOKEN DAMAGE_RE MISSING_RE RECEIVED_PREDICATE_RE
-            MISSING_DAMAGED_PREDICATE_RE MULTI_WORDS_RE ACCIDENT_RE POLICY_BYPASS_RE
+            MISSING_DAMAGED_PREDICATE_RE MULTI_WORDS_RE ACCIDENT_RE
             HISTORICAL_RE CURRENT_MARKER_RE FORWARDED_RE HINGLISH_MARKERS_RE
             NEGATED_ISSUE_RE NEGATED_PART_VERB_RE DOUBLE_NEGATION_RE OTHER_PARTS_RE
             SPATIAL_LANDMARK_RE _PART_NOUNS _RECOVERY_ADJS _ADVERBS _NEG_PREFIX
