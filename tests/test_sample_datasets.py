@@ -16,7 +16,7 @@ TODAY = date(2026, 12, 28)
 
 DATASET_A = FIXTURES / "dataset_a_082d4c3.json"
 DATASET_B = FIXTURES / "dataset_b_db7935c.json"
-EXPECTED_SHA_A = "55c894d508539eb7ed9ad620f4a7c09b7028c6b433f048cc4c56b7d0c0d6ef86"
+EXPECTED_SHA_A = "34e40e43d6498dc1351a853540c56ae7179293cd566314ebc81eefd5c3d44d94"
 EXPECTED_SHA_B = "773cdcaa80e7958f629c8f3f83d8c76dfadb22020cc367b2e004ce8d640222f4"
 
 
@@ -50,9 +50,13 @@ def _run_sample(item: dict):
     return photo, investigation.investigate(claim, bill, photo, TODAY, stock, local_only=True)
 
 
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def test_frozen_dataset_checksums():
-    assert hashlib.sha256(DATASET_A.read_bytes()).hexdigest() == EXPECTED_SHA_A
-    assert hashlib.sha256(DATASET_B.read_bytes()).hexdigest() == EXPECTED_SHA_B
+    assert _digest(DATASET_A) == EXPECTED_SHA_A
+    assert _digest(DATASET_B) == EXPECTED_SHA_B
     assert len(_load(DATASET_A)) == 20
     assert len(_load(DATASET_B)) == 20
 

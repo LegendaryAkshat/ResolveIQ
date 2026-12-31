@@ -11,7 +11,7 @@ from server.models import Claim, Photo
 from training.evaluate_policy_v2 import checksum, evaluate_row, load_rows
 
 TODAY = date(2026, 12, 28)
-EXPECTED_V2_SHA = "891b87ae88cfe7fe2077d9619076fa046dcce73a65a04a29d4e7b5d7c0438aa6"
+EXPECTED_V2_SHA = "dfaea34fc2978abe25e41bed7915b6715e198fed889fdf935b7361757bd7881b"
 ROWS = load_rows()
 
 

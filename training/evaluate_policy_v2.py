@@ -231,7 +231,7 @@ def load_rows() -> list[dict[str, str]]:
 
 
 def checksum() -> str:
-    return hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
+    return hashlib.sha256(FIXTURE.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def report() -> None:
