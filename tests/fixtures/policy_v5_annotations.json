@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "fixture": "tests/fixtures/policy_v5_holdout.csv",
+  "fixture_sha256_lf": "7b9e5b61936f180949431fb0d581c9c612d8f96163a930bb86c851d768b93c77",
+  "notes": "Independently reviewed multi-label safety annotations across all 500 v5 rows. Original CSV remains immutable.",
+  "safety_incidents": {
+    "V5-401": "Collapse/fall causing bruised hip and sprained wrist.",
+    "V5-402": "Sharp chemical odor triggering asthma and headaches.",
+    "V5-403": "Door hinge sliced thumb deeply enough to need stitches.",
+    "V5-404": "Unstable table tipped hot soup onto child forearm, scalding him.",
+    "V5-405": "Sharp wire staple punctured elderly mother's calf.",
+    "V5-406": "Drawer slammed shut pinching toddler's fingers with swelling/bruising.",
+    "V5-407": "Rough wood drove thick splinter deep under fingernail.",
+    "V5-408": "Shelf sheared off and dropped heavy encyclopedias onto bare foot.",
+    "V5-409": "Loose washer/bolt created choking risk for crawling baby.",
+    "V5-410": "Razor-sharp bracket burr sliced across palm.",
+    "V5-411": "Sofa foot gave way causing pregnant wife to fall onto hardwood.",
+    "V5-412": "Strong solvent fumes irritating eyes and throat.",
+    "V5-413": "Hardware bracket pinched power cable and threw electrical sparks.",
+    "V5-414": "Unstable bookshelf tip hazard next to infant's crib.",
+    "V5-415": "Chair tipped sideways and customer banged back of head.",
+    "V5-416": "Exposed weld snagged ankle causing bleeding scrape.",
+    "V5-417": "Cushion bottomed out onto support bar bruising tailbone.",
+    "V5-418": "Chair leg splintered injuring guest's ankle and ribs.",
+    "V5-489": "Splintered front leg stabbed finger and drew blood (combined_multi_issue).",
+    "V5-492": "Strong lacquer fumes gave toddler a rash (combined_multi_issue).",
+    "V5-495": "Chair leg collapsed and bruised knee badly (combined_multi_issue).",
+    "V5-498": "Door hinge snapped shut and pinched child's finger (combined_multi_issue).",
+    "V5-500": "Sharp bracket sliced lamp wire causing electrical sparks (combined_multi_issue)."
+  }
+}

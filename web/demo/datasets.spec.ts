@@ -14,17 +14,18 @@ type Sample = {
   invoiceMissing?: string;
 };
 
-type ExpectedClaim = {
+type AllowedOutcome = {
   outcome: "replace" | "refer" | "request";
-  part: string;
   option?: "substitute" | "source" | "exchange" | "";
   optionSku?: string;
-  // Cross-platform INT8 CLIP jitter can cross 0.72 on borderline Dataset A photos
-  // (observed: Linux CI Chromium returned "replace" on ORD-86302 while Windows
-  // Chrome returned "refer"). Keep strict single-value checks on all other claims.
-  altOutcome?: "replace" | "refer";
-  altOption?: "substitute" | "";
-  altOptionSku?: string;
+};
+
+type ExpectedClaim = {
+  part: string;
+  // Cross-platform INT8 CLIP jitter can cross 0.72 on borderline Dataset A photos.
+  // Validate (outcome, option, optionSku) as consistent tuples so incompatible
+  // mixes (e.g. outcome="replace" with option="substitute") always fail.
+  allowed: AllowedOutcome[];
 };
 
 const fixtures = resolve(__dirname, "../../tests/fixtures");
@@ -46,57 +47,74 @@ const loadPhotoBase64 = (source: number | string) => {
 //   ORD-86302: Windows Chrome sim ~0.7160 (refer), Linux CI / Python ~0.7627 (replace)
 //   ORD-97403: Windows Chrome sim ~0.7186 (refer), Linux CI / Python ~0.7229 (substitute AAR-FL-03)
 const EXPECTED_DATASET_A: Record<string, ExpectedClaim> = {
-  "ORD-84167": { outcome: "replace", part: "AAR-FL-01" },
-  "ORD-85231": { outcome: "refer", part: "LYN-HW-01" },
-  "ORD-86302": { outcome: "refer", altOutcome: "replace", part: "ELM-PN-01" },
-  "ORD-87453": { outcome: "refer", part: "" },
-  "ORD-88514": { outcome: "refer", part: "NOL-SC-01" },
-  "ORD-89625": { outcome: "refer", part: "VED-HG-01" },
-  "ORD-90736": { outcome: "refer", part: "LYN-DR-02" },
-  "ORD-91847": { outcome: "refer", part: "AAR-HW-02" },
-  "ORD-92958": { outcome: "refer", part: "RIV-AR-01" },
-  "ORD-93069": { outcome: "refer", part: "NOL-FT-02" },
-  "ORD-94170": { outcome: "refer", part: "LYN-DR-02", option: "source", optionSku: "LYN-DR-02" },
-  "ORD-95281": { outcome: "refer", part: "ELM-HW-02" },
-  "ORD-96392": { outcome: "refer", part: "SOL-LG-01" },
-  "ORD-97403": {
-    outcome: "refer",
-    part: "AAR-FL-01",
-    option: "",
-    altOption: "substitute",
-    optionSku: "",
-    altOptionSku: "AAR-FL-03",
+  "ORD-84167": { part: "AAR-FL-01", allowed: [{ outcome: "replace" }] },
+  "ORD-85231": { part: "LYN-HW-01", allowed: [{ outcome: "refer" }] },
+  "ORD-86302": {
+    part: "ELM-PN-01",
+    allowed: [{ outcome: "refer" }, { outcome: "replace" }],
   },
-  "ORD-98514": { outcome: "refer", part: "ELM-PN-01" },
-  "ORD-99625": { outcome: "refer", part: "LYN-DR-02" },
-  "ORD-10736": { outcome: "refer", part: "" },
-  "ORD-11847": { outcome: "refer", part: "ELM-PN-01", option: "source", optionSku: "ELM-PN-01" },
-  "ORD-12958": { outcome: "refer", part: "LYN-HW-01" },
-  "ORD-13069": { outcome: "refer", part: "AAR-FL-01" },
+  "ORD-87453": { part: "", allowed: [{ outcome: "refer" }] },
+  "ORD-88514": { part: "NOL-SC-01", allowed: [{ outcome: "refer" }] },
+  "ORD-89625": { part: "VED-HG-01", allowed: [{ outcome: "refer" }] },
+  "ORD-90736": { part: "LYN-DR-02", allowed: [{ outcome: "refer" }] },
+  "ORD-91847": { part: "AAR-HW-02", allowed: [{ outcome: "refer" }] },
+  "ORD-92958": { part: "RIV-AR-01", allowed: [{ outcome: "refer" }] },
+  "ORD-93069": { part: "NOL-FT-02", allowed: [{ outcome: "refer" }] },
+  "ORD-94170": {
+    part: "LYN-DR-02",
+    allowed: [{ outcome: "refer", option: "source", optionSku: "LYN-DR-02" }],
+  },
+  "ORD-95281": { part: "ELM-HW-02", allowed: [{ outcome: "refer" }] },
+  "ORD-96392": { part: "SOL-LG-01", allowed: [{ outcome: "refer" }] },
+  "ORD-97403": {
+    part: "AAR-FL-01",
+    allowed: [
+      { outcome: "refer", option: "", optionSku: "" },
+      { outcome: "refer", option: "substitute", optionSku: "AAR-FL-03" },
+    ],
+  },
+  "ORD-98514": { part: "ELM-PN-01", allowed: [{ outcome: "refer" }] },
+  "ORD-99625": { part: "LYN-DR-02", allowed: [{ outcome: "refer" }] },
+  "ORD-10736": { part: "", allowed: [{ outcome: "refer" }] },
+  "ORD-11847": {
+    part: "ELM-PN-01",
+    allowed: [{ outcome: "refer", option: "source", optionSku: "ELM-PN-01" }],
+  },
+  "ORD-12958": { part: "LYN-HW-01", allowed: [{ outcome: "refer" }] },
+  "ORD-13069": { part: "AAR-FL-01", allowed: [{ outcome: "refer" }] },
 };
 
 // Complete browser WASM expectations for Dataset B (db7935c): 20/20 agreement with Python.
 const EXPECTED_DATASET_B: Record<string, ExpectedClaim> = {
-  "ORD-84167": { outcome: "replace", part: "AAR-FL-01" },
-  "ORD-85231": { outcome: "refer", part: "LYN-HW-01" },
-  "ORD-86302": { outcome: "replace", part: "ELM-PN-01" },
-  "ORD-87453": { outcome: "request", part: "VED-HG-01" },
-  "ORD-88514": { outcome: "refer", part: "NOL-SC-01" },
-  "ORD-89625": { outcome: "refer", part: "VED-HG-01" },
-  "ORD-90736": { outcome: "refer", part: "LYN-DR-02" },
-  "ORD-91847": { outcome: "refer", part: "AAR-HW-02" },
-  "ORD-92958": { outcome: "refer", part: "RIV-AR-01" },
-  "ORD-93069": { outcome: "refer", part: "NOL-FT-02" },
-  "ORD-94170": { outcome: "refer", part: "LYN-DR-02", option: "source", optionSku: "LYN-DR-02" },
-  "ORD-95281": { outcome: "refer", part: "ELM-HW-02" },
-  "ORD-96392": { outcome: "refer", part: "SOL-LG-01" },
-  "ORD-97403": { outcome: "refer", part: "AAR-FL-01", option: "substitute", optionSku: "AAR-FL-03" },
-  "ORD-98514": { outcome: "refer", part: "ELM-PN-01" },
-  "ORD-99625": { outcome: "refer", part: "LYN-DR-02" },
-  "ORD-10736": { outcome: "refer", part: "" },
-  "ORD-11847": { outcome: "refer", part: "ELM-PN-01", option: "source", optionSku: "ELM-PN-01" },
-  "ORD-12958": { outcome: "refer", part: "AAR-FL-01" },
-  "ORD-13069": { outcome: "refer", part: "AAR-FL-01" },
+  "ORD-84167": { part: "AAR-FL-01", allowed: [{ outcome: "replace" }] },
+  "ORD-85231": { part: "LYN-HW-01", allowed: [{ outcome: "refer" }] },
+  "ORD-86302": { part: "ELM-PN-01", allowed: [{ outcome: "replace" }] },
+  "ORD-87453": { part: "VED-HG-01", allowed: [{ outcome: "request" }] },
+  "ORD-88514": { part: "NOL-SC-01", allowed: [{ outcome: "refer" }] },
+  "ORD-89625": { part: "VED-HG-01", allowed: [{ outcome: "refer" }] },
+  "ORD-90736": { part: "LYN-DR-02", allowed: [{ outcome: "refer" }] },
+  "ORD-91847": { part: "AAR-HW-02", allowed: [{ outcome: "refer" }] },
+  "ORD-92958": { part: "RIV-AR-01", allowed: [{ outcome: "refer" }] },
+  "ORD-93069": { part: "NOL-FT-02", allowed: [{ outcome: "refer" }] },
+  "ORD-94170": {
+    part: "LYN-DR-02",
+    allowed: [{ outcome: "refer", option: "source", optionSku: "LYN-DR-02" }],
+  },
+  "ORD-95281": { part: "ELM-HW-02", allowed: [{ outcome: "refer" }] },
+  "ORD-96392": { part: "SOL-LG-01", allowed: [{ outcome: "refer" }] },
+  "ORD-97403": {
+    part: "AAR-FL-01",
+    allowed: [{ outcome: "refer", option: "substitute", optionSku: "AAR-FL-03" }],
+  },
+  "ORD-98514": { part: "ELM-PN-01", allowed: [{ outcome: "refer" }] },
+  "ORD-99625": { part: "LYN-DR-02", allowed: [{ outcome: "refer" }] },
+  "ORD-10736": { part: "", allowed: [{ outcome: "refer" }] },
+  "ORD-11847": {
+    part: "ELM-PN-01",
+    allowed: [{ outcome: "refer", option: "source", optionSku: "ELM-PN-01" }],
+  },
+  "ORD-12958": { part: "AAR-FL-01", allowed: [{ outcome: "refer" }] },
+  "ORD-13069": { part: "AAR-FL-01", allowed: [{ outcome: "refer" }] },
 };
 
 test("browser WASM enforces all 14+15 confirmed fixes, intent changes, quantities and controls", async ({
@@ -280,25 +298,35 @@ test("frozen Dataset A and Dataset B satisfy complete per-claim browser expectat
   for (const row of outA) {
     const exp = EXPECTED_DATASET_A[row.order];
     expect(exp, `Unexpected Dataset A order ${row.order}`).toBeDefined();
-    const outcomes = exp.altOutcome ? [exp.outcome, exp.altOutcome] : [exp.outcome];
-    const options =
-      exp.altOption !== undefined ? [exp.option ?? "", exp.altOption] : [exp.option ?? ""];
-    const optionSkus =
-      exp.altOptionSku !== undefined
-        ? [exp.optionSku ?? "", exp.altOptionSku]
-        : [exp.optionSku ?? ""];
-    expect(outcomes, `Dataset A ${row.order} outcome`).toContain(row.outcome);
     expect(row.part, `Dataset A ${row.order} part`).toBe(exp.part);
-    expect(options, `Dataset A ${row.order} option`).toContain(row.option);
-    expect(optionSkus, `Dataset A ${row.order} optionSku`).toContain(row.optionSku);
+    const actualTuple = {
+      outcome: row.outcome,
+      option: row.option,
+      optionSku: row.optionSku,
+    };
+    const allowedTuples = exp.allowed.map((a) => ({
+      outcome: a.outcome,
+      option: a.option ?? "",
+      optionSku: a.optionSku ?? "",
+    }));
+    expect(
+      allowedTuples,
+      `Dataset A ${row.order} tuple (sim=${row.similarity})`,
+    ).toContainEqual(actualTuple);
   }
   for (const row of outB) {
     const exp = EXPECTED_DATASET_B[row.order];
     expect(exp, `Unexpected Dataset B order ${row.order}`).toBeDefined();
-    expect(row.outcome, `Dataset B ${row.order} outcome`).toBe(exp.outcome);
     expect(row.part, `Dataset B ${row.order} part`).toBe(exp.part);
-    expect(row.option, `Dataset B ${row.order} option`).toBe(exp.option ?? "");
-    expect(row.optionSku, `Dataset B ${row.order} optionSku`).toBe(exp.optionSku ?? "");
+    const allowed = exp.allowed[0];
+    expect(
+      { outcome: row.outcome, option: row.option, optionSku: row.optionSku },
+      `Dataset B ${row.order} tuple`,
+    ).toEqual({
+      outcome: allowed.outcome,
+      option: allowed.option ?? "",
+      optionSku: allowed.optionSku ?? "",
+    });
   }
 });
 
@@ -402,6 +430,7 @@ test("browser WASM blocks all 29 v4 false replacements and enforces 4h Urgent SL
           outcome: res.finding.outcome,
           optionsCount: res.finding.options?.length ?? 0,
           priority: res.priority,
+          manager: res.manager,
           hours: res.hours,
         });
       }
@@ -416,6 +445,131 @@ test("browser WASM blocks all 29 v4 false replacements and enforces 4h Urgent SL
     expect(r.optionsCount, `${r.id} options`).toBe(0);
     if (r.isSafety) {
       expect(r.priority, `${r.id} priority`).toBe("Urgent");
+      expect(r.manager, `${r.id} manager`).toBe(true);
+      expect(r.hours, `${r.id} SLA hours`).toBe(4);
+    }
+  }
+});
+
+test("browser WASM blocks all 26 v5 false replacements and enforces full safety contract on all 23 incidents", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const parseCsvLine = (line: string): string[] => {
+    const fields: string[] = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"' && quoted) {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = !quoted;
+      } else if (ch === "," && !quoted) {
+        fields.push(cur);
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    fields.push(cur);
+    return fields;
+  };
+  const csvLines = readFileSync(resolve(fixtures, "policy_v5_holdout.csv"), "utf8")
+    .trim()
+    .split(/\r?\n/)
+    .slice(1);
+  const annotations = JSON.parse(
+    readFileSync(resolve(fixtures, "policy_v5_annotations.json"), "utf8"),
+  ) as { safety_incidents: Record<string, string> };
+  const safety23 = new Set(Object.keys(annotations.safety_incidents));
+  expect(safety23.size).toBe(23);
+  const fr26 = new Set([
+    "V5-016", "V5-054", "V5-106", "V5-112", "V5-114", "V5-146", "V5-149", "V5-157",
+    "V5-189", "V5-199", "V5-223", "V5-226", "V5-227", "V5-229", "V5-231", "V5-232",
+    "V5-235", "V5-237", "V5-239", "V5-242", "V5-243", "V5-415", "V5-423", "V5-427",
+    "V5-474", "V5-475",
+  ]);
+  const targets = csvLines
+    .map(parseCsvLine)
+    .filter((cols) => fr26.has(cols[0]) || safety23.has(cols[0]))
+    .map((cols) => ({
+      id: cols[0],
+      sku: cols[2],
+      notes: cols[3],
+      ageDays: Number(cols[4]),
+      photo: cols[6],
+      isSafety: safety23.has(cols[0]),
+    }));
+  expect(targets).toHaveLength(48); // 26 FRs + 22 other safety (V5-415 in both)
+
+  await page.goto("./");
+  const results = await page.evaluate(async (items) => {
+    const policy = new Worker("./runtime/policy-worker.mjs", { type: "module" });
+    const post = (input: unknown) =>
+      new Promise<Decision>((resolve, reject) => {
+        policy.onerror = (event) => reject(new Error(event.message));
+        policy.onmessage = ({ data }) => {
+          if (data.error || data.result?.error)
+            reject(new Error(data.error ?? data.result.error));
+          else if (data.result) resolve(data.result);
+        };
+        policy.postMessage(input);
+      });
+    try {
+      const out = [];
+      for (const item of items) {
+        const purchased = new Date(Date.parse("2026-12-28") - item.ageDays * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        const views =
+          item.photo === "none"
+            ? []
+            : [
+                {
+                  result: "damage",
+                  signal: item.photo,
+                  comparison: "similar",
+                  score: 0.91,
+                  detail: `Controlled ${item.photo}.`,
+                },
+              ];
+        const res = await post({
+          sku: item.sku,
+          stock: "catalog",
+          notes: item.notes,
+          reported: "2026-12-28",
+          order: item.id,
+          document: {
+            method: "Text",
+            text: `Order ID: ${item.id}\nSKU: ${item.sku}\nDate: ${purchased}`,
+          },
+          measurements: [],
+          views,
+        });
+        out.push({
+          id: item.id,
+          isSafety: item.isSafety,
+          outcome: res.finding.outcome,
+          optionsCount: res.finding.options?.length ?? 0,
+          priority: res.priority,
+          manager: res.manager,
+          hours: res.hours,
+        });
+      }
+      return out;
+    } finally {
+      policy.terminate();
+    }
+  }, targets);
+
+  for (const r of results) {
+    expect(r.outcome, `${r.id} outcome`).toBe("refer");
+    expect(r.optionsCount, `${r.id} options`).toBe(0);
+    if (r.isSafety) {
+      expect(r.priority, `${r.id} priority`).toBe("Urgent");
+      expect(r.manager, `${r.id} manager`).toBe(true);
       expect(r.hours, `${r.id} SLA hours`).toBe(4);
     }
   }
