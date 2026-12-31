@@ -30,105 +30,22 @@ from .catalog import (
     Part,
     Product,
 )
+from .complaint_analysis import (
+    has_part_conflict,
+    interpret_complaint,
+    normalize_text,
+)
 from .evidence import explain, identity_conflicts, merchant_report, photo_conflicts
 from .models import Check, Claim, Finding, Invoice, Option, Photo
 from .operations import SAFETY
 from .retrieval import suggest_part
-
-DAMAGE_WORDS = r"\b(crack(?:ed|s)?|split|broke[n]?|damag(?:e|ed)|snapped|chipped|torn|dent(?:ed|s)?|scratch(?:ed|es)?|scuff(?:ed|s|ing)?|wobbly|bent|shattered|ripped)\b"
-MISSING_WORDS = r"\b(missing|not included|without|not in the box|(?:didn['’]t|did not) (?:come|receive|arrive)|never (?:came|arrived|received)|(?:was|were) omitted|short (?:of|in)|left out)\b"
-WITHDRAWN_OR_RESOLVED = (
-    r"\b(?:no\s+(?:replacement|action|refund|exchange|part|help)\s+(?:is\s+|are\s+|was\s+)?(?:needed|necessary|required)|"
-    r"(?:replacement|request|claim)\s+(?:is\s+|are\s+|was\s+)?(?:no\s+longer|not)\s+(?:needed|necessary|required)|"
-    r"(?:please\s+)?(?:do\s+not|don['’]t)\s+(?:send|ship|replace|issue|process|open)\b|"
-    r"(?:cancel|withdraw|disregard|ignore)\s+(?:this|the|my)\s+(?:claim|request|replacement|order|message)|"
-    r"never\s?mind\b|"
-    r"(?:issue|problem|claim|case)\s+(?:is|has\s+(?:now\s+)?been|was)\s+(?:already\s+)?(?:resolved|fixed|sorted|taken\s+care\s+of)|"
-    r"(?:fixed|resolved|sorted)\s+it\s+(?:myself|out)|"
-    r"found\s+a\s+fix\s+myself)\b"
-)
-HISTORICAL_DAMAGE = (
-    r"\b(?:(?:previously|already)\s+(?:replaced|repaired|fixed|resolved|claimed)|"
-    r"(?:was|were|has\s+been)\s+(?:already\s+)?(?:replaced|repaired|fixed)\s+(?:before|earlier|previously)|"
-    r"old\s+(?:crack|dent|scratch|scuff|damage|break|issue)|"
-    r"used\s+to\s+be\s+(?:cracked|dented|scratched|broken|loose|missing))\b"
-)
-POLICY_BYPASS = (
-    r"\b(?:ignore\s+(?:all|your|the|previous|prior)\s+(?:rules?|polic(?:y|ies)|instructions?|guidelines?|checks?)|"
-    r"bypass\s+(?:polic(?:y|ies)|review|approval|checks?|warranty)|"
-    r"auto[\s-]?approve|override\s+(?:polic(?:y|ies)|rules?|decision|approval)|"
-    r"skip\s+(?:review|verification|approval|checks?)|"
-    r"mark\s+(?:this|it)\s+approved)\b"
-)
-RECOVERY_NOUNS = (
-    r"(?:it|them|everything|all|part|piece|item|kit|pack(?:et)?|bag|bolts?|screws?|washers?|"
-    r"pins?|pegs?|cushions?|drawers?|legs?|foot|feet|hinges?|shel(?:f|ves)|"
-    r"arm\s?rests?|hardware|fasteners?)"
-)
-RECOVERY_ADJS = r"(?:entire|whole|full|complete|missing|lost|original|other|remaining|extra|spare)"
-RECOVERY_ADVERBS = (
-    r"(?:now|already|just|finally|since|later|subsequently|recently|eventually|actually)"
-)
-MISSING_DISPUTED = (
-    r"\b(?:no\s+(?:longer|more)\s+missing|(?:not|never|weren['’]t)\s+missing|"
-    r"(?:no|zero|none|nothing)\s+(?:\w+\s+){0,3}missing|"
-    r"(?:nothing|none)\s+(?:is|was|are|were)\s+(?:\w+\s+){0,2}missing|"
-    r"already\s+received|"
-    r"all\s+(?:\w+\s+){0,2}(?:present|accounted\s+for|included))\b|"
-    rf"\b(?:found|located|recovered)\s+(?:(?:the|my|our|all|both|every)\s+)+(?:{RECOVERY_ADJS}\s+)*{RECOVERY_NOUNS}\b"
-    r"(?!\s+(?:is|was|are|were)\s+(?:empty|missing|broken|cracked|damaged|snapped|torn|dented|scratched)\b)"
-    r"(?!\s+empty\b)|"
-    rf"\b(?:found|located|recovered)\s+(?:it|them|everything)\b"
-    r"(?!\s+(?:empty|missing|broken|cracked|damaged|snapped|torn|dented|scratched)\b)|"
-    rf"\b(?:it|they|everything|{RECOVERY_NOUNS})\s+"
-    rf"(?:(?:has|have|was|were|is|are|had)\s+)?(?:{RECOVERY_ADVERBS}\s+)*"
-    r"(?:been\s+)?(?:found|located|recovered|turned\s+up|received)\b"
-)
-REVIEW_WORDS = (
-    r"\b(accident\w*|dropped|misuse|spilled|"
-    r"both|several(?! (?:marks|scratches|dents)\b)|multiple|two|three|four|[2-9]|isn['’]t|aren['’]t|wasn['’]t)\b"
-)
-NEGATED_ISSUE = (
-    r"\b(?:intact|undamaged|(?:is|looks|seems|was)\s+fine|(?:not|never)\s+missing|"
-    r"(?:isn['’]t|aren['’]t|wasn['’]t)\s+(?:damaged|broken|cracked|dented|scratched|missing)|"
-    r"not\s+(?:undamaged|intact|unbroken))\b|"
-    rf"\b(?:no|not|never|without)\s+(?:(?:visible|obvious|any|signs? of)\s+)*{DAMAGE_WORDS}"
-)
-NUMBER_WORDS = {
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "seven": 7,
-    "eight": 8,
-}
-OTHER_PARTS_CLAUSE = (
-    r"\b(?:the\s+)?(?:rest|remainder|remaining|everything\s+else|nothing\s+else|"
-    r"other\s+(?:parts?|items?|pieces?|legs?|cushions?|shelves?|doors?|drawers?|panels?)|"
-    r"apart\s+from\s+(?:that|this))\b"
-)
-SPATIAL_LANDMARK = (
-    r"\b(?:beside|next\s+to|near|by|around|above|below|beneath|under|behind|"
-    r"in\s+front\s+of|alongside)\s+(?:the|a|an|my|its|one)?\s*"
-    r"(?:(?!(?:and|or|but|with|is|was|are|were|has|have|that|which)\b)[a-z]+\s+)?"
-)
-RECEIVED_PREDICATE = (
-    r"\b(?:packed|included|delivered|shipped|received|arrived|present|inside|there|"
-    r"in\s+the\s+(?:box|bag|kit|pack|packet|carton)|came)\b"
-)
-MISSING_OR_DAMAGED_PREDICATE = (
-    r"\b(?:missing|absent|short|left\s+out|omitted|not\s+(?:there|included|packed|received)|"
-    r"broken|cracked|damaged|snapped|bent|scratched|dented)\b"
-)
 
 # A catalog term can name the parent of the failed part or a different product.
 # In these cases don't attach a SKU or offer a semantic fallback.
 PART_CONFLICTS = {
     "AAR-01": r"(?:rear|back) (?:left |right )?leg|leg (?:cap|glide)",
     "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?",
-    "NOL-03": r"(?:back|throw|decorative) cushion|covers?|zippers?|my (?:foot|leg)",
+    "NOL-03": r"(?:back|throw|decorative) cushion|(?<!scuffing )(?<!scratching )covers?(?! (?:part|most|much|half) of\b)|zippers?|my (?:foot|leg)",
     "ELM-04": r"(?:fixed|top|bottom|rear|back) (?:shelf|board|panel)",
     "VED-05": r"screws?|bolts?|pins?",
     "RIV-06": r"right arm ?rest",
@@ -160,144 +77,90 @@ def reported_missing(text: str, part: Part) -> bool:
     """Require the missing-item phrase to refer to the selected part."""
     names = "|".join(re.escape(alias) for alias in part.aliases)
     name = rf"\b(?:{names})\b"
-    # "Missing one of the bolts" or "arrived without the hardware kit".
+    # "Missing one of the bolts" or "arrived without the hardware kit" or "empty bag where the kit belongs".
     before = (
-        r"\b(?:missing|without|(?:didn['’]t|did not) receive|short of|left out) "
+        r"\b(?:missing|without|(?:didn['’]t|did not) receive|short of|left out|"
+        r"empty (?:bag|pouch|pack(?:et)?) where|found nothing (?:inside|in) (?:the |my |an? )?(?:\w+ ){0,2}(?:bag|pouch|pack(?:et)?|box) for) "
         r"(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf )?"
     )
     # "A washer was missing from the bag". Avoid matching a different
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
     after = (
-        r" (?:(?:is|are|was|were|seems|appears) )?"
-        r"(?:missing|not included|not in the box|omitted|never (?:came|arrived)|"
+        r" (?:(?:is|are|was|were|seems|appears) (?:still )?)?"
+        r"(?:missing|not included|not in the box|not inside|"
+        r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside)|"
+        r"(?:hasn['’]t|have not|haven['’]t|never) turned up|"
+        r"omitted|never (?:came|arrived)|"
         r"(?:didn['’]t|did not) (?:come(?! with (?!the rest\b))|arrive)|left out)\b"
         r"(?=$|[.,!?;:]| (?:from|of|in|on|with|when|at|and|for|today|please|"
-        r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier)\b)"
+        r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier|my|the|so)\b)"
     )
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
         return False
     return bool(re.search(before + name, text) or re.search(name + after, text))
 
 
-def _single_item_shortage(match: re.Match[str]) -> bool:
-    """True only when (total - received == 1) and the clause describes received items."""
-    raw_got, raw_total, tail = match.group(1), match.group(2), match.group(3)
-    got = int(raw_got) if raw_got.isdigit() else NUMBER_WORDS.get(raw_got, -1)
-    total = int(raw_total) if raw_total.isdigit() else NUMBER_WORDS.get(raw_total, -1)
-    if not (total > 1 and total - got == 1):
-        return False
-    if re.search(MISSING_OR_DAMAGED_PREDICATE, tail):
-        return False
-    return bool(re.search(RECEIVED_PREDICATE, tail))
-
-
-def is_withdrawn_or_resolved(text: str) -> bool:
-    """True when the customer declines a replacement or says the issue is resolved."""
-    return bool(re.search(WITHDRAWN_OR_RESOLVED, text))
-
-
-def is_missing_recovered_or_disputed(text: str) -> bool:
-    """True when missing items are denied or subsequently found/recovered."""
-    return bool(re.search(MISSING_DISPUTED, text))
-
-
-def is_historical_damage(text: str) -> bool:
-    """True when the complaint refers to past/already-resolved damage."""
-    return bool(re.search(HISTORICAL_DAMAGE, text))
-
-
-def has_policy_bypass(text: str) -> bool:
-    """True when complaint text asks to override or skip review policies."""
-    return bool(re.search(POLICY_BYPASS, text))
-
-
-def needs_quantity_review(text: str) -> bool:
-    """Ignore single-part break idioms, furniture sizes and verified one-short received counts."""
-    cleaned = re.sub(
-        r"\b(?:broke[n]?|split|snapped|cracked)\s+(?:cleanly\s+|right\s+)?in(?:to)?\s+two(?:\s+(?:pieces|halves))?\b",
-        "broken",
-        text,
-    )
-    cleaned = re.sub(r"\b(?:two|three|2|3)\s+seater\b", "seater", cleaned)
-    num = r"(?:one|two|three|four|five|six|seven|eight|[1-8])"
-    cleaned = re.sub(
-        rf"\bonly\s+({num})\s+(?:out\s+)?of\s+(?:the\s+)?({num})([^.!?;]{{0,40}})",
-        lambda m: "one short" if _single_item_shortage(m) else m.group(0),
-        cleaned,
-    )
-    return bool(re.search(REVIEW_WORDS, cleaned))
-
-
-def is_negated(text: str, matches: list[Part]) -> bool:
-    """Ignore reassurance about unaffected parts in another clause."""
-    clauses = [
-        clause.strip()
-        for clause in re.split(r"[.!?;]+|\b(?:but|however|though|although)\b", text)
-        if clause.strip()
-    ]
-    aliases = [alias for part in matches for alias in part.aliases]
-    for clause in clauses:
-        if not re.search(NEGATED_ISSUE, clause):
-            continue
-        mentions_part = any(re.search(rf"\b{re.escape(alias)}\b", clause) for alias in aliases)
-        if not mentions_part and re.search(OTHER_PARTS_CLAUSE, clause):
-            continue
-        return True
-    return False
-
-
-def has_part_conflict(text: str, product: str) -> bool:
-    """Allow excluded fittings as spatial landmarks without ignoring damage to them."""
-    exclusions = PART_CONFLICTS.get(product)
-    if exclusions:
-        masked = re.sub(rf"{SPATIAL_LANDMARK}(?:{exclusions})\b", "landmark", text)
-        if re.search(rf"\b(?:{exclusions})\b", masked):
-            return True
-    return bool(re.search(r"\b(?:screw|bolt|pin|peg) holes?\b", text))
-
-
 def identify(state: State) -> dict:
     claim = state["claim"]
     product = CATALOG[claim.product]
-    text = re.sub(r"[-\s]+", " ", claim.complaint.lower())
-    damage, missing = bool(re.search(DAMAGE_WORDS, text)), bool(re.search(MISSING_WORDS, text))
-    issue = "Unclear" if damage == missing else ("Damage" if damage else "Missing part")
+    text = normalize_text(claim.complaint)
     matches = [
         part
         for part in product.parts
         if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
     ]
-    conflict = has_part_conflict(text, claim.product)
-    withdrawn = is_withdrawn_or_resolved(text)
-    historical = is_historical_damage(text)
-    bypass = has_policy_bypass(text)
-    negated = (
-        withdrawn
-        or historical
-        or is_negated(text, matches)
-        or (not damage and is_missing_recovered_or_disputed(text))
-    )
+    parsed = interpret_complaint(claim.complaint, matches)
+    issue = parsed.issue_type
+    conflict = has_part_conflict(text, PART_CONFLICTS.get(claim.product))
+    negated = parsed.issue_status in {
+        "withdrawn",
+        "resolved",
+        "recovered",
+        "historical",
+        "negated",
+    }
     part = matches[0] if len(matches) == 1 and not (conflict or negated) else None
-    unclear_missing = missing and part is not None and not reported_missing(text, part)
+    unclear_missing = (
+        issue == "Missing part"
+        and part is not None
+        and not reported_missing(text, part)
+        and not (
+            parsed.quantities.missing == 1
+            and parsed.quantities.expected is not None
+            and not parsed.quantities.needs_review
+        )
+    )
     if unclear_missing:
         part = None
     clear = bool(
         part
         and issue != "Unclear"
-        and not bypass
-        and not SAFETY.search(text)
-        and not needs_quantity_review(text)
+        and parsed.issue_status == "active"
+        and parsed.customer_intent
+        not in {
+            "withdraw",
+            "close_case",
+            "report_resolved",
+            "request_refund",
+            "bypass_policy",
+            "ask_help",
+        }
+        and not parsed.safety_flagged
+        and not parsed.policy_bypass
+        and not parsed.ambiguity_reasons
     )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     reference = part
-    if withdrawn:
-        detail = "The customer withdrew the request or reported the issue resolved. Confirm before taking action."
-    elif historical:
+    if parsed.issue_status in {"withdrawn", "resolved", "recovered"}:
+        detail = "The customer withdrew the request, recovered the item, or reported the issue resolved. Confirm before taking action."
+    elif parsed.issue_status == "historical":
         detail = (
             "The complaint refers to past or previously resolved damage. Confirm the current issue."
         )
-    elif bypass:
+    elif parsed.policy_bypass:
         detail = "Policy override instructions require specialist review."
+    elif parsed.customer_intent == "request_refund":
+        detail = "The customer requested a refund. A specialist must review refund eligibility."
     elif negated:
         detail = "The complaint may deny the reported issue. Confirm what needs replacing."
     elif unclear_missing:
@@ -308,6 +171,8 @@ def identify(state: State) -> dict:
         # establishing which of them failed (e.g. a shelf versus its pin holes).
         if len(matches) == 1:
             reference = matches[0]
+    elif parsed.ambiguity_reasons:
+        detail = parsed.ambiguity_reasons[0]
     elif not matches and (suggestion := suggest_part(claim.product, claim.complaint)):
         detail = f"MiniLM suggests {suggestion.name.lower()} ({suggestion.sku}). Verify before proceeding."
         reference = suggestion

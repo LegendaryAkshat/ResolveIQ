@@ -7,6 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from . import (
     catalog,
+    complaint_analysis,
     evidence,
     investigation,
     invoice,
@@ -47,7 +48,21 @@ def export_rules(directory: Path) -> None:
         "from records import (Check, Claim, EvidenceReport, EvidenceStep, Finding, Invoice, "
         "InvoiceItem, Option, Photo, suggest_part)",
         inspect.getsource(catalog),
+        "from dataclasses import dataclass",
         source(operations, "SAFETY TERMINAL customer_due triage"),
+        source(
+            complaint_analysis,
+            """
+            NUMBER_WORDS _NUM_TOKEN DAMAGE_RE MISSING_RE RECEIVED_PREDICATE_RE
+            MISSING_DAMAGED_PREDICATE_RE MULTI_WORDS_RE ACCIDENT_RE POLICY_BYPASS_RE
+            HISTORICAL_RE NEGATED_ISSUE_RE NEGATED_PART_VERB_RE OTHER_PARTS_RE
+            SPATIAL_LANDMARK_RE _PART_NOUNS _RECOVERY_ADJS _ADVERBS _NEG_PREFIX
+            _EMPTY_OR_BAD _COMMON_REPLACEMENTS QuantityInfo ComplaintInterpretation
+            normalize_text split_clauses parse_number _strip_non_quantity_numbers
+            analyze_quantities _clause_negated classify_customer_intent detect_recovery
+            check_negation_scope has_part_conflict interpret_complaint
+        """,
+        ),
         "from merchants import catalog",
         source(invoice, "_invoice_date _ocr_header parse_invoice extract_items"),
         source(
@@ -66,14 +81,8 @@ def export_rules(directory: Path) -> None:
         source(
             investigation,
             """
-            DAMAGE_WORDS MISSING_WORDS WITHDRAWN_OR_RESOLVED HISTORICAL_DAMAGE POLICY_BYPASS
-            RECOVERY_NOUNS RECOVERY_ADJS RECOVERY_ADVERBS MISSING_DISPUTED REVIEW_WORDS
-            NEGATED_ISSUE PART_CONFLICTS NUMBER_WORDS OTHER_PARTS_CLAUSE SPATIAL_LANDMARK
-            RECEIVED_PREDICATE MISSING_OR_DAMAGED_PREDICATE _single_item_shortage
-            is_withdrawn_or_resolved is_missing_recovered_or_disputed is_historical_damage
-            has_policy_bypass needs_quantity_review is_negated has_part_conflict
-            reported_missing identify validate_invoice check_coverage check_stock photo_check
-            photo_follow_up replacement_options reconcile plan review_merchant_product
+            PART_CONFLICTS reported_missing identify validate_invoice check_coverage check_stock
+            photo_check photo_follow_up replacement_options reconcile plan review_merchant_product
         """,
         ),
         f"invoice_ocr = SimpleNamespace(MAX_LINES={invoice_ocr.MAX_LINES})",
