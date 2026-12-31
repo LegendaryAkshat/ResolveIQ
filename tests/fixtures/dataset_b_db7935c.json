@@ -1,0 +1,187 @@
+[
+  {
+    "order": "ORD-84167",
+    "sku": "AAR-01",
+    "source": "products/split",
+    "photo": "split-leg",
+    "days": 7,
+    "title": "Does a cracked leg mean replacing the whole chair?",
+    "notes": "The front left leg arrived with a deep crack."
+  },
+  {
+    "order": "ORD-85231",
+    "sku": "LYN-02",
+    "source": "inspection/empty",
+    "photo": "empty-packet",
+    "days": 3,
+    "title": "The desk came with an empty hardware bag",
+    "notes": "The hardware kit is missing. I opened the box and found an empty bag."
+  },
+  {
+    "order": "ORD-86302",
+    "sku": "ELM-04",
+    "source": 136,
+    "photo": "shelf-panel",
+    "days": 12,
+    "title": "The middle shelf snapped in transit",
+    "notes": "The middle shelf panel arrived broken in two. Can you send just that shelf?"
+  },
+  {
+    "order": "ORD-87453",
+    "sku": "VED-05",
+    "source": 148,
+    "photo": "hinge-scratch",
+    "days": 8,
+    "title": "A scratched hinge with an undated invoice",
+    "notes": "There is a scratch along the door hinge right out of the box.",
+    "invoiceMissing": "date"
+  },
+  {
+    "order": "ORD-88514",
+    "sku": "NOL-03",
+    "source": 149,
+    "photo": "sofa-seats",
+    "days": 5,
+    "title": "One sofa cushion was left out",
+    "notes": "A seat cushion is missing from my sofa delivery. Can I get the missing cushion?"
+  },
+  {
+    "order": "ORD-89625",
+    "sku": "VED-05",
+    "source": 8,
+    "photo": "door-dent",
+    "days": 18,
+    "title": "A dent beside the sideboard hinge",
+    "notes": "The sideboard door arrived dented next to the hinge. The door still closes."
+  },
+  {
+    "order": "ORD-90736",
+    "sku": "LYN-02",
+    "source": "inspection/scratches",
+    "photo": "scratched-drawer",
+    "days": 2,
+    "title": "Scratches across a new drawer",
+    "notes": "The drawer front was scratched when I unwrapped the desk."
+  },
+  {
+    "order": "ORD-91847",
+    "sku": "AAR-01",
+    "source": "inspection/short",
+    "photo": "bolt-tray",
+    "days": 14,
+    "title": "One bolt short on the last day of coverage",
+    "notes": "One bolt is missing from the chair hardware kit. Only three of the four were packed."
+  },
+  {
+    "order": "ORD-92958",
+    "sku": "RIV-06",
+    "source": 172,
+    "photo": "lounge-chair",
+    "days": 4,
+    "title": "A loose armrest with no visible split",
+    "notes": "The left armrest feels loose. I cannot tell whether the wood is cracked."
+  },
+  {
+    "order": "ORD-93069",
+    "sku": "NOL-03",
+    "source": 49,
+    "photo": "sofa-foot",
+    "days": 6,
+    "title": "The sofa arrived with a broken foot",
+    "notes": "The sofa foot snapped at the base. The rest of the sofa looks fine."
+  },
+  {
+    "order": "ORD-94170",
+    "sku": "LYN-02",
+    "source": "inspection/drawer",
+    "photo": "drawer-corner",
+    "days": 9,
+    "title": "A broken drawer with no spare in stock",
+    "notes": "The drawer is broken at the front corner. Can I get a replacement?",
+    "stock": "empty"
+  },
+  {
+    "order": "ORD-95281",
+    "sku": "ELM-04",
+    "source": 217,
+    "photo": "bookcase",
+    "days": 15,
+    "title": "Shelf pins reported missing after two weeks",
+    "notes": "The shelf pin kit is missing. I only opened the bookcase carton today."
+  },
+  {
+    "order": "ORD-96392",
+    "sku": "SOL-07",
+    "source": 2,
+    "photo": "table-leg",
+    "days": 23,
+    "title": "The table leg snapped and someone was hurt",
+    "notes": "The table leg broke and my hand was cut when the table fell."
+  },
+  {
+    "order": "ORD-97403",
+    "sku": "AAR-01",
+    "source": "inspection/fracture",
+    "photo": "cracked-leg",
+    "days": 11,
+    "title": "Can a compatible leg replace the original?",
+    "notes": "The front leg is cracked under the seat. I can wait for a suitable spare.",
+    "stock": "service"
+  },
+  {
+    "order": "ORD-98514",
+    "sku": "ELM-04",
+    "source": 215,
+    "photo": "delivery-photo",
+    "days": 1,
+    "title": "Does the delivery photo show the bookshelf?",
+    "notes": "The shelf panel is broken. I attached the photo from the delivery message."
+  },
+  {
+    "order": "ORD-99625",
+    "sku": "LYN-02",
+    "source": "inspection/dent",
+    "photo": "drawer-dent",
+    "days": 27,
+    "title": "The drawer is dented but the order IDs differ",
+    "notes": "There is a dent in the drawer beside the handle. I attached my desk invoice.",
+    "invoiceOrder": "ORD-99652"
+  },
+  {
+    "order": "ORD-10736",
+    "sku": "SOL-07",
+    "source": 187,
+    "photo": "table-scratches",
+    "days": 366,
+    "title": "Surface scratches on a year-old table",
+    "notes": "I noticed scratches on the table top today. Is it still covered?"
+  },
+  {
+    "order": "ORD-11847",
+    "sku": "ELM-04",
+    "source": 190,
+    "photo": "broken-shelf",
+    "days": 19,
+    "title": "A broken shelf when only whole units are available",
+    "notes": "The shelf panel has snapped in the middle. I need a replacement soon.",
+    "stock": "unit"
+  },
+  {
+    "order": "ORD-12958",
+    "sku": "AAR-01",
+    "source": 102,
+    "photo": "scratched-legs",
+    "days": 10,
+    "title": "Both front chair legs arrived scratched",
+    "notes": "Both front legs arrived with deep scratches after delivery."
+  },
+  {
+    "order": "ORD-13069",
+    "sku": "AAR-01",
+    "source": "inspection/snapped",
+    "photo": "snapped-leg",
+    "days": 35,
+    "title": "The chair broke during a move",
+    "notes": "I accidentally dropped the chair while moving house and the front leg snapped off."
+  }
+]
