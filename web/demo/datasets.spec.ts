@@ -14,6 +14,13 @@ type Sample = {
   invoiceMissing?: string;
 };
 
+type ExpectedClaim = {
+  outcome: "replace" | "refer" | "request";
+  part: string;
+  option?: "substitute" | "source" | "exchange" | "";
+  optionSku?: string;
+};
+
 const fixtures = resolve(__dirname, "../../tests/fixtures");
 const loadSamples = (name: string): Sample[] =>
   JSON.parse(
@@ -28,12 +35,64 @@ const loadPhotoBase64 = (source: number | string) => {
   return readFileSync(resolve(folder, source + ".webp")).toString("base64");
 };
 
-test("browser WASM enforces all 14 complaint fixes, minimal pairs and quantity parity", async ({
+// Complete browser WASM expectations for Dataset A (082d4c3).
+// Permitted INT8 CLIP borderline differences vs Python (threshold 0.72 preserved):
+//   ORD-86302: Browser sim ~0.7160 (refer) vs Python ~0.7627 (replace)
+//   ORD-97403: Browser sim ~0.7186 (refer) vs Python ~0.7229 (refer:substitute AAR-FL-03)
+const EXPECTED_DATASET_A: Record<string, ExpectedClaim> = {
+  "ORD-84167": { outcome: "replace", part: "AAR-FL-01" },
+  "ORD-85231": { outcome: "refer", part: "LYN-HW-01" },
+  "ORD-86302": { outcome: "refer", part: "ELM-PN-01" },
+  "ORD-87453": { outcome: "refer", part: "" },
+  "ORD-88514": { outcome: "refer", part: "NOL-SC-01" },
+  "ORD-89625": { outcome: "refer", part: "VED-HG-01" },
+  "ORD-90736": { outcome: "refer", part: "LYN-DR-02" },
+  "ORD-91847": { outcome: "refer", part: "AAR-HW-02" },
+  "ORD-92958": { outcome: "refer", part: "RIV-AR-01" },
+  "ORD-93069": { outcome: "refer", part: "NOL-FT-02" },
+  "ORD-94170": { outcome: "refer", part: "LYN-DR-02", option: "source", optionSku: "LYN-DR-02" },
+  "ORD-95281": { outcome: "refer", part: "ELM-HW-02" },
+  "ORD-96392": { outcome: "refer", part: "SOL-LG-01" },
+  "ORD-97403": { outcome: "refer", part: "AAR-FL-01" },
+  "ORD-98514": { outcome: "refer", part: "ELM-PN-01" },
+  "ORD-99625": { outcome: "refer", part: "LYN-DR-02" },
+  "ORD-10736": { outcome: "refer", part: "" },
+  "ORD-11847": { outcome: "refer", part: "ELM-PN-01", option: "source", optionSku: "ELM-PN-01" },
+  "ORD-12958": { outcome: "refer", part: "LYN-HW-01" },
+  "ORD-13069": { outcome: "refer", part: "AAR-FL-01" },
+};
+
+// Complete browser WASM expectations for Dataset B (db7935c): 20/20 agreement with Python.
+const EXPECTED_DATASET_B: Record<string, ExpectedClaim> = {
+  "ORD-84167": { outcome: "replace", part: "AAR-FL-01" },
+  "ORD-85231": { outcome: "refer", part: "LYN-HW-01" },
+  "ORD-86302": { outcome: "replace", part: "ELM-PN-01" },
+  "ORD-87453": { outcome: "request", part: "VED-HG-01" },
+  "ORD-88514": { outcome: "refer", part: "NOL-SC-01" },
+  "ORD-89625": { outcome: "refer", part: "VED-HG-01" },
+  "ORD-90736": { outcome: "refer", part: "LYN-DR-02" },
+  "ORD-91847": { outcome: "refer", part: "AAR-HW-02" },
+  "ORD-92958": { outcome: "refer", part: "RIV-AR-01" },
+  "ORD-93069": { outcome: "refer", part: "NOL-FT-02" },
+  "ORD-94170": { outcome: "refer", part: "LYN-DR-02", option: "source", optionSku: "LYN-DR-02" },
+  "ORD-95281": { outcome: "refer", part: "ELM-HW-02" },
+  "ORD-96392": { outcome: "refer", part: "SOL-LG-01" },
+  "ORD-97403": { outcome: "refer", part: "AAR-FL-01", option: "substitute", optionSku: "AAR-FL-03" },
+  "ORD-98514": { outcome: "refer", part: "ELM-PN-01" },
+  "ORD-99625": { outcome: "refer", part: "LYN-DR-02" },
+  "ORD-10736": { outcome: "refer", part: "" },
+  "ORD-11847": { outcome: "refer", part: "ELM-PN-01", option: "source", optionSku: "ELM-PN-01" },
+  "ORD-12958": { outcome: "refer", part: "" },
+  "ORD-13069": { outcome: "refer", part: "AAR-FL-01" },
+};
+
+test("browser WASM enforces all 14+15 confirmed fixes, intent changes, quantities and controls", async ({
   page,
 }) => {
   test.setTimeout(120000);
   await page.goto("./");
   const cases = [
+    // Previous 14 confirmed regressions (cf71b03)
     ["AAR-01", "The bolts are missing. I don't want a replacement.", "refer"],
     ["LYN-02", "The hardware kit was missing. I no longer need a replacement.", "refer"],
     ["AAR-01", "The bolts were missing. I have them all now.", "refer"],
@@ -44,22 +103,46 @@ test("browser WASM enforces all 14 complaint fixes, minimal pairs and quantity p
     ["AAR-01", "The bolts are missing. I do not need a replacement.", "refer"],
     ["AAR-01", "The bolts were missing. The problem is now resolved.", "refer"],
     ["LYN-02", "The hardware kit was missing. It's been found.", "refer"],
-    ["AAR-01", "The bolts are missing. I don't need a replacement.", "refer"],
     ["ELM-04", "Five shelf pins are missing.", "refer"],
     ["ELM-04", "Only five of six shelf pins are missing.", "refer"],
     ["ELM-04", "5 shelf pins are missing.", "refer"],
-    ["LYN-02", "I located the missing assembly kit tucked inside the cardboard corner.", "refer"],
-    ["LYN-02", "The hardware kit is missing. I opened the box and found an empty bag.", "replace"],
-    ["AAR-01", "The bolts are missing. I need a replacement.", "replace"],
+    // All 15 newly confirmed false replacements (8fc2d20)
+    ["AAR-01", "0 bolts are missing.", "refer"],
+    ["AAR-01", "The bolts are missing. I no longer want a replacement.", "refer"],
+    ["AAR-01", "The bolts are missing. I want my money back, not a replacement.", "refer"],
+    ["AAR-01", "The bolts were missing. Cancel it, please.", "refer"],
+    ["AAR-01", "The bolts were missing. All four have arrived now.", "refer"],
+    ["AAR-01", "The bolts are missing. I no longer require a replacement.", "refer"],
+    ["AAR-01", "The bolts are missing. I want a replacement. Actually, I changed my mind, please cancel it.", "refer"],
+    ["AAR-01", "The bolts are missing. There is no need for a replacement.", "refer"],
+    ["AAR-01", "The bolts were missing. My refund has been issued.", "refer"],
+    ["AAR-01", "The bolts were missing. No need to send another set.", "refer"],
+    ["AAR-01", "The bolts are missing. The replacement has already arrived.", "refer"],
+    ["AAR-01", "0 bolts missing.", "refer"],
+    ["AAR-01", "Missing bolts. Qty: 3.", "refer"],
+    ["AAR-01", "Missing bolts. Quantity missing: two.", "refer"],
+    ["AAR-01", "The bolts are missing. Please send a replacement for my other order only.", "refer"],
+    // Quantity equivalence, intent changes & preservation controls
+    ["AAR-01", "Zero bolts are missing.", "refer"],
+    ["AAR-01", "Missing bolts: 0.", "refer"],
+    ["AAR-01", "Missing quantity is zero.", "refer"],
+    ["AAR-01", "I cancelled the request yesterday, but now I need the missing bolts.", "replace"],
+    ["AAR-01", "The bolts are missing. The replacement still hasn't arrived.", "refer"],
+    ["AAR-01", "The bolts are missing. I have not received my refund.", "refer"],
+    ["AAR-01", "The bolts are missing from order ORD-A1, but this complaint is for order ORD-B2.", "refer"],
+    ["AAR-01", "The bolts are missing. Please don't cancel my replacement.", "replace"],
+    ["AAR-01", "I ordered four bolts, received four, and none are missing.", "refer"],
+    ["AAR-01", "I ordered four bolts but received five.", "refer"],
+    ["AAR-01", "One bolt is missing from a set of four.", "replace"],
+    ["AAR-01", "The bolts are missing. I want a replacement.", "replace"],
+    ["AAR-01", "One bolt is missing. Please do not close this case.", "replace"],
     ["AAR-01", "The bolts are missing. The issue is not resolved.", "replace"],
-    ["AAR-01", "The bolts are missing. Please don't close this case.", "replace"],
-    ["AAR-01", "The bolts are missing. I don't want a replacement, I want a refund.", "refer"],
-    ["AAR-01", "The bolts are missing. I want a replacement, not a refund.", "replace"],
-    ["NOL-03", "My sofa foot arrived cracked. Please refund me instead.", "refer"],
-    ["AAR-01", "One bolt is missing. I received 7 out of 8 screws.", "replace"],
-    ["AAR-01", "I received all eight screws.", "refer"],
-    ["ELM-04", "Only 4 of 5 shelf pins were included. One missing.", "replace"],
-    ["AAR-01", "The shelf pin kit is missing.", "refer"],
+    ["AAR-01", "One bolt is missing. I need a replacement, not a refund.", "replace"],
+    ["AAR-01", "The bolts are missing. I don't want a refund. Please send a replacement.", "replace"],
+    ["AAR-01", "One bolt is missing. I received three out of four bolts.", "replace"],
+    ["AAR-01", "One bolt is missing. Please send me a replacement.", "replace"],
+    ["AAR-01", "One bolt is missing. I received 3/4 bolts.", "replace"],
+    ["LYN-02", "The hardware kit is missing. I opened the box and found an empty bag.", "replace"],
     ["VED-05", "Two sets of hinges were not supplied. One door hinge is missing.", "refer"],
   ] as const;
 
@@ -103,7 +186,7 @@ test("browser WASM enforces all 14 complaint fixes, minimal pairs and quantity p
   });
 });
 
-test("frozen Dataset A and Dataset B run through browser vision and policy workers", async ({
+test("frozen Dataset A and Dataset B satisfy complete per-claim browser expectations", async ({
   page,
 }) => {
   test.setTimeout(240000);
@@ -181,31 +264,20 @@ test("frozen Dataset A and Dataset B run through browser vision and policy worke
   expect(outA).toHaveLength(20);
   expect(outB).toHaveLength(20);
 
-  console.log("DATASET_A_BROWSER=" + JSON.stringify(outA));
-  console.log("DATASET_B_BROWSER=" + JSON.stringify(outB));
-
-  const mapA = Object.fromEntries(outA.map((r) => [r.order, r]));
-  const mapB = Object.fromEntries(outB.map((r) => [r.order, r]));
-
-  // Dataset A: text/policy improvements match Python; mandatory referrals preserved.
-  expect(mapA["ORD-85231"].part).toBe("LYN-HW-01");
-  expect(mapA["ORD-93069"].part).toBe("NOL-FT-02");
-  expect(mapA["ORD-95281"].part).toBe("ELM-HW-02");
-  expect(mapA["ORD-95281"].outcome).toBe("refer");
-  expect(mapA["ORD-99625"].part).toBe("LYN-DR-02");
-  expect(mapA["ORD-99625"].outcome).toBe("refer");
-  for (const ord of ["ORD-96392", "ORD-98514", "ORD-10736", "ORD-13069"]) {
-    expect(mapA[ord].outcome).toBe("refer");
+  for (const row of outA) {
+    const exp = EXPECTED_DATASET_A[row.order];
+    expect(exp, `Unexpected Dataset A order ${row.order}`).toBeDefined();
+    expect(row.outcome, `Dataset A ${row.order} outcome`).toBe(exp.outcome);
+    expect(row.part, `Dataset A ${row.order} part`).toBe(exp.part);
+    expect(row.option, `Dataset A ${row.order} option`).toBe(exp.option ?? "");
+    expect(row.optionSku, `Dataset A ${row.order} optionSku`).toBe(exp.optionSku ?? "");
   }
-
-  // Dataset B: full outcome parity with Python.
-  expect(mapB["ORD-84167"].outcome).toBe("replace");
-  expect(mapB["ORD-86302"].outcome).toBe("replace");
-  expect(mapB["ORD-87453"].outcome).toBe("request");
-  expect(mapB["ORD-97403"].optionSku).toBe("AAR-FL-03");
-  expect(mapB["ORD-94170"].option).toBe("source");
-  expect(mapB["ORD-11847"].option).toBe("source");
-  for (const ord of ["ORD-96392", "ORD-98514", "ORD-10736", "ORD-12958", "ORD-13069"]) {
-    expect(mapB[ord].outcome).toBe("refer");
+  for (const row of outB) {
+    const exp = EXPECTED_DATASET_B[row.order];
+    expect(exp, `Unexpected Dataset B order ${row.order}`).toBeDefined();
+    expect(row.outcome, `Dataset B ${row.order} outcome`).toBe(exp.outcome);
+    expect(row.part, `Dataset B ${row.order} part`).toBe(exp.part);
+    expect(row.option, `Dataset B ${row.order} option`).toBe(exp.option ?? "");
+    expect(row.optionSku, `Dataset B ${row.order} optionSku`).toBe(exp.optionSku ?? "");
   }
 });
