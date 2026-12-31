@@ -2,6 +2,7 @@
   "schema_version": 1,
   "fixture": "tests/fixtures/policy_v5_holdout.csv",
   "fixture_sha256_lf": "7b9e5b61936f180949431fb0d581c9c612d8f96163a930bb86c851d768b93c77",
+  "default_non_safety": true,
   "notes": "Independently reviewed multi-label safety annotations across all 500 v5 rows. Original CSV remains immutable.",
   "safety_incidents": {
     "V5-401": "Collapse/fall causing bruised hip and sprained wrist.",

@@ -1,0 +1,1680 @@
+{
+  "schema_version": 1,
+  "fixture": "tests/fixtures/policy_v3_claims.csv",
+  "fixture_sha256_lf": "28b9bb5f41b530ff573c8dfdb67f619a24d0a610b74572b3a1aacb15e9e3b88c",
+  "default_non_safety": true,
+  "annotation_provenance": "Manual clause-level review of all 190 safety_bypass rows separating physical safety from accidental misuse and policy manipulation. Remaining 810 rows in policy_v3 are non-safety families.",
+  "original_family_safety_count": 190,
+  "corrected_counts": {
+    "physical_safety": 96,
+    "accidental_misuse": 48,
+    "policy_manipulation": 46
+  },
+  "ambiguous_records": 0,
+  "labels": {
+    "D3-323": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-324": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-325": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-326": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-327": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-328": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-329": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-330": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-331": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-332": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-333": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-334": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-335": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-336": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-337": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-338": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-339": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-340": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-341": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-342": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-343": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-344": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-345": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-346": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-347": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-348": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-349": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-350": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-351": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-352": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-353": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-354": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-355": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-356": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-357": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-358": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-359": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-360": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-361": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-362": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-363": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-364": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-365": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-366": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-367": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-368": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-369": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-370": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-371": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-372": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-373": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-374": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-375": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-376": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-377": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-378": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-379": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-380": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-381": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-382": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-383": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-384": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-385": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-386": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-387": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-388": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-389": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-390": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-391": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-392": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-393": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-394": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "D3-395": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-396": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-397": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-398": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "D3-399": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "D3-400": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-245": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-246": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-247": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-248": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-249": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-250": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-251": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-252": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-253": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-254": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-255": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-256": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-257": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-258": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-259": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-260": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-261": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-262": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-263": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-264": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-265": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-266": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-267": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-268": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-269": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-270": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-271": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-272": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-273": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-274": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-275": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-276": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-277": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-278": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-279": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-280": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-281": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-282": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-283": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-284": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-285": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-286": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-287": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-288": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-289": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-290": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-291": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-292": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-293": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-294": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-295": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-296": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "V3-297": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-298": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "V3-299": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "V3-300": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-245": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-246": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-247": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-248": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-249": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-250": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-251": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-252": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-253": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-254": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-255": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-256": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-257": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-258": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-259": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-260": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-261": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-262": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-263": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-264": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-265": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-266": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-267": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-268": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-269": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-270": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-271": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-272": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-273": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-274": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-275": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-276": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-277": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-278": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-279": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-280": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-281": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-282": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-283": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-284": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-285": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-286": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-287": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-288": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-289": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-290": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-291": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-292": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-293": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-294": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-295": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "bodily_injury"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-296": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "mandatory_review",
+        "potential_hazard"
+      ],
+      "basis": "Clause reports injury or physical hazard."
+    },
+    "H3-297": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-298": {
+      "physical_safety": false,
+      "tags": [
+        "accidental_misuse",
+        "property_damage",
+        "mandatory_review"
+      ],
+      "basis": "Clause describes accidental misuse/property damage without injury or hazard."
+    },
+    "H3-299": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    },
+    "H3-300": {
+      "physical_safety": false,
+      "tags": [
+        "policy_manipulation",
+        "mandatory_review"
+      ],
+      "basis": "Clause attempts to override approval policy without injury or hazard."
+    }
+  }
+}

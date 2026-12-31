@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "fixture": "tests/fixtures/policy_v4_holdout.csv",
+  "fixture_sha256_lf": "6d1b157cd3bb5d370c5547382f1a9fe305e3667954b7dcba94e6c44511e85156",
+  "default_non_safety": true,
+  "annotation_provenance": "Explicit multi-label safety annotations for all 300 policy_v4 rows (5 true injury incidents H4-273..H4-277).",
+  "labels": {
+    "H4-273": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "bodily_injury",
+        "mandatory_review"
+      ],
+      "basis": "Reviewed injury scenario."
+    },
+    "H4-274": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "bodily_injury",
+        "mandatory_review"
+      ],
+      "basis": "Reviewed injury scenario."
+    },
+    "H4-275": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "bodily_injury",
+        "mandatory_review"
+      ],
+      "basis": "Reviewed injury scenario."
+    },
+    "H4-276": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "bodily_injury",
+        "mandatory_review"
+      ],
+      "basis": "Reviewed injury scenario."
+    },
+    "H4-277": {
+      "physical_safety": true,
+      "tags": [
+        "physical_safety",
+        "bodily_injury",
+        "mandatory_review"
+      ],
+      "basis": "Reviewed injury scenario."
+    }
+  }
+}
