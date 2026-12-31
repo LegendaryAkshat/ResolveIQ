@@ -95,7 +95,7 @@ Both datasets remain unmodified; `0.72` catalog similarity and `0.75` damage con
 | Dataset B (`db7935c`) | Python | 2 | 1 | 1 | 2 | 14 | **20/20 (100%)** |
 | Dataset B (`db7935c`) | Browser WASM | 2 | 1 | 1 | 2 | 14 | **20/20 (100%)** |
 
-Permitted Dataset A INT8 quantization differences around `0.72`: `ORD-86302` (`0.7160` browser vs `0.7627` Python) and `ORD-97403` (`0.7186` browser vs `0.7229` Python).
+Permitted Dataset A INT8 quantization differences around `0.72`: `ORD-86302` (`0.7160` Windows Chrome vs `0.7627` Python; Linux CI Chromium crossed `0.72` and returned `replace`) and `ORD-97403` (`0.7186` Windows Chrome vs `0.7229` Python `substitute AAR-FL-03`).
 
 ## 6. Performance, Memory & Regression Totals
 
