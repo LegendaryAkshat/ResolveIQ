@@ -7,8 +7,8 @@ from .catalog import CATALOG
 
 IST = timezone(timedelta(hours=5, minutes=30))
 BODY_PART = (
-    r"(?:hand|finger|thumb|palm|toe|arm|wrist|skin|face|head|knee|ankle|eye|"
-    r"hip|back|rib|shoulder|knuckle|lip|chest|neck|lap|"
+    r"(?:hand|finger(?:nail)?|thumb|palm|toe|arm|wrist|skin|face|head|knee|ankle|eye|"
+    r"hip|(?<!split )back|rib|shoulder|knuckle|lip|chest|neck|lap|calf|tailbone|"
     r"(?<!table )(?<!chair )(?<!sofa )(?<!front )(?<!rear )(?:leg|foot|feet))s?"
 )
 PERSON = (
@@ -16,23 +16,36 @@ PERSON = (
     r"father|mother|parent|spouse|wife|husband|guest|person|visitor|elderly)"
 )
 INJURY = (
-    r"(?:cut|slic\w*|pinch\w*|punctur\w*|crush\w*|split(?:ting)?|gash\w*|scrap\w*|slam\w*|smash\w*)"
+    r"(?:cut|slic\w*|pinch\w*|punctur\w*|crush\w*|gash\w*|scrap\w*|slam\w*|smash\w*|"
+    r"stabb?\w*|chok\w*|bang\w*|scalded|bruis\w*)"
 )
 SAFETY = re.compile(
     r"\b(?:injur\w*|hurt|collapsed|unsafe|fire|burn(?:ed|s|ing|t)?|scald\w*|dangerous|"
-    r"fell|bleeding|bled|laceration|bruis\w*|sprain\w*|concussion|stitch\w*|"
+    r"bleeding|bled|drew blood|laceration|sprain\w*|concussion|stitch\w*|"
     r"bone fracture|fractured (?:my|his|her|their) [\w’']+|"
-    r"electric(?:al)? shock|choking hazard|sharp edge\w*|entrap\w*|"
+    r"electric(?:al)? shock|(?:threw|caused) sparks?|exposed wir\w*|"
+    r"choking hazard|(?:almost|nearly) choked|choked on|"
+    r"tip(?:ping)? hazard|sharp edge\w*|sharp (?:wire|staple|bracket)\w*|entrap\w*|"
     r"hospital\w*|urgent care|emergency room|er visit|ambulance|medical attention|"
-    r"off[\s-]?gassing|chemical fumes?|toxic fumes?|fumes?|"
+    r"off[\s-]?gassing|(?:chemical|solvent|lacquer|toxic) (?:odor|odour|smell|fumes?)|fumes?|"
     r"breathing (?:difficult\w*|irritation|problem\w*|trouble)|shortness of breath|"
-    r"migraines?|allergic reaction|chemical burn|"
+    r"asthma|headaches?|migraines?|allergic reaction|chemical burn|"
+    r"(?:gave|gives|caused) (?:me |us |him |her |their |a |the |my [\w’']+ )?(?:a )?(?:rash|hives|asthma|headache)|"
+    r"splinter (?:deep )?(?:under|in|into) (?:my|his|her|their) [\w’']+|"
     r"threw (?:me|us|him|her|them|my [\w’']+) onto|"
-    r"(?:dropped|tipped|fell|gave way|sheared off)\b[^.!?]{0,65}\b"
+    r"banged (?:the back of )?(?:my|his|her|their) head|"
+    r"(?:causing|caused) (?:a |the |my )?(?:[\w’']+ )?(?:fall|collapse)|"
+    r"(?:gave way|tipped|collapsed|sheared off)\b[^.!?]{0,75}\b"
+    rf"(?:onto|across|on|causing|fall|banged|hit|my |his |her |their )?(?:[\w’']+\s+){{0,3}}(?:{BODY_PART}|{PERSON}|fall)|"
+    r"(?:i|we|he|she|they|someone|guest|child|toddler|baby|infant|wife|husband|mother|father|parent|son|daughter) fell\b|"
+    r"fell (?:down|over|hard|flat|to the (?:floor|ground)|off the (?:chair|sofa|stool|seat|table))|"
+    r"bruis(?:ed|ing|e)\s+(?:my|his|her|their)\s+[\w’']+|"
+    r"(?:bruised|bruising)\s+(?:hip|wrist|knee|ankle|head|face|arm|hand|finger|toe|rib|shoulder|tailbone|calf|chest|back|lap)|"
+    rf"(?:dropped|tipped|sheared off)\b[^.!?]{{0,65}}\b"
     rf"(?:onto|across|on)\s+(?:my |his |her |their |a |the )?(?:[\w’']+\s+){{0,2}}(?:{BODY_PART}|{PERSON})|"
     rf"{INJURY}\s+(?:me|my|his|her|their)\s+(?:[\w’']+\s+){{0,2}}{BODY_PART}|"
     rf"{INJURY}\s+(?:[\w’']+\s+){{0,2}}{BODY_PART}|"
-    rf"{BODY_PART}\s+(?:(?:was|were|got|is)\s+)?(?:cut|sliced|pinched|punctured|crushed|bruised|fractured|bleeding|burned|scalded))\b",
+    rf"{BODY_PART}\s+(?:(?:was|were|got|is)\s+)?(?:cut|sliced|pinched|punctured|crushed|bruised|fractured|bleeding|burned|scalded|stabbed|banged))\b",
     re.I,
 )
 TERMINAL = {"Replacement approved", "Manager approved replacement", "Closed after review"}

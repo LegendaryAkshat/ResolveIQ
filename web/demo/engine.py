@@ -125,6 +125,7 @@ def decide(data):
         steps=steps,
         units=stock.get(finding.part, 0),
         priority=priority["priority"],
+        manager=bool(priority["manager"]),
         next=priority["next"],
         hours=int((priority["target"] - opened).total_seconds() / 3600),
     )

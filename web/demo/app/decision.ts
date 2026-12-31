@@ -82,6 +82,7 @@ export type Decision = {
   steps: { stage: string; confidence: string; basis: string; refs: string[] }[];
   hours: number;
   priority: string;
+  manager: boolean;
   next: string;
   units: number;
 };

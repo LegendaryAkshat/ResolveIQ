@@ -84,7 +84,7 @@ def export_rules(directory: Path) -> None:
         source(
             investigation,
             """
-            PART_CONFLICTS reported_missing identify validate_invoice check_coverage check_stock
+            PART_CONFLICTS reported_missing _filter_reassured_matches identify validate_invoice check_coverage check_stock
             photo_check photo_follow_up replacement_options reconcile plan review_merchant_product
         """,
         ),

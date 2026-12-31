@@ -44,12 +44,12 @@ from .retrieval import suggest_part
 # In these cases don't attach a SKU or offer a semantic fallback.
 PART_CONFLICTS = {
     "AAR-01": r"(?:rear|back) (?:left |right )?leg|leg (?:cap|glide)",
-    "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?",
+    "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?|bottom panel",
     "NOL-03": r"(?:back|throw|decorative) cushion|(?<!scuffing )(?<!scratching )covers?(?! (?:part|most|much|half) of\b)|zippers?|my (?:foot|leg)",
     "ELM-04": r"(?:fixed|top|bottom|rear|back) (?:shelf|board|panel)",
     "VED-05": r"screws?|bolts?|pins?",
-    "RIV-06": r"right arm ?rest",
-    "SOL-07": r"chair|sofa|desk|my leg|caps?|glides?|feet|pads?|brackets?",
+    "RIV-06": r"right arm ?rest|backrest(?: cushion)?(?: seam)?",
+    "SOL-07": r"chair|sofa|desk|my leg|caps?|glides?|feet|pads?|brackets?|apron(?: rail)?",
 }
 
 
@@ -100,7 +100,32 @@ def reported_missing(text: str, part: Part) -> bool:
     )
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
         return False
+    # Labeled post-noun single quantities ("Qty: 1", "Count: 1", "Quantity missing: 1", "1 piece missing", "1 pc short").
+    if re.search(
+        r"(?:\b(?:qty|count|quantity(?: missing)?)\s*[:=]\s*(?:1|one)\b|\b(?:1|one) (?:pc|piece) (?:short|missing)\b)",
+        text,
+    ) and re.search(r"\b(?:missing|short|never showed up|didn['’]t make it|not included)\b", text):
+        return True
     return bool(re.search(before + name, text) or re.search(name + after, text))
+
+
+def _filter_reassured_matches(text: str, matches: list[Part]) -> list[Part]:
+    """Drop parts only named in a positive reassurance clause when another part is affected."""
+    if len(matches) <= 1:
+        return matches
+    reassured = re.compile(
+        r"\b(?:intact|undamaged|fine|spotless|in great shape|zero marks|no issues)\b"
+    )
+    clauses = re.split(r"[.!?;—]+|\b(?:but|however|though|although)\b", text)
+    active: list[Part] = []
+    for part in matches:
+        hit_clauses = [
+            c for c in clauses if any(re.search(rf"\b{re.escape(a)}\b", c) for a in part.aliases)
+        ]
+        if hit_clauses and all(reassured.search(c) for c in hit_clauses):
+            continue
+        active.append(part)
+    return active or matches
 
 
 def identify(state: State) -> dict:
@@ -113,6 +138,8 @@ def identify(state: State) -> dict:
         if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
     ]
     parsed = interpret_complaint(claim.complaint, matches)
+    if parsed.issue_type == "Damage":
+        matches = _filter_reassured_matches(text, matches)
     issue = parsed.issue_type
     conflict = has_part_conflict(text, PART_CONFLICTS.get(claim.product))
     negated = parsed.issue_status in {
