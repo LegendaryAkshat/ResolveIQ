@@ -16,9 +16,9 @@ PRODUCT_WORDS = {
     "table": {"SOL-07"},
 }
 DEFECTS = {
-    "break": r"\b(crack\w*|split|broke[n]?|snapped|shattered)\b",
-    "scratch": r"\b(scratch\w*|scuff\w*)\b",
-    "dent": r"\bdent\w*\b",
+    "break": r"\b(crack\w*|split|broke[n]?|brokn|snapped|shattered|fractur\w*)\b",
+    "scratch": r"\b(scratch\w*|scuff\w*|scrap\w*|gouge\w*)\b",
+    "dent": r"\b(dent\w*|indent\w*|crush\w*)\b",
 }
 
 

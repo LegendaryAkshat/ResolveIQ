@@ -34,6 +34,7 @@ PRODUCTS = (
                 "Front leg",
                 (
                     "front leg",
+                    "front legs",
                     "front left leg",
                     "front right leg",
                     "front chair leg",
@@ -122,7 +123,7 @@ PRODUCTS = (
             Part(
                 "NOL-FT-02",
                 "Sofa foot",
-                ("foot", "leg", "sofa foot"),
+                ("foot", "feet", "leg", "sofa foot", "sofa feet"),
                 440,
                 4,
                 "Step 2 · Use the pre-drilled base fitting.",
@@ -203,7 +204,7 @@ PRODUCTS = (
             Part(
                 "SOL-LG-01",
                 "Table leg",
-                ("table leg", "leg"),
+                ("table leg", "table legs", "leg", "legs"),
                 990,
                 5,
                 "Step 2 · All four legs are interchangeable.",

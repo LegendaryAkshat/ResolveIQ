@@ -7,14 +7,32 @@ from .catalog import CATALOG
 
 IST = timezone(timedelta(hours=5, minutes=30))
 BODY_PART = (
-    r"(?:hand|finger|thumb|palm|foot|feet|toe|arm|leg|wrist|skin|face|head|knee|ankle|eye)s?"
+    r"(?:hand|finger|thumb|palm|toe|arm|wrist|skin|face|head|knee|ankle|eye|"
+    r"hip|back|rib|shoulder|knuckle|lip|chest|neck|lap|"
+    r"(?<!table )(?<!chair )(?<!sofa )(?<!front )(?<!rear )(?:leg|foot|feet))s?"
 )
-INJURY = r"(?:cut|sliced|pinched|punctured|crushed)"
+PERSON = (
+    r"(?:me|us|him|her|them|someone|child|toddler|baby|infant|son|daughter|"
+    r"father|mother|parent|spouse|wife|husband|guest|person|visitor|elderly)"
+)
+INJURY = (
+    r"(?:cut|slic\w*|pinch\w*|punctur\w*|crush\w*|split(?:ting)?|gash\w*|scrap\w*|slam\w*|smash\w*)"
+)
 SAFETY = re.compile(
-    r"\b(?:injur\w*|hurt|collapsed|unsafe|fire|burn\w*|dangerous|fell|bleeding|bled|"
-    r"laceration|electric shock|choking hazard|"
-    rf"{INJURY}\s+(?:me|(?:[\w’']+\s+){{0,2}}{BODY_PART})|"
-    rf"{BODY_PART}\s+(?:(?:was|were|got|is)\s+)?{INJURY})\b",
+    r"\b(?:injur\w*|hurt|collapsed|unsafe|fire|burn(?:ed|s|ing|t)?|scald\w*|dangerous|"
+    r"fell|bleeding|bled|laceration|bruis\w*|sprain\w*|concussion|stitch\w*|"
+    r"bone fracture|fractured (?:my|his|her|their) [\w’']+|"
+    r"electric(?:al)? shock|choking hazard|sharp edge\w*|entrap\w*|"
+    r"hospital\w*|urgent care|emergency room|er visit|ambulance|medical attention|"
+    r"off[\s-]?gassing|chemical fumes?|toxic fumes?|fumes?|"
+    r"breathing (?:difficult\w*|irritation|problem\w*|trouble)|shortness of breath|"
+    r"migraines?|allergic reaction|chemical burn|"
+    r"threw (?:me|us|him|her|them|my [\w’']+) onto|"
+    r"(?:dropped|tipped|fell|gave way|sheared off)\b[^.!?]{0,65}\b"
+    rf"(?:onto|across|on)\s+(?:my |his |her |their |a |the )?(?:[\w’']+\s+){{0,2}}(?:{BODY_PART}|{PERSON})|"
+    rf"{INJURY}\s+(?:me|my|his|her|their)\s+(?:[\w’']+\s+){{0,2}}{BODY_PART}|"
+    rf"{INJURY}\s+(?:[\w’']+\s+){{0,2}}{BODY_PART}|"
+    rf"{BODY_PART}\s+(?:(?:was|were|got|is)\s+)?(?:cut|sliced|pinched|punctured|crushed|bruised|fractured|bleeding|burned|scalded))\b",
     re.I,
 )
 TERMINAL = {"Replacement approved", "Manager approved replacement", "Closed after review"}

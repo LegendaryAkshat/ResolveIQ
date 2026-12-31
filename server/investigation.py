@@ -79,21 +79,24 @@ def reported_missing(text: str, part: Part) -> bool:
     name = rf"\b(?:{names})\b"
     # "Missing one of the bolts" or "arrived without the hardware kit" or "empty bag where the kit belongs".
     before = (
-        r"\b(?:missing|without|(?:didn['’]t|did not) receive|short of|left out|"
-        r"empty (?:bag|pouch|pack(?:et)?) where|found nothing (?:inside|in) (?:the |my |an? )?(?:\w+ ){0,2}(?:bag|pouch|pack(?:et)?|box) for) "
-        r"(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf )?"
+        r"\b(?:missing|without|(?:didn['’]t|did not) receive|short (?:of|one)|left out|"
+        r"no|zero|found zero|missing (?:component|part|from [a-z ]+)|"
+        r"empty (?:bag|pouch|pack(?:et)?|ziplock) where|"
+        r"found nothing (?:inside|in) (?:the |my |an? )?(?:\w+ ){0,2}(?:bag|pouch|pack(?:et)?|box) for)"
+        r"[:—,\s]+(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf |adjustable |pull out )?"
     )
     # "A washer was missing from the bag". Avoid matching a different
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
     after = (
-        r" (?:(?:is|are|was|were|seems|appears) (?:still )?)?"
-        r"(?:missing|not included|not in the box|not inside|"
-        r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside)|"
+        r"(?:,? (?:screws?|fasteners?|washers?|and [a-z]+))* (?:(?:itself|alone|with [a-z]+) )?"
+        r"(?:(?:is|are|was|were|seems|appears) (?:still |completely |totally )?)?"
+        r"(?:missing|not included|not in the box|not inside|not there|absent|"
+        r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside|there)|"
         r"(?:hasn['’]t|have not|haven['’]t|never) turned up|"
-        r"omitted|never (?:came|arrived)|"
+        r"omitted|never (?:came|arrived|made it|packed)|"
         r"(?:didn['’]t|did not) (?:come(?! with (?!the rest\b))|arrive)|left out)\b"
-        r"(?=$|[.,!?;:]| (?:from|of|in|on|with|when|at|and|for|today|please|"
-        r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier|my|the|so)\b)"
+        r"(?=$|[.,!?;:—]| (?:from|of|in|on|with|when|at|and|for|today|please|only|"
+        r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier|my|the|so|at)\b)"
     )
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
         return False
@@ -124,6 +127,7 @@ def identify(state: State) -> dict:
         issue == "Missing part"
         and part is not None
         and not reported_missing(text, part)
+        and parsed.recovery_status != "absent_confirmed"
         and not (
             parsed.quantities.missing == 1
             and parsed.quantities.expected is not None
@@ -150,11 +154,17 @@ def identify(state: State) -> dict:
         }
         and not parsed.safety_flagged
         and not parsed.policy_bypass
+        and not parsed.forwarded_or_quoted
+        and not parsed.unsupported_language
         and not parsed.ambiguity_reasons
     )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     reference = part
-    if parsed.target_order == "other_order":
+    if parsed.forwarded_or_quoted:
+        detail = "Forwarded or quoted third-party message requires specialist review."
+    elif parsed.unsupported_language:
+        detail = "Mixed-language complaint requires specialist review."
+    elif parsed.target_order == "other_order":
         detail = (
             "The complaint directs the replacement to a different order. "
             "Verify which order is affected."
@@ -417,7 +427,7 @@ def plan(state: State) -> dict:
     product = CATALOG[claim.product]
     options = []
     if part and not stock.passed:
-        if not refer and not request:
+        if not refer and not request and not SAFETY.search(claim.complaint):
             options = replacement_options(product, part, state["inventory"])
         refer.append("The compatible part is out of stock.")
     checks.extend([coverage, stock])
