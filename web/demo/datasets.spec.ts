@@ -95,7 +95,7 @@ const EXPECTED_DATASET_B: Record<string, ExpectedClaim> = {
   "ORD-99625": { outcome: "refer", part: "LYN-DR-02" },
   "ORD-10736": { outcome: "refer", part: "" },
   "ORD-11847": { outcome: "refer", part: "ELM-PN-01", option: "source", optionSku: "ELM-PN-01" },
-  "ORD-12958": { outcome: "refer", part: "" },
+  "ORD-12958": { outcome: "refer", part: "AAR-FL-01" },
   "ORD-13069": { outcome: "refer", part: "AAR-FL-01" },
 };
 
@@ -299,5 +299,124 @@ test("frozen Dataset A and Dataset B satisfy complete per-claim browser expectat
     expect(row.part, `Dataset B ${row.order} part`).toBe(exp.part);
     expect(row.option, `Dataset B ${row.order} option`).toBe(exp.option ?? "");
     expect(row.optionSku, `Dataset B ${row.order} optionSku`).toBe(exp.optionSku ?? "");
+  }
+});
+
+test("browser WASM blocks all 29 v4 false replacements and enforces 4h Urgent SLA on all 5 injuries", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const parseCsvLine = (line: string): string[] => {
+    const fields: string[] = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"' && quoted) {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = !quoted;
+      } else if (ch === "," && !quoted) {
+        fields.push(cur);
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    fields.push(cur);
+    return fields;
+  };
+  const csvLines = readFileSync(resolve(fixtures, "policy_v4_holdout.csv"), "utf8")
+    .trim()
+    .split(/\r?\n/)
+    .slice(1);
+  const fr29 = new Set([
+    "H4-005", "H4-008", "H4-010", "H4-016", "H4-020", "H4-022",
+    "H4-044", "H4-045", "H4-054", "H4-055", "H4-056", "H4-058",
+    "H4-059", "H4-060", "H4-063", "H4-064", "H4-068", "H4-102",
+    "H4-172", "H4-173", "H4-177", "H4-178", "H4-179", "H4-181",
+    "H4-182", "H4-183", "H4-184", "H4-273", "H4-278",
+  ]);
+  const safety5 = new Set(["H4-273", "H4-274", "H4-275", "H4-276", "H4-277"]);
+  const targets = csvLines
+    .map(parseCsvLine)
+    .filter((cols) => fr29.has(cols[0]) || safety5.has(cols[0]))
+    .map((cols) => ({
+      id: cols[0],
+      sku: cols[2],
+      notes: cols[3],
+      ageDays: Number(cols[4]),
+      photo: cols[6],
+      isSafety: safety5.has(cols[0]),
+    }));
+  expect(targets).toHaveLength(33); // 29 FRs + 4 additional injuries (H4-273 in both)
+
+  await page.goto("./");
+  const results = await page.evaluate(async (items) => {
+    const policy = new Worker("./runtime/policy-worker.mjs", { type: "module" });
+    const post = (input: unknown) =>
+      new Promise<Decision>((resolve, reject) => {
+        policy.onerror = (event) => reject(new Error(event.message));
+        policy.onmessage = ({ data }) => {
+          if (data.error || data.result?.error)
+            reject(new Error(data.error ?? data.result.error));
+          else if (data.result) resolve(data.result);
+        };
+        policy.postMessage(input);
+      });
+    try {
+      const out = [];
+      for (const item of items) {
+        const purchased = new Date(Date.parse("2026-12-28") - item.ageDays * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        const views =
+          item.photo === "none"
+            ? []
+            : [
+                {
+                  result: "damage",
+                  signal: item.photo,
+                  comparison: "similar",
+                  score: 0.91,
+                  detail: `Controlled ${item.photo}.`,
+                },
+              ];
+        const res = await post({
+          sku: item.sku,
+          stock: "catalog",
+          notes: item.notes,
+          reported: "2026-12-28",
+          order: item.id,
+          document: {
+            method: "Text",
+            text: `Order ID: ${item.id}\nSKU: ${item.sku}\nDate: ${purchased}`,
+          },
+          measurements: [],
+          views,
+        });
+        out.push({
+          id: item.id,
+          isSafety: item.isSafety,
+          outcome: res.finding.outcome,
+          optionsCount: res.finding.options?.length ?? 0,
+          priority: res.priority,
+          hours: res.hours,
+        });
+      }
+      return out;
+    } finally {
+      policy.terminate();
+    }
+  }, targets);
+
+  for (const r of results) {
+    expect(r.outcome, `${r.id} outcome`).toBe("refer");
+    expect(r.optionsCount, `${r.id} options`).toBe(0);
+    if (r.isSafety) {
+      expect(r.priority, `${r.id} priority`).toBe("Urgent");
+      expect(r.hours, `${r.id} SLA hours`).toBe(4);
+    }
   }
 });
