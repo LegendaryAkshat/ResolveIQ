@@ -66,9 +66,12 @@ def export_rules(directory: Path) -> None:
         source(
             investigation,
             """
-            DAMAGE_WORDS MISSING_WORDS MISSING_DISPUTED REVIEW_WORDS NEGATED_ISSUE PART_CONFLICTS
-            NUMBER_WORDS OTHER_PARTS_CLAUSE SPATIAL_LANDMARK _single_item_shortage
-            needs_quantity_review is_negated has_part_conflict
+            DAMAGE_WORDS MISSING_WORDS WITHDRAWN_OR_RESOLVED HISTORICAL_DAMAGE POLICY_BYPASS
+            RECOVERY_NOUNS RECOVERY_ADJS RECOVERY_ADVERBS MISSING_DISPUTED REVIEW_WORDS
+            NEGATED_ISSUE PART_CONFLICTS NUMBER_WORDS OTHER_PARTS_CLAUSE SPATIAL_LANDMARK
+            RECEIVED_PREDICATE MISSING_OR_DAMAGED_PREDICATE _single_item_shortage
+            is_withdrawn_or_resolved is_missing_recovered_or_disputed is_historical_damage
+            has_policy_bypass needs_quantity_review is_negated has_part_conflict
             reported_missing identify validate_invoice check_coverage check_stock photo_check
             photo_follow_up replacement_options reconcile plan review_merchant_product
         """,
