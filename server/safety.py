@@ -54,7 +54,7 @@ _NON_HAZARD_MASKS = (
         r"\bpain in the neck\b|\bheart attack\b|\bjaw hit the floor\b|\btook a stab\b", re.I
     ),
     re.compile(r"\b(?:furniture |shipping )?shock mark\b", re.I),
-    re.compile(r"\bscorched scratch\b|\bnot heat damage\b", re.I),
+    re.compile(r"\bscorched (?:sanding )?(?:scratch|mark)\b|\bnot heat damage\b", re.I),
     re.compile(
         r"\bstitch(?:ing|ed)?\b(?!\s+(?:at|from|in)\s+(?:the\s+)?(?:er|hospital|clinic|urgent))",
         re.I,
@@ -95,17 +95,21 @@ HAZARD_RE = re.compile(
     # General injury, medical care, emergency & bodily harm
     r"injur\w*|hurt|collapsed|unsafe|fire|burn(?:ed|s|ing|t)?|scald\w*|dangerous|"
     r"bleeding|bled|drew blood|laceration|sprain\w*|concussion|stitches|"
-    r"hairline fracture|bone fracture|fractured (?:a |my|his|her|their) (?:toe|finger|wrist|arm|leg|rib|ankle|hip|bone)|"
+    r"(?:er|x[- ]ray|doctor) confirmed (?:a )?hairline fracture|hairline fracture (?:in|of|to) (?:my|his|her|their)|"
+    r"bone fracture|fractured (?:a |my|his|her|their) (?:collarbone|sternum|toe|finger|wrist|arm|leg|rib|ankle|hip|bone)|"
     r"tetanus(?: booster| shot)?|paramedics?|ambulance|urgent care|emergency room|er visit|"
     r"(?:sent|send|went|taken|writing from) (?:me |us |him |her |the )?(?:to |at |from )?(?:the )?(?:er|hospital|walk[- ]in clinic|clinic waiting room)|"
     r"medical attention|pharmacist\b[^.!?]{0,60}\ballergic|x[- ]ray confirmed|"
     # Cuts, punctures, splinters, sharp debris & shattered glass
-    r"sharp (?:edge\w*|wire|staple\w*|bracket\w*|metal (?:flake|lip|edge|burr)|burr|spring|blade)|"
+    r"sharp (?:edge\w*|wire|staple\w*|bracket\w*|metal (?:flake|lip|edge|burr|flap)|burr|spring|blade)|"
+    r"needle[- ]sharp|brad nails? pointing (?:straight )?out|"
     r"razor[- ]sharp|protrud(?:ing|ed) (?:staple|nail|screw)|exposed (?:weld|wire|spring|steel)|"
     r"bent nail tip|sticking (?:straight )?(?:up )?through (?:the )?(?:seam|fabric|cushion)|"
     r"wood shards?|shattered (?:a )?(?:framed )?glass|walk barefoot|barefoot|"
     r"splinter\w* (?:deep )?(?:under|in|into|my|his|her|their)|embedded fibers?|shards? stuck in|"
-    r"(?:splinters?\b[^.!?]{0,65}|one\b[^.!?]{0,20})\b(?:went (?:straight )?into|stuck in|embedded in|pierced) (?:my|his|her|their) [\w’']+|"
+    r"(?:splinters?\b[^.!?]{0,65}|one\b[^.!?]{0,20}|triangle\b[^.!?]{0,20})\b(?:went (?:straight )?into|stuck (?:straight )?into|stuck in|embedded in|pierced) (?:my|his|her|their) [\w’']+|"
+    r"stuck (?:straight )?into (?:my|his|her|their) (?:thumb|finger|hand|palm|foot|toe|skin|arm|leg)|"
+    r"gouged (?:my|his|her|their) (?:palm|hand|finger|thumb|arm|forearm|wrist|knee|shin|calf)|"
     # Chemical, respiratory, allergic & skin exposure
     r"off[\s-]?gassing|(?:chemical|solvent|lacquer|varnish|thinner|glue|ammonia|formaldehyde|toxic) "
     r"(?:odor|odour|smell|fumes?|vapou?rs?|dust)|fumes?|toxic odor|"
@@ -129,8 +133,22 @@ HAZARD_RE = re.compile(
     r"pregnant\b[^.!?]{0,70}\b(?:cracked|broke|gave way|almost|fell|belly)|"
     r"couldn['’]t rise on her own|knocked (?:him|her|me|us) (?:straight )?into (?:his|her|the) walker|"
     r"nearly tipped (?:my |our )?(?:grandmother|grandfather|mother|father|baby|toddler|child)|"
+    r"nearly pitching (?:her|him|me|us|them) headfirst|"
     r"nearly take (?:his|her|my|their) balance|"
-    r"crumpled underneath|step back half a second earlier|missed hitting the floor|"
+    r"swayed forward and nearly fell|"
+    r"drop straight through to the floor while holding (?:my|our) infant|"
+    r"pitching (?:me|us|him|her) (?:chest|face|head)[- ]?first|"
+    r"pitch forward (?:straight )?into (?:my|his|her|their) (?:ribcage|chest|head|face|knees?)|"
+    r"struck (?:my|his|her|their) (?:forehead|head|face|temple|eye|chest|knee|shin)|"
+    r"jerk backward and crack (?:my|his|her|their) (?:elbow|head|back|wrist)|"
+    r"split (?:my|his|her|their) (?:lower |upper )?lip|"
+    r"charred smell|pressed a lamp wire flat|"
+    r"dropped (?:the )?(?:board|shelf|panel|hardcovers|books) (?:right |just )?(?:where|behind) (?:our|my) (?:[\w’']+ )?(?:kid|child|baby|toddler|infant)|"
+    r"(?:slammed|fell|dropped|dumped|crashed|tipped|collapsed)\b[^.!?]{0,45}\b"
+    r"(?:beside|near|next to|past|behind|right by|onto) "
+    r"(?:my |our |the |a )?(?:[\w’'-]+ )?(?:baby|infant|toddler|child|kid|crib|bouncer|highchair|stroller|playpen)\b|"
+    r"near miss\b[^.!?]{0,30}\b(?:baby|infant|toddler|child|kid|person|elderly|guest|me|us)\b|"
+    r"crumb?l\w* underneath|crumpled underneath|step back half a second earlier|missed hitting the floor|"
     r"missing (?:our|my) kid['’]s|inches above him|an inch from (?:my|our) [\w’']+ arm|"
     # Direct physical impacts, falls & body-part harm
     r"(?:threw|tossed|dropped|dumped) (?:me|us|him|her|them|my [\w’'-]+(?: [\w’'-]+)?) (?:onto|backward|sideways|hard)|"
@@ -149,6 +167,7 @@ HAZARD_RE = re.compile(
     rf"(?:{INJURY_VERB})\s+(?:me|my|his|her|their|two)\s+(?:[\w’']+\s+){{0,3}}(?:{BODY_PART})|"
     rf"(?:{INJURY_VERB})\s+(?:[\w’']+\s+){{0,2}}(?:{BODY_PART})|"
     rf"(?:{BODY_PART})\s+(?:(?:was|were|got|is|are)\s+)?(?:cut|sliced|pinched|punctured|crushed|bruised|fractured|bleeding|burned|scalded|stabbed|banged|swollen|twisted|sprained|purple|scraped|raw)|"
+    r"(?:toes?|fingers?|thumbs?|wrists?|ankles?|arms?|ribs?|nose|collarbone|hands?|hips?|jaw|teeth|tooth|bones?|knees?|elbows?|shoulders?)\s+(?:(?:was|were|got|is|are|looks?)\s+)(?:broken|cracked|snapped|dislocated)|"
     rf"(?:gave way|tipped|collapsed|sheared off|buckled|swung straight|dropped straight|slid off|pitched sideways)\b[^.!?]{{0,80}}\b"
     rf"(?:onto|across|into|toward|on|causing|banged|hit)\s+(?:my |his |her |their |a |the )?(?:[\w’']+\s+){{0,3}}(?:{BODY_PART}|{PERSON}|fall)"
     r")\b",
@@ -178,6 +197,51 @@ def _split_safety_clauses(text: str) -> list[str]:
         flags=re.I,
     )
     return [p.strip(" ,") for p in parts if p.strip(" ,")]
+
+
+# General human/exposure/hazard context cues used only by the second-stage
+# semantic verifier so bare furniture damage ("my table leg snapped") does
+# not trigger a false 4-hour Urgent safety alert while subtle injuries do.
+EXPOSURE_CONTEXT_RE = re.compile(
+    r"\b(?:someone|anyone|guest|child|kid|toddler|baby|infant|son|daughter|grand\w+|"
+    r"wife|husband|mother|father|mom|dad|parent|elderly|pregnant|person|visitor|"
+    r"finger|thumb|hand|palm|toe|foot|ankle|wrist|head|face|forehead|lip|mouth|"
+    r"throat|chest|rib|knee|elbow|neck|shoulder|hip|skin|shin|heel|thigh|tailbone|lap|"
+    r"blood|bleed|bled|cut|bruis\w*|swoll\w*|swell\w*|burn\w*|scald\w*|rash|hive\w*|"
+    r"allerg\w*|breath\w*|cough\w*|wheez\w*|dizzy|nause\w*|vomit\w*|headache\w*|"
+    r"migraine\w*|fumes?|odor|odour|smell\w*|toxic|chemical|lacquer|varnish|smoke|"
+    r"spark\w*|electric\w*|shock\w*|melt\w*|soot|glass|shard\w*|splinter\w*|nails?|"
+    r"staples?|blades?|razor|wires?|cords?|plugs?|hot|boil\w*|soup|coffee|tea|"
+    r"tip\w*|toppl\w*|collaps\w*|fall\w*|fell|slid|dump\w*|pitch\w*|toss\w*|threw|"
+    r"near miss|unsafe|hazard\w*|danger\w*|er|hospital|clinic|doctor|x[- ]?ray|"
+    r"ambulance|paramedic\w*|tetanus|chok\w*|gag\w*|trap\w*|wedg\w*|pinch\w*|"
+    r"crush\w*|punctur\w*|pierc\w*|stab\w*|gouge\w*|lacerat\w*|sprain\w*|concuss\w*|"
+    r"stitch\w*|fractur\w*|raw|welt\w*|blister\w*|watery|sting\w*)\b",
+    re.I,
+)
+
+
+def non_negated_text(complaint: str) -> str:
+    """Return masked complaint text with explicitly negated safety segments removed.
+
+    Preserves every non-negated clause and any hazard appearing alongside a
+    negated remark in the same sentence ("no injury, though hot coffee...").
+    """
+    masked = _mask_non_hazards(complaint)
+    kept: list[str] = []
+    for clause in _split_safety_clauses(masked):
+        negated = bool(_NEGATED_SAFETY_RE.search(clause)) and not re.search(
+            r"\bonly reason\b|\bbarely (?:missed|escaped|caught)\b|\bhappened to step\b",
+            clause,
+            re.I,
+        )
+        if negated:
+            remainder = _NEGATED_SAFETY_RE.sub(" ", clause).strip(" ,")
+            if remainder:
+                kept.append(remainder)
+        else:
+            kept.append(clause)
+    return ". ".join(kept)
 
 
 def assess_safety(complaint: str) -> SafetyAssessment:

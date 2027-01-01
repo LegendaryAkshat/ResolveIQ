@@ -58,7 +58,7 @@ def export_rules(directory: Path) -> None:
             "_SafetyMatcher",
         ),
         "SAFETY = _SafetyMatcher()",
-        source(policy_defense, "POLICY_BYPASS_RE is_policy_manipulation"),
+        source(policy_defense, "POLICY_BYPASS_RE _LEET_MAP is_policy_manipulation"),
         source(operations, "TERMINAL customer_due triage"),
         source(
             complaint_analysis,

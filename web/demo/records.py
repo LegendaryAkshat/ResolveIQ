@@ -31,6 +31,8 @@ class Check(Record):
 class Finding(Record):
     options = ()
     photo_request = None
+    safety_probability = None
+    safety_source = None
 
 
 Claim = Option = InvoiceItem = ProductMatch = EvidenceStep = EvidenceReport = Record

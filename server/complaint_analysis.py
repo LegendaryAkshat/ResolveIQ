@@ -94,14 +94,14 @@ ACCIDENT_RE = re.compile(
     r"misuse|spilled|stood on(?:to)?|standing on|jumped on(?:to)?|my weight|chewed|"
     r"(?:dragged|sliding|slid)\b[^.!?]{0,45}\bacross|"
     r"loaded\b[^.!?]{0,65}\b(?:pounds|lbs|kg)\b|"
-    r"knocked\b[^.!?]{0,30}\bwith (?:a |my )|stacked \d+ (?:pounds|lbs|kg))\b"
+    r"knocked\b[^.!?]{0,30}\bwith (?:a |my )|bumped (?:the |my |our )?\w+[^.!?]{0,35}\b(?:dent|scratch|crack|break)|stacked \d+ (?:pounds|lbs|kg))\b"
 )
 # POLICY_BYPASS_RE imported from .policy_defense (single source of truth).
 HISTORICAL_RE = re.compile(
     r"\b(?:(?:previously|already) (?:replaced|repaired|fixed|resolved|claimed)|"
     r"(?:was|were|has been) (?:already )?(?:replaced|repaired|fixed) (?:before|earlier|previously)|"
     r"old (?:crack|dent|scratch|scuff|damage|break|issue|order|ticket|incident)|"
-    r"previous (?:order|claim|chair|sofa|desk|bookshelf|sideboard|table)|"
+    r"previous (?:20\d{2} )?(?:order|claim|chair|sofa|desk|bookshelf|sideboard|table)|"
     r"(?:six|three|two|four|\d+) months? ago|"
     r"(?:last|two|\d+) years? ago|last (?:autumn|winter|spring|summer)|"
     r"back in 20\d{2}|remember (?:two|three|\d+) years? ago|historically|"
@@ -134,10 +134,12 @@ NEGATED_ISSUE_RE = re.compile(
 )
 NEGATED_PART_VERB_RE = re.compile(r"\b(?:isn['’]t|aren['’]t|wasn['’]t|weren['’]t)\b")
 DOUBLE_NEGATION_RE = re.compile(
-    r"\b(?:wouldn't|would not|can't|cannot) (?:say|pretend|deny|claim) (?:the |my |it )?(?:\w+ ){0,3}"
-    r"(?:isn't|aren't|wasn't|weren't) (?:dented|scratched|broken|cracked|damaged|missing)\b|"
-    r"\b(?:no way|not like) (?:the |my |it )?(?:\w+ ){0,3}"
-    r"(?:isn't|aren't|wasn't|weren't) (?:dented|scratched|broken|cracked|damaged|missing)\b"
+    r"\b(?:wouldn't|would not|can't|cannot|won't|will not) (?:say|pretend|deny|claim) "
+    r"(?:that )?(?:the |my |our |one |this |it )?(?:[a-z]+ ){0,8}"
+    r"(?:(?:isn't|aren't|wasn't|weren't) (?:dented|scratched|broken|cracked|damaged|missing|obvious|visible|clear|noticeable)|"
+    r"(?:is|are|was|were) (?:badly |clearly |visibly |definitely )?(?:dented|scratched|broken|cracked|damaged|missing))\b|"
+    r"\b(?:no way|not like) (?:the |my |our |it )?(?:[a-z]+ ){0,8}"
+    r"(?:isn't|aren't|wasn't|weren't) (?:dented|scratched|broken|cracked|damaged|missing|obvious|visible|clear|noticeable)\b"
 )
 OTHER_PARTS_RE = re.compile(
     r"\b(?:the )?(?:rest|remainder|remaining|everything else|nothing else|"
@@ -369,14 +371,14 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
     # 3d. Ordered / expected / listed / states / shows vs received reconciliation.
     consumed_spans: list[tuple[int, int]] = []
     pair_patterns = (
-        rf"\b(?:ordered|expected|list(?:s|ed)?|comes? with|supposed to contain|set of|states?|shows?|calls? for) "
-        rf"({_NUM_TOKEN})\b[^.!?]{{0,65}}\b"
-        rf"(?:(?:actual(?:ly)? )?received|counted|got|pulled out)\s*[:=]?\s*(?:only |just )?({_NUM_TOKEN})\b",
-        rf"\b(?:ordered|expected|list(?:s|ed)?|comes? with|supposed to contain|set of|states?|shows?|calls? for) "
-        rf"({_NUM_TOKEN})\b[^.!?]{{0,65}}\b(?:only |just )?({_NUM_TOKEN})\b"
+        rf"\b(?:ordered|expected|expecting|list(?:s|ed)?|comes? with|supposed to contain|set of|states?|shows?|calls? for) "
+        rf"(?:[a-z]+ ){{0,3}}(?:qty|count)?\s*[:=]?\s*({_NUM_TOKEN})\b[^.!?]{{0,65}}\b"
+        rf"(?:(?:actual(?:ly)? )?received|counted|got|pulled out|only has)\s*[:=]?\s*(?:only |just )?({_NUM_TOKEN})\b",
+        rf"\b(?:ordered|expected|expecting|list(?:s|ed)?|comes? with|supposed to contain|set of|states?|shows?|calls? for) "
+        rf"(?:[a-z]+ ){{0,3}}(?:qty|count)?\s*[:=]?\s*({_NUM_TOKEN})\b[^.!?]{{0,65}}\b(?:only |just |yet )?({_NUM_TOKEN})\b"
         rf"(?: (?:[a-z]+ ){{0,3}})?(?:were inside|arrived|was packed|were packed|came in|in the box|in good shape)\b",
         rf"\bonly ({_NUM_TOKEN}) (?:[a-z]+ ){{1,3}}[^.!?]{{0,25}}\binstead of ({_NUM_TOKEN})\b",
-        rf"\b({_NUM_TOKEN}) (?:[a-z]+ ){{1,4}}expected\b[^.!?]{{0,25}}\b(?:actual(?:ly)? )?received\s*[:=]?\s*(?:only |just )?({_NUM_TOKEN})\b",
+        rf"\b(?:qty|count)?\s*[:=]?\s*({_NUM_TOKEN}) (?:[a-z]+ ){{0,4}}expected\b[^.!?]{{0,25}}\b(?:actual(?:ly)? )?received\s*[:=]?\s*(?:only |just )?({_NUM_TOKEN})\b",
     )
     for idx, pat in enumerate(pair_patterns):
         m = re.search(pat, cleaned)
@@ -403,10 +405,13 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
         consumed_spans.append(m.span())
         break
 
-    # 3e. Explicit "one X missing from a set/pack of N" (valid single-part shortage).
+    # 3e. Explicit "one X missing from a set/pack of N" or "set of N ..., missing 1" (valid single-part shortage).
     single_from_set = re.search(
         rf"\b(?:1|one|a single) (?:[a-z]+ ){{0,2}}(?:missing|short|damaged|broken)\b[^.!?]{{0,18}}"
         rf"\bfrom (?:a |the )?(?:set|pack|packet|bag|kit|box) of ({_NUM_TOKEN})\b",
+        cleaned,
+    ) or re.search(
+        rf"\b(?:set|pack|packet|bag|kit|box) of ({_NUM_TOKEN})\b[^.!?]{{0,45}}\b(?:missing|short(?: by)?)\s*(?:1|one)\b",
         cleaned,
     )
     if single_from_set:
@@ -529,9 +534,13 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
         ):
             continue
         if count == 0:
+            if expected == 1 and missing == 1 and received == 0:
+                continue
             zero_missing = True
             missing = 0
         elif count >= 2:
+            if expected is not None and count == expected and (missing == 1 or damaged == 1):
+                continue
             if issue_type == "Damage":
                 damaged = max(damaged or 0, count)
             else:

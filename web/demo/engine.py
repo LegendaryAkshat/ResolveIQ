@@ -94,7 +94,11 @@ def decide(data):
     # The parity suite supplies controlled views to isolate the routing rules.
     views.extend(Photo(**view) for view in data.get("views", []))
     photo = combine(views)
-    stock = lab_stock(claim.product, data["stock"])
+    stock = (
+        {str(k): int(v) for k, v in data["inventory"].items()}
+        if data.get("inventory") is not None
+        else lab_stock(claim.product, data["stock"])
+    )
     if claim.product not in CATALOG:
         if not any(match.sku == claim.product for match in bill.catalog_matches):
             return {"error": "Select a merchant product identified on the attached invoice."}
