@@ -39,6 +39,7 @@ from .evidence import explain, identity_conflicts, merchant_report, photo_confli
 from .models import Check, Claim, Finding, Invoice, Option, Photo
 from .operations import SAFETY
 from .retrieval import suggest_part
+from .semantic_classifier import predict_safety
 
 # A catalog term can name the parent of the failed part or a different product.
 # In these cases don't attach a SKU or offer a semantic fallback.
@@ -61,6 +62,8 @@ class State(TypedDict, total=False):
     today: date
     inventory: dict[str, int]
     local_only: bool
+    skip_semantic: bool
+    semantic_safety: dict | None
     invoice_conflicts: list[str]
     conflicts: list[str]
     visual: Check
@@ -138,9 +141,16 @@ def identify(state: State) -> dict:
         for part in product.parts
         if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
     ]
-    parsed = interpret_complaint(claim.complaint, matches)
-    if parsed.issue_type == "Damage":
-        matches = _filter_reassured_matches(text, matches)
+    pre_parsed = interpret_complaint(claim.complaint, matches)
+    if pre_parsed.issue_type == "Damage" and len(matches) > 1:
+        filtered = _filter_reassured_matches(text, matches)
+        if len(filtered) != len(matches):
+            matches = filtered
+            parsed = interpret_complaint(claim.complaint, matches)
+        else:
+            parsed = pre_parsed
+    else:
+        parsed = pre_parsed
     issue = parsed.issue_type
     conflict = has_part_conflict(text, PART_CONFLICTS.get(claim.product))
     negated = parsed.issue_status in {
@@ -427,7 +437,21 @@ def plan(state: State) -> dict:
     checks = [receipt, component]
     photo_request = None
     refer, request = list(state["conflicts"]), []
-    if SAFETY.search(claim.complaint):
+    det_safety = bool(SAFETY.search(claim.complaint))
+    sem = state.get("semantic_safety") or {}
+    sem_safety = bool(sem.get("flagged"))
+    safety_flagged = det_safety or sem_safety
+    safety_source = (
+        "hybrid"
+        if det_safety and sem_safety
+        else "rules"
+        if det_safety
+        else "minilm"
+        if sem_safety
+        else None
+    )
+    safety_probability = sem.get("probability")
+    if safety_flagged:
         refer.append("A safety concern requires priority human review.")
     if not component.passed:
         refer.append("A specialist needs to confirm the issue, part and quantity.")
@@ -455,7 +479,7 @@ def plan(state: State) -> dict:
     product = CATALOG[claim.product]
     options = []
     if part and not stock.passed:
-        if not refer and not request and not SAFETY.search(claim.complaint):
+        if not refer and not request and not safety_flagged:
             options = replacement_options(product, part, state["inventory"])
         refer.append("The compatible part is out of stock.")
     checks.extend([coverage, stock])
@@ -495,6 +519,8 @@ def plan(state: State) -> dict:
             reply=f"{intro} {message}",
             photo_request=photo_request,
             options=options,
+            safety_probability=safety_probability,
+            safety_source=safety_source,
         )
     }
 
@@ -641,9 +667,40 @@ def investigate(
     *,
     local_only: bool = False,
     record_times: bool = False,
+    skip_semantic: bool = False,
 ) -> Finding:
+    sem_payload: dict | None = None
+    if not skip_semantic:
+        sem_res = predict_safety(claim.complaint)
+        if sem_res.available:
+            sem_payload = {
+                "flagged": sem_res.flagged,
+                "probability": sem_res.probability,
+                "model_version": sem_res.model_version,
+            }
     if claim.product not in CATALOG:
-        return review_merchant_product(claim, invoice, today, photo)
+        finding = review_merchant_product(claim, invoice, today, photo)
+        det_safety = bool(SAFETY.search(claim.complaint))
+        sem_safety = bool(sem_payload and sem_payload.get("flagged"))
+        if det_safety or sem_safety:
+            source = "hybrid" if det_safety and sem_safety else "rules" if det_safety else "minilm"
+            return finding.model_copy(
+                update={
+                    "outcome": "refer",
+                    "options": [],
+                    "reasons": [
+                        "A safety concern requires priority human review.",
+                        *finding.reasons,
+                    ],
+                    "safety_source": source,
+                    "safety_probability": sem_payload.get("probability") if sem_payload else None,
+                }
+            )
+        return finding.model_copy(
+            update={
+                "safety_probability": sem_payload.get("probability") if sem_payload else None,
+            }
+        )
     # Graph inputs contain customer evidence. Only the separate synthetic trace runner exports runs.
     with tracing_context(enabled=False):
         result = workflow.invoke(
@@ -654,6 +711,8 @@ def investigate(
                 "today": today,
                 "inventory": inventory,
                 "local_only": local_only,
+                "skip_semantic": skip_semantic,
+                "semantic_safety": sem_payload,
             }
         )
     finding = result["finding"]

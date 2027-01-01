@@ -138,6 +138,8 @@ class Finding(BaseModel):
     photo_request: str | None = None
     options: list[Option] = Field(default_factory=list)
     report: EvidenceReport | None = None
+    safety_probability: float | None = None
+    safety_source: Literal["rules", "minilm", "hybrid"] | None = None
 
 
 class TestResult(BaseModel):

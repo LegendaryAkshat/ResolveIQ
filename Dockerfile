@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 li
 COPY pyproject.toml uv.lock ./
 RUN uv sync --no-dev --no-install-project --frozen --no-cache
 COPY server/ ./server/
+COPY models/ ./models/
 COPY tests/fixtures/catalog/products.json ./data/catalog/products.json
 COPY --from=frontend /web/out ./web/out
 COPY --from=frontend /web/public ./web/public

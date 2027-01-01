@@ -40,7 +40,7 @@ def triage(case: dict, now: datetime) -> dict:
     finding, status = case["finding"], case["status"]
     opened = datetime.fromisoformat(case["created"])
     contact = case.get("contact", {})
-    reported_safety = bool(SAFETY.search(case["complaint"]))
+    reported_safety = bool(SAFETY.search(case["complaint"])) or bool(finding.get("safety_source"))
     safety = reported_safety or bool(contact.get("safety"))
     hours = 4 if reported_safety else 24 if finding["issue"] == "Damage" else 48
     target = opened + timedelta(hours=hours)

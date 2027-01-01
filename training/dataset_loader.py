@@ -108,6 +108,22 @@ SCHEMAS: dict[str, DatasetSchema] = {
             "safety_label",
         ),
     ),
+    "policy_v7_holdout.csv": DatasetSchema(
+        "policy_v7_holdout.csv",
+        "id",
+        "complaint",
+        "expected_outcome",
+        safety_col="safety_label",
+        required_cols=(
+            "id",
+            "family",
+            "sku",
+            "complaint",
+            "age_days",
+            "expected_outcome",
+            "safety_label",
+        ),
+    ),
 }
 
 
@@ -126,13 +142,20 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", text.lower())).strip()
 
 
-def _load_annotations(annotation_file: str | None) -> dict:
+def _load_annotations(annotation_file: str | None, directory: Path) -> dict:
     if not annotation_file:
         return {}
-    path = FIXTURES / annotation_file
+    path = directory / annotation_file
     if not path.is_file():
-        return {}
-    return json.loads(path.read_text(encoding="utf-8"))
+        raise FileNotFoundError(
+            f"Required annotation file missing: {path}. Refusing to silently disable safety supervision."
+        )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema_version") != 1:
+        raise ValueError(
+            f"{annotation_file}: unsupported schema_version {data.get('schema_version')!r}"
+        )
+    return data
 
 
 def load_dataset(name: str, *, directory: Path = FIXTURES) -> list[ClaimExample]:
@@ -154,15 +177,35 @@ def load_dataset(name: str, *, directory: Path = FIXTURES) -> list[ClaimExample]
     if not raw_rows:
         raise ValueError(f"{name}: dataset is empty")
 
-    ann = _load_annotations(schema.annotation_file)
+    ann = _load_annotations(schema.annotation_file, directory)
+    if ann and "fixture_sha256_lf" in ann:
+        import hashlib
+
+        actual_sha = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        if actual_sha != ann["fixture_sha256_lf"]:
+            raise ValueError(
+                f"{name}: checksum mismatch vs {schema.annotation_file} "
+                f"(expected {ann['fixture_sha256_lf']}, got {actual_sha})"
+            )
+    valid_ids = {(row.get(schema.id_col) or "").strip() for row in raw_rows}
+    if len(valid_ids) != len(raw_rows):
+        raise ValueError(f"{name}: duplicate record IDs detected")
     safety_map: dict[str, bool] = {}
     tags_map: dict[str, tuple[str, ...]] = {}
     if "safety_incidents" in ann:
         for rid in ann["safety_incidents"]:
+            if rid not in valid_ids:
+                raise ValueError(f"{schema.annotation_file}: unknown id {rid!r}")
             safety_map[rid] = True
     if "labels" in ann:
         for rid, entry in ann["labels"].items():
-            safety_map[rid] = bool(entry["physical_safety"])
+            if rid not in valid_ids:
+                raise ValueError(f"{schema.annotation_file}: unknown id {rid!r}")
+            if not isinstance(entry.get("physical_safety"), bool):
+                raise ValueError(
+                    f"{schema.annotation_file}: physical_safety for {rid!r} must be a strict bool"
+                )
+            safety_map[rid] = entry["physical_safety"]
             tags_map[rid] = tuple(entry.get("tags", ()))
 
     examples: list[ClaimExample] = []
