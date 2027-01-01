@@ -5,6 +5,8 @@
 !server/**/*.py
 !server/assets/
 !server/assets/**
+!models/
+!models/safety_minilm.json
 !tests/fixtures/catalog/products.json
 !web/
 !web/package.json
