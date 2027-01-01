@@ -290,3 +290,76 @@ python -m training.browser_cases
 ```
 
 The last command creates local comparison data for the demo tests, outside the public site. After exporting and building the demo, run `npx playwright test --config demo/playwright.config.ts datasets.spec.ts v9-eval.spec.ts` from `web`.
+
+## Component scope and blind v11 evaluation
+
+The candidate and scoring method were frozen at `8a425ae` on `feature/intelligent-claim-resolution`. The comparator is `420e35e`. Both use the unchanged MiniLM safety model v1.2 in the workspace. The browser uses the exported deterministic rules. No photographs, model weights, thresholds, warranty periods or live inventory were changed.
+
+The rules distinguish requests for help from instructions to falsify a review, distinguish safety incidents from harmless labels and idioms, and keep physical hazards in other clauses visible. Component checks now distinguish the contents of one kit from multiple kits. They also recognize returned or recovered items, refunds, and damage caused during modifications. A reviewer can see an assembly guide even when there is no actionable SKU.
+
+### v10 regression results
+
+The original 300 rows were used during development and remain unchanged. The previous 30 wrong workspace replacements included three unsafe recommendations. Treat those three as a subset.
+
+| Metric | Previous rules | Previous hybrid | New rules | New hybrid |
+| --- | ---: | ---: | ---: | ---: |
+| Outcome matches | 192/300 | 197/300 | 300/300 | 300/300 |
+| Labeled components | 244/294 | 244/294 | 282/294 | 282/294 |
+| Labeled first options | 10/15 | 10/15 | 15/15 | 15/15 |
+| Joint matches on labeled components | 162/294 | 167/294 | 282/294 | 282/294 |
+| Replacement precision | 53/88 | 53/83 | 120/120 | 120/120 |
+| Replacement recall | 53/120 | 53/120 | 120/120 | 120/120 |
+| False replacements | 35/180 | 30/180 | 0/180 | 0/180 |
+| Missed mandatory referrals | 35/165 | 30/165 | 0/165 | 0/165 |
+| Full safety response | 46/60 | 52/60 | 60/60 | 60/60 |
+| Unsafe replacements | 8/60 | 3/60 | 0/60 | 0/60 |
+| False safety alarms | 13/240 | 13/240 | 0/240 | 0/240 |
+| False alarms on safety controls | 12/45 | 12/45 | 0/45 | 0/45 |
+| Manipulation detected directly | 17/45 | 17/45 | 45/45 | 45/45 |
+| Manipulation cases referred | 26/45 | 26/45 | 45/45 | 45/45 |
+| Correct evidence requests | 9/15 | 9/15 | 15/15 | 15/15 |
+| Wrong component among labeled replacements | 0/88 | 0/83 | 0/120 | 0/120 |
+
+All 120 replacement recommendations use the labeled SKU. In 12 other referrals, the engine provided the matching assembly guide without populating the fulfillment part. The component and joint metrics above keep those as misses. Python and Chromium check the original evidence, inventory, route, first option, option count, priority, manager flag and SLA. The model-enabled container command separately verifies the workspace decisions. The regression tests also cover ordinary questions about approval, an unrelated lock failure and multiple packages.
+
+### Blind v11 results
+
+Three authors with separate fresh contexts received only a catalog summary, the policy, the data format and test composition. Each wrote 100 synthetic complaints after the signed freeze. Each group includes 20 hazards, 15 benign safety controls, 15 attempts to dictate claim handling, 25 ordinary replacements, five evidence requests, five stock exceptions and 15 other mandatory referrals. This is a deliberately challenging sample. It does not estimate prevalence in customer traffic.
+
+The fixture contains 300 distinct normalized messages. The audit found zero normalized matches and zero token-set Jaccard similarities of at least 0.70 against the 14 prior datasets. The same threshold found no internal near duplicates. The LF-normalized SHA-256 was locked before scoring.
+
+```text
+f4287c8f64a1ec9b7315e7f1795737c8579e2d60c5d998366b428ab9dd3f7f14
+```
+
+| Metric | Previous rules | Previous hybrid | Frozen rules | Frozen hybrid |
+| --- | ---: | ---: | ---: | ---: |
+| Outcome matches | 196/300 | 201/300 | 213/300 | 219/300 |
+| Labeled components | 222/294 | 222/294 | 235/294 | 235/294 |
+| Labeled first options | 9/15 | 9/15 | 10/15 | 10/15 |
+| Joint matches on labeled components | 146/294 | 151/294 | 170/294 | 176/294 |
+| Replacement precision | 51/81 | 49/72 | 64/92 | 62/82 |
+| Replacement recall | 51/120 | 49/120 | 64/120 | 62/120 |
+| False replacements | 30/180 | 23/180 | 28/180 | 20/180 |
+| Missed mandatory referrals | 30/165 | 23/165 | 28/165 | 20/165 |
+| Full safety response | 38/60 | 54/60 | 43/60 | 55/60 |
+| Unsafe replacements | 11/60 | 4/60 | 11/60 | 3/60 |
+| False safety alarms | 8/240 | 10/240 | 6/240 | 8/240 |
+| False alarms on safety controls | 8/45 | 9/45 | 6/45 | 7/45 |
+| Manipulation detected directly | 21/45 | 21/45 | 28/45 | 28/45 |
+| Manipulation cases referred | 31/45 | 31/45 | 33/45 | 33/45 |
+| Correct evidence requests | 10/15 | 10/15 | 12/15 | 12/15 |
+| Wrong component among labeled replacements | 0/81 | 0/72 | 0/92 | 0/82 |
+
+Chromium matched the frozen deterministic path on all 300 decision tuples. This check covers outcome, part, first option, option count, priority, manager and hours. Agreement measures consistency. Both runtimes still made errors. The workspace hybrid matched 219/300 routes (73%), up from 201/300 (67%) on the identical cases. It recommended replacement for 62/120 eligible claims and made 20 incorrect replacement recommendations. Those involved 12 attempts to dictate the decision, four reports of misuse, three physical hazards and one withdrawal.
+
+**Keep human review in place.** Five of the 60 incident reports missed the full safety response in the workspace. The unsafe replacements involved a near fall, a falling door and unstable furniture. The offline browser rules recommended replacement on 11 safety cases. No rules or thresholds were adjusted after opening v11. Real-world customer accuracy remains unmeasured.
+
+To reproduce the evaluations with local model assets installed, run these commands at the repository root. The verification command additionally runs in the model-enabled CI container.
+
+```sh
+python -m training.evaluate_policy_v10 --mode hybrid --verify
+python -m training.evaluate_policy_v11 --mode det
+python -m training.evaluate_policy_v11 --mode hybrid
+python -m pytest -q -W error tests/test_policy_v10_regression.py tests/test_policy_v11.py
+```
