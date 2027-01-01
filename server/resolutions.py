@@ -7,6 +7,7 @@ from .catalog import CATALOG
 from .database import Connection, begin_write
 from .investigation import investigate
 from .models import Claim, Option, Photo, PlanAction
+from .safety_service import has_case_safety
 from .store import Conflict
 
 
@@ -23,6 +24,8 @@ def check_action(record: dict, action: PlanAction) -> None:
     pending = status == "Manager review"
     if action.action == "propose" and record.get("contact", {}).get("pending"):
         raise Conflict("Review the new customer message before proposing a replacement.")
+    if action.action in {"propose", "source", "approve"} and has_case_safety(record):
+        raise Conflict("A safety concern blocks replacement plans, sourcing and approval.")
     planning = status == "Escalated" and bool(prior.get("options"))
     if action.action == "refresh":
         # Older stock referrals predate the options field. Never reopen a

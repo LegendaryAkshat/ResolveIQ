@@ -41,7 +41,11 @@ def triage(case: dict, now: datetime) -> dict:
     opened = datetime.fromisoformat(case["created"])
     contact = case.get("contact", {})
     reported_safety = bool(SAFETY.search(case["complaint"])) or bool(finding.get("safety_source"))
-    safety = reported_safety or bool(contact.get("safety"))
+    followup_safety_at = contact.get("safety_reported_at")
+    safety_history = bool(contact.get("safety_history"))
+    safety = (
+        reported_safety or bool(contact.get("safety")) or bool(followup_safety_at) or safety_history
+    )
     hours = 4 if reported_safety else 24 if finding["issue"] == "Damage" else 48
     target = opened + timedelta(hours=hours)
     finished = next(
@@ -110,6 +114,10 @@ def triage(case: dict, now: datetime) -> dict:
         response_by = datetime.fromisoformat(contact["pending"]) + timedelta(hours=4)
         if response_by < due:
             due, reason = response_by, "Customer reply"
+    if followup_safety_at:
+        safety_due = datetime.fromisoformat(followup_safety_at) + timedelta(hours=4)
+        if safety_due < due:
+            due = safety_due
     if safety:
         action = "Prioritize specialist review of the reported safety concern."
         reason = "Safety concern"

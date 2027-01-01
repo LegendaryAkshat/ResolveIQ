@@ -7,7 +7,8 @@ from . import store
 from .catalog import CATALOG
 from .database import Connection, begin_write
 from .models import Acknowledge, CancelReminder, ComposeRequest, ContactMessage, Reminder
-from .operations import IST, SAFETY, customer_due
+from .operations import IST, customer_due
+from .safety_service import assess_text_safety, has_case_safety
 
 ContactAction = ContactMessage | Reminder | CancelReminder | Acknowledge
 FINISHED = {"Approved", "Closed"}
@@ -60,7 +61,7 @@ def supply_message(case: dict, now: datetime) -> str:
 def response_to_customer(case: dict, now: datetime) -> tuple[str, str] | None:
     """Classify the latest message without quoting customer text or internal notes."""
     contact = case.get("contact", {})
-    if contact.get("safety"):
+    if contact.get("safety") or contact.get("safety_history"):
         return "Safety review", "We’ll ask a manager to review the safety concern you raised."
     last = next((e for e in reversed(case["events"]) if e.get("channel")), None)
     if not last or last["title"] != "Customer replied":
@@ -148,8 +149,7 @@ def compose(case: dict, request: ComposeRequest, stock: dict[str, int], now: dat
     if request.purpose == "Follow-up" and case["status"] in FINISHED:
         raise store.Conflict("This case is resolved. Prepare a final update instead.")
     reason, message = update_text(case, stock, now)
-    contact = case.get("contact", {})
-    safety = SAFETY.search(case["complaint"]) or contact.get("safety")
+    safety = has_case_safety(case)
     if safety or case["finding"]["issue"] == "Damage":
         message += " Please avoid using the item until the issue is resolved."
     name = case["customer"].split()[0]
@@ -208,7 +208,12 @@ def record(
             raise PermissionError("A manager must review this safety concern.")
         title, detail = "Customer reply reviewed", action.note
         contact.pop("pending")
-        contact.pop("safety", None)
+        if contact.pop("safety", None):
+            contact["safety_acknowledged_at"] = now.isoformat()
+            if username := store.actor.get():
+                contact["safety_acknowledged_by"] = username
+            if contact.get("safety_history"):
+                contact["safety_history"][-1]["acknowledged_at"] = now.isoformat()
     elif isinstance(action, CancelReminder):
         if not customer_due(case):
             raise store.Conflict("There is no scheduled customer follow-up.")
@@ -229,8 +234,25 @@ def record(
                 raise ValueError("Review the customer message before scheduling another contact.")
             title = "Customer replied"
             contact.setdefault("pending", now.isoformat())
-            if SAFETY.search(detail):
+            decision = assess_text_safety(detail)
+            if decision.flagged:
                 contact["safety"] = True
+                contact["safety_source"] = decision.source
+                contact["safety_probability"] = decision.probability
+                contact["safety_reasons"] = list(decision.reasons)
+                prior_at = contact.get("safety_reported_at")
+                if not prior_at or now.isoformat() < prior_at:
+                    contact["safety_reported_at"] = now.isoformat()
+                contact.setdefault("safety_history", []).append(
+                    {
+                        "reported_at": now.isoformat(),
+                        "source": decision.source,
+                        "probability": decision.probability,
+                        "reasons": list(decision.reasons),
+                    }
+                )
+            elif not decision.semantic_available:
+                contact["safety_semantic_error"] = decision.semantic_error
         else:
             title = "Customer contacted"
             if action.hours:

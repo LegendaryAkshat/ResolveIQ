@@ -12,6 +12,7 @@ from .database import Connection, Database, Postgres, begin_write, connection, c
 from .investigation import investigate
 from .invoice import read_invoice
 from .models import Action, Claim, Invoice, Photo
+from .safety_service import assess_text_safety, has_case_safety, incoming_reply_texts
 from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,6 +219,11 @@ def check_order(db: Connection, case_id: int, record: dict, sku: str) -> None:
     """Under the write lock, guard the original part across sourcing and reservations."""
     if record.get("contact", {}).get("pending"):
         raise Conflict("Review the new customer message before reserving or sourcing stock.")
+    if has_case_safety(record):
+        raise Conflict("A safety concern blocks replacement approval, sourcing and reservation.")
+    for reply_text in incoming_reply_texts(record):
+        if assess_text_safety(reply_text).flagged:
+            raise Conflict("A safety concern in a customer reply blocks fulfillment.")
     product = CATALOG[record["product"]]
     original = record["finding"]["part"]
     existing = {
@@ -254,6 +260,8 @@ def review(db: Connection, case_id: int, action: Action, *, at: datetime | None 
     # lock. The version check below still protects against concurrent edits.
     if action.action == "approve":
         pending = get_case(db, case_id)
+        if pending["version"] == action.version and has_case_safety(pending):
+            raise Conflict("A safety concern blocks replacement approval. Escalate for review.")
         if (
             pending["version"] == action.version
             and pending["status"] == "In review"
@@ -287,6 +295,8 @@ def review(db: Connection, case_id: int, action: Action, *, at: datetime | None 
         title = "Reply edited"
         record["reply"] = action.note
     elif action.action == "approve" and status == "In review" and finding["outcome"] == "replace":
+        if has_case_safety(record):
+            raise Conflict("A safety concern blocks replacement approval. Escalate for review.")
         sku = finding["part"]
         reserve(db, case_id, record, sku)
         next_status, title, detail = "Approved", "Replacement approved", f"Reserved 1 × {sku}"

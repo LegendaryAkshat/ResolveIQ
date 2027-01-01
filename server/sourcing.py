@@ -7,6 +7,7 @@ from .database import Connection, begin_write
 from .investigation import investigate
 from .models import Claim, Photo, StockReceipt, SupplierUpdate
 from .operations import IST, triage
+from .safety_service import has_case_safety
 from .store import Conflict
 
 # One fictional supplier per product line. A request always covers one unit.
@@ -62,6 +63,8 @@ def finish(db: Connection, record: dict, state: str) -> None:
     )
     if finding.part != record["supply"]["sku"]:
         raise Conflict("The original part needs specialist verification.")
+    if has_case_safety(record) and finding.outcome == "replace":
+        raise Conflict("A safety concern blocks returning this case for replacement.")
     record["supply"].update(state=state, follow_up_at=None)
     record.update(
         status=store.STATUS[finding.outcome],

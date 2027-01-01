@@ -27,6 +27,7 @@ from server.investigation import investigate
 from server.models import Claim, Photo
 from server.semantic_classifier import DEFAULT_ARTIFACT, load_model, predict_safety
 from training.evaluate_policy_v3 import make_invoice, make_photo
+from training.inventory_fixtures import build_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/policy_v8_holdout.csv"
@@ -128,7 +129,9 @@ def _v8_photo(mode: str) -> Photo:
     return make_photo(mode)
 
 
-def _v8_stock(row: dict[str, str]) -> dict[str, int]:
+def _v8_stock(row: dict[str, str], *, inventory_mode: str = "corrected") -> dict[str, int]:
+    if inventory_mode == "corrected":
+        return build_inventory(row)
     stock = service_stock()
     if row["stock"] == "out_of_stock" and row["sku"] in CATALOG:
         for part in CATALOG[row["sku"]].parts:
@@ -136,7 +139,12 @@ def _v8_stock(row: dict[str, str]) -> dict[str, int]:
     return stock
 
 
-def evaluate_row(row: dict[str, str], *, skip_semantic: bool = False) -> dict[str, object]:
+def evaluate_row(
+    row: dict[str, str],
+    *,
+    skip_semantic: bool = False,
+    inventory_mode: str = "corrected",
+) -> dict[str, object]:
     """Strictly read input columns; expected_* and safety_label are never accessed."""
     claim = Claim(
         customer="Eval Buyer",
@@ -149,7 +157,7 @@ def evaluate_row(row: dict[str, str], *, skip_semantic: bool = False) -> dict[st
         _v8_invoice(row, claim.order),
         _v8_photo(row["photo"]),
         REPORT_DATE,
-        _v8_stock(row),
+        _v8_stock(row, inventory_mode=inventory_mode),
         local_only=True,
         skip_semantic=skip_semantic,
     )
@@ -210,13 +218,13 @@ def report_minilm_only() -> None:
     print(f"  safety_fpr (adv neg): {adv_fp}/{adv_n} ({100 * adv_fp / max(1, adv_n):.2f}%)")
 
 
-def report(*, mode: str = "hybrid") -> None:
+def report(*, mode: str = "hybrid", inventory_mode: str = "corrected") -> None:
     if mode == "minilm":
         report_minilm_only()
         return
     skip = mode == "det"
     rows = load_rows()
-    results = [evaluate_row(r, skip_semantic=skip) for r in rows]
+    results = [evaluate_row(r, skip_semantic=skip, inventory_mode=inventory_mode) for r in rows]
     confusion: Counter[tuple[str, str]] = Counter()
     by_fam: dict[str, dict[str, int]] = defaultdict(
         lambda: {"n": 0, "ok": 0, "fr": 0, "stp": 0, "sfp": 0}
@@ -290,7 +298,7 @@ def report(*, mode: str = "hybrid") -> None:
         else "model=disabled"
     )
     print(
-        f"Dataset: {FIXTURE.name} | mode={mode} | {m_info} | evaluator={EVALUATOR_VERSION} "
+        f"Dataset: {FIXTURE.name} | mode={mode} | inv={inventory_mode} | {m_info} | evaluator={EVALUATOR_VERSION} "
         f"| git_sha={_git_sha()} | sha256={checksum()}"
     )
     print(
@@ -342,6 +350,9 @@ def report(*, mode: str = "hybrid") -> None:
 
 if __name__ == "__main__":
     mode = "hybrid"
+    inv_mode = "corrected"
     if "--mode" in sys.argv:
         mode = sys.argv[sys.argv.index("--mode") + 1]
-    report(mode=mode)
+    if "--inventory-mode" in sys.argv:
+        inv_mode = sys.argv[sys.argv.index("--inventory-mode") + 1]
+    report(mode=mode, inventory_mode=inv_mode)

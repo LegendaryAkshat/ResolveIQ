@@ -25,6 +25,17 @@ def ready() -> bool:
 
 
 @cache
+def raw_tokenizer():
+    """Return an unpadded, untruncated MiniLM tokenizer for exact span chunking."""
+    from tokenizers import Tokenizer
+
+    tokenizer = Tokenizer.from_file(str(TOKENIZER))
+    tokenizer.no_truncation()
+    tokenizer.no_padding()
+    return tokenizer
+
+
+@cache
 def encoder():
     import onnxruntime as ort
     from tokenizers import Tokenizer

@@ -124,6 +124,22 @@ SCHEMAS: dict[str, DatasetSchema] = {
             "safety_label",
         ),
     ),
+    "policy_v8_holdout.csv": DatasetSchema(
+        "policy_v8_holdout.csv",
+        "id",
+        "complaint",
+        "expected_outcome",
+        safety_col="safety_label",
+        required_cols=(
+            "id",
+            "family",
+            "sku",
+            "complaint",
+            "age_days",
+            "expected_outcome",
+            "safety_label",
+        ),
+    ),
 }
 
 

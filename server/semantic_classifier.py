@@ -29,8 +29,10 @@ DEFAULT_ARTIFACT = ROOT / "models/safety_minilm.json"
 EXPECTED_SCHEMA_VERSION = 1
 EXPECTED_DIM = 384
 EXPECTED_EMBEDDING_SIZE = 22972370
-CHUNK_WORDS = 150
-CHUNK_OVERLAP = 40
+CHUNK_MAX_TOKENS = 256
+CHUNK_SPECIAL_TOKENS = 2  # [CLS] and [SEP]
+CHUNK_CONTENT_TOKENS = CHUNK_MAX_TOKENS - CHUNK_SPECIAL_TOKENS
+CHUNK_OVERLAP_TOKENS = 48
 
 
 @dataclass(frozen=True)
@@ -56,24 +58,70 @@ class SemanticSafetyResult:
     error: str | None = None
 
 
+def _fallback_chunks(text: str, *, max_chars: int = 400, overlap: int = 80) -> list[str]:
+    step = max(1, max_chars - overlap)
+    out = []
+    for start in range(0, len(text), step):
+        piece = text[start : start + max_chars].strip()
+        if piece:
+            out.append(piece)
+        if start + max_chars >= len(text):
+            break
+    return out
+
+
 def split_chunks(
-    text: str, *, max_words: int = CHUNK_WORDS, overlap: int = CHUNK_OVERLAP
+    text: str,
+    *,
+    max_tokens: int = CHUNK_MAX_TOKENS,
+    overlap_tokens: int = CHUNK_OVERLAP_TOKENS,
 ) -> list[str]:
-    """Split long complaints into overlapping word windows so trailing text is preserved."""
+    """Split text using the real MiniLM tokenizer so every token fits <= 256.
+
+    Reserves 2 slots for special tokens ([CLS]/[SEP]) and slices character spans
+    from the original text via tokenizer offsets so Unicode, SKUs, OCR noise,
+    and unusually long tokens are never silently dropped or truncated.
+    """
     cleaned = re.sub(r"\s+", " ", text).strip()
     if not cleaned:
         return []
-    words = cleaned.split(" ")
-    if len(words) <= max_words:
+    if not retrieval.ready():
+        return _fallback_chunks(cleaned)
+    raw_tok = retrieval.raw_tokenizer()
+    encoded = raw_tok.encode(cleaned)
+    total = len(encoded.ids)
+    if total <= max_tokens:
         return [cleaned]
-    step = max(1, max_words - overlap)
+    content_limit = max(16, max_tokens - CHUNK_SPECIAL_TOKENS)
+    # Strip leading [CLS] and trailing [SEP] special-token offsets.
+    spans = [
+        offset
+        for mask, offset in zip(encoded.special_tokens_mask, encoded.offsets, strict=True)
+        if mask == 0 and offset[1] > offset[0]
+    ]
+    if not spans:
+        return _fallback_chunks(cleaned)
     chunks: list[str] = []
-    for start in range(0, len(words), step):
-        piece = " ".join(words[start : start + max_words])
-        if piece:
-            chunks.append(piece)
-        if start + max_words >= len(words):
+    start_idx = 0
+    while start_idx < len(spans):
+        end_idx = min(len(spans), start_idx + content_limit)
+        # Re-check exact re-encoded length so subword merges/splits at slice
+        # boundaries never exceed max_tokens (including [CLS] and [SEP]).
+        while end_idx > start_idx:
+            piece = cleaned[spans[start_idx][0] : spans[end_idx - 1][1]].strip()
+            if piece and len(raw_tok.encode(piece).ids) <= max_tokens:
+                chunks.append(piece)
+                break
+            end_idx -= 1
+        else:
+            # Extremely rare single multi-byte token fallback: emit safely sliced substring.
+            piece = cleaned[spans[start_idx][0] : spans[start_idx][1]].strip()
+            if piece:
+                chunks.append(piece[:content_limit])
+            end_idx = start_idx + 1
+        if end_idx >= len(spans):
             break
+        start_idx = max(start_idx + 1, end_idx - overlap_tokens)
     return chunks
 
 

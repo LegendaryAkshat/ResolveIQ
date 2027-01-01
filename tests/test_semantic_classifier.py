@@ -89,7 +89,7 @@ def test_split_chunks_preserves_trailing_hazard_beyond_256_tokens():
     tail = "When I opened the drawer, a sharp metal bracket sliced my finger and caused bleeding."
     long_text = f"{filler} {tail}"
     chunks = split_chunks(long_text)
-    assert len(chunks) >= 3
+    assert len(chunks) >= 2
     assert tail in chunks[-1]
 
 

@@ -72,6 +72,8 @@ jobs:
           # has no PCI address, which breaks ONNX Runtime's GPU discovery.
           docker run --rm --network host --tmpfs /sys/class/drm:ro \
             -e RESOLVEIQ_INDEX_DATABASE="$DATABASE_URL" resolveiq:test python -m server.guide_index
+          docker run --rm --network none --tmpfs /sys/class/drm:ro \
+            resolveiq:test python -m server.verify_semantic
           RESOLVEIQ_USERS=$(uv run --frozen python -c 'import json; from server.accounts import hasher; print(json.dumps({"tester":{"role":"agent","password_hash":hasher.hash("ci-only")}}))')
           export RESOLVEIQ_USERS
           docker run -d --memory=512m --memory-swap=512m --name workspace --network host \
