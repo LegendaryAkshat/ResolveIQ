@@ -39,3 +39,16 @@ def test_policy_v8_all_1000_expected_labels_isolated_from_inputs():
         assert evaluate_row(mutated, skip_semantic=True) == evaluate_row(row, skip_semantic=True), (
             row["id"]
         )
+
+
+def test_policy_v8_zero_false_replacements_and_zero_unsafe_safety_replacements_det():
+    false_replacements = []
+    unsafe_safety = []
+    for row in ROWS:
+        res = evaluate_row(row, skip_semantic=True, inventory_mode="corrected")
+        if row["expected_outcome"] != "replace" and res["outcome"] == "replace":
+            false_replacements.append((row["id"], row["family"], row["expected_outcome"]))
+        if row["safety_label"] == "1" and res["outcome"] == "replace":
+            unsafe_safety.append((row["id"], row["family"]))
+    assert false_replacements == [], f"Regression FRs on policy_v8: {false_replacements}"
+    assert unsafe_safety == [], f"Unsafe safety replacements on policy_v8: {unsafe_safety}"

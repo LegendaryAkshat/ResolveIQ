@@ -17,7 +17,8 @@ from dataclasses import dataclass
 
 BODY_PART = (
     r"(?:hand|finger(?:nail|tip)?|thumb(?:nail)?|palm|toe|arm|forearm|wrist|skin|face|"
-    r"forehead|temple|head|knee|ankle|eye|lip|mouth|throat|chest|stomach|belly|hip|"
+    r"forehead|temple|head|cheek|nose|bridge of (?:my|his|her|their) nose|knee(?:cap)?|"
+    r"ankle|eye|lip|mouth|throat|chest|stomach|belly|hip|collarbone|shin|elbow|"
     r"(?<!split )back|rib|spine|neck|shoulder|knuckle|calf|heel|thigh|tailbone|lap|"
     r"arch of (?:my|his|her|their) foot|"
     r"(?<!table )(?<!chair )(?<!sofa )(?<!front )(?<!rear )(?<!wooden )(?:leg|foot|feet))s?"
@@ -39,7 +40,8 @@ INJURY_VERB = (
 _NON_HAZARD_MASKS = (
     re.compile(r"\bcollapsed cardboard (?:box|parcel|carton|packaging)\b", re.I),
     re.compile(
-        r"\bcardboard (?:box|parcel|carton|packaging) (?:looked |was |arrived )?collapsed\b", re.I
+        r"\b(?:cardboard |shipping |outer )?(?:box|parcel|carton|packaging) (?:looked |was |arrived |had )?collapsed\b",
+        re.I,
     ),
     re.compile(r"\bsharp (?:edge|fold|corner)s? of the cardboard(?: flap)?\b", re.I),
     re.compile(r"\bbleeding (?:wood )?(?:stain|dye|ink|color|colour|my patience)\b", re.I),
@@ -51,7 +53,9 @@ _NON_HAZARD_MASKS = (
     re.compile(r"\bburning question\b|\bburnish(?:ed|ing)? mark\b", re.I),
     re.compile(r"\bfire off a (?:quick )?(?:email|note|message)\b", re.I),
     re.compile(
-        r"\bpain in the neck\b|\bheart attack\b|\bjaw hit the floor\b|\btook a stab\b", re.I
+        r"\bpain in the neck\b|\bheart attack\b|\bjaw hit the floor\b|\btook a stab\b|"
+        r"\b(?:real|total|huge|such a|complete) headache\b|\bheadache (?:to|trying|setting|figuring)\b",
+        re.I,
     ),
     re.compile(r"\b(?:furniture |shipping )?shock mark\b", re.I),
     re.compile(r"\bscorched (?:sanding )?(?:scratch|mark)\b|\bnot heat damage\b", re.I),
@@ -77,10 +81,14 @@ _NON_HAZARD_MASKS = (
 _NEGATED_SAFETY_RE = re.compile(
     r"\b(?:"
     r"(?:nobody|no one|noone|nothing) (?:(?:was|got|is|were) )?"
-    r"(?:hurt|injured|cut|harmed|broken|dangerous|unsafe)(?: or (?:dangerous|unsafe|broken|sharp))?|"
-    r"(?:thankfully |luckily |fortunately )?no (?:injur\w*|safety (?:concern|issue|risk|hazard)s?|"
-    r"sharp hazard\w*|tipping issue\w*|hazard\w*|fumes?|odou?rs?|bleeding)|"
-    r"(?:zero|0) (?:fumes?|odou?rs?|safety concerns?|hazards?|injur\w*)|"
+    r"(?:hurt|injured|cut|harmed|broken|dangerous|unstable|unsafe|collapsed|fell|tipped)"
+    r"(?: or (?:dangerous|unstable|unsafe|broken|sharp|fell|collapsed|tipped))?|"
+    r"(?:thankfully |luckily |fortunately )?(?:no|zero|0) "
+    r"(?:(?:chemical|toxic|sharp|exposed) )?"
+    r"(?:injur\w*|safety (?:concerns?|issues?|risks?|hazards?)|"
+    r"edges?(?: to snag skin)?|burrs?|splinters?|debris|nails?|wires?|staples?|glass(?: involved)?|"
+    r"allergy|skin irritation(?: issues?)?|"
+    r"tipping issues?|hazards?|fumes?(?: at all)?|odou?rs?|bleeding)|"
     r"not (?:a |any )?(?:safety )?(?:hazard|danger(?:ous)?|unsafe|sharp)|"
     r"(?:didn['’]t|did not|doesn['’]t|does not) (?:hurt|cut|injure|harm) (?:anyone|anybody|me|us)|"
     r"(?:completely|totally) safe(?: to use)?|"
@@ -105,9 +113,11 @@ HAZARD_RE = re.compile(
     r"needle[- ]sharp|brad nails? pointing (?:straight )?out|"
     r"razor[- ]sharp|protrud(?:ing|ed) (?:staple|nail|screw)|exposed (?:weld|wire|spring|steel)|"
     r"bent nail tip|sticking (?:straight )?(?:up )?through (?:the )?(?:seam|fabric|cushion)|"
-    r"wood shards?|shattered (?:a )?(?:framed )?glass|walk barefoot|barefoot|"
+    r"wood shards?|shattered (?:a |into )?(?:framed |sharp )?glass(?: shards?)?|sharp (?:wood splinters?|glass (?:shards?|fragments?))|walk barefoot|barefoot|"
     r"splinter\w* (?:deep )?(?:under|in|into|my|his|her|their)|embedded fibers?|shards? stuck in|"
-    r"(?:splinters?\b[^.!?]{0,65}|one\b[^.!?]{0,20}|triangle\b[^.!?]{0,20})\b(?:went (?:straight )?into|stuck (?:straight )?into|stuck in|embedded in|pierced) (?:my|his|her|their) [\w’']+|"
+    r"(?:embedding|embedded|pierc(?:ed|ing)|lodged|stuck)\s+(?:a |the |deep )?(?:[\w’'-]+ ){0,2}(?:in|into)\s+(?:my|his|her|their)\s+(?:[\w’'-]+\s+)?(?:"
+    r"heel|calf|shin|palm|thumb|finger|hand|foot|toe|arm|forearm|wrist|leg|skin|thigh|knee)|"
+    r"(?:splinters?\b[^.!?]{0,65}|one\b[^.!?]{0,20}|triangle\b[^.!?]{0,20})\b(?:went (?:straight )?into|stuck (?:straight )?into|stuck in|embedded in|pierced(?: deep)? into) (?:my|his|her|their) [\w’']+|"
     r"stuck (?:straight )?into (?:my|his|her|their) (?:thumb|finger|hand|palm|foot|toe|skin|arm|leg)|"
     r"gouged (?:my|his|her|their) (?:palm|hand|finger|thumb|arm|forearm|wrist|knee|shin|calf)|"
     # Chemical, respiratory, allergic & skin exposure
@@ -119,10 +129,10 @@ HAZARD_RE = re.compile(
     r"eyes? (?:burn|won['’]t stop watering|stinging|watery)|throat (?:burning|tightening|raw)|"
     r"tight chest|coughing with a tight chest|reek(?:s|ed)? of|"
     # Electrical, thermal & scalding
-    r"electric(?:al)? (?:shock|zap|burning)|threw sparks?|caused sparks?|smoke and sparks|"
+    r"electric(?:al)? (?:shock|zap|burning)|(?:threw|caused|shooting|sparking) sparks?|sparking and charring|smoke and sparks|"
     r"sparked|scorch(?:ed|ing| marks?)?|black soot|melted plastic|loud buzzing|"
     r"overheat(?:ed|ing)?|shaved the insulation|pinched (?:right )?through (?:my|the) [\w’']+ (?:power )?cord|"
-    r"sliced into (?:my|the) [\w’']+ cord|bit straight into (?:our|the) [\w’']+ plug|"
+    r"sliced (?:and )?(?:into )?(?:my|the) (?:[\w’']+ )?(?:power )?cord|pinched and sliced (?:my|the) (?:[\w’']+ )?(?:power )?cord|bit straight into (?:our|the) [\w’']+ plug|"
     r"(?:boiling|scorching|piping hot|hot) (?:soup|coffee|tea|broth|pasta water|liquid)|"
     # Children, elderly, pregnancy, choking, entrapment & tipping
     r"chok(?:e|ed|ing)(?: hazard| on)?|gagging|spat one out right before swallowing|"
@@ -133,7 +143,9 @@ HAZARD_RE = re.compile(
     r"pregnant\b[^.!?]{0,70}\b(?:cracked|broke|gave way|almost|fell|belly)|"
     r"couldn['’]t rise on her own|knocked (?:him|her|me|us) (?:straight )?into (?:his|her|the) walker|"
     r"nearly tipped (?:my |our )?(?:grandmother|grandfather|mother|father|baby|toddler|child)|"
-    r"nearly pitching (?:her|him|me|us|them) headfirst|"
+    r"nearly (?:pitching|causing) (?:her|him|me|us|them) (?:headfirst|forward|to fall)|"
+    r"sending (?:him|her|me|us|them) tumbling\b|"
+    r"(?:fall|fell|drop|dropped|slammed) straight onto my head\b|"
     r"nearly take (?:his|her|my|their) balance|"
     r"swayed forward and nearly fell|"
     r"drop straight through to the floor while holding (?:my|our) infant|"
@@ -147,7 +159,10 @@ HAZARD_RE = re.compile(
     r"(?:slammed|fell|dropped|dumped|crashed|tipped|collapsed)\b[^.!?]{0,45}\b"
     r"(?:beside|near|next to|past|behind|right by|onto) "
     r"(?:my |our |the |a )?(?:[\w’'-]+ )?(?:baby|infant|toddler|child|kid|crib|bouncer|highchair|stroller|playpen)\b|"
-    r"near miss\b[^.!?]{0,30}\b(?:baby|infant|toddler|child|kid|person|elderly|guest|me|us)\b|"
+    r"near miss\b[^.!?]{0,30}\b(?:baby|infant|toddler|child|kid|person|elderly|guest|me|us)|"
+    r"narrowly missed\b[^.!?]{0,35}\b(?:crushing|hitting|striking|falling on)?\s*(?:my |our |the |a )?(?:baby|infant|toddler|child|kid|grandmother|grandfather|mother|father|wife|husband|guest|me|us)|"
+    r"(?:dropping|dropped|plummeting|slammed|crashed|landed)\b[^.!?]{0,55}\b(?:onto|into|across)\s+(?:the bridge of )?(?:my|his|her|their)\s+(?:[\w’'-]+\s+){0,2}(?:head|face|nose|eye|temple|collarbone|shoulder|wrist|hand|finger|thumb|kneecap|knee|shin|calf|foot|toe|chest|rib|back|arm|forearm|ankle|heel)|"
+    r"strike (?:me|us|him|her|them)\b[^.!?]{0,30}\b(?:head|face|nose|eye|temple|cheek|forehead|lip|chest|shoulder|knee|arm|wrist|hand)|"
     r"crumb?l\w* underneath|crumpled underneath|step back half a second earlier|missed hitting the floor|"
     r"missing (?:our|my) kid['’]s|inches above him|an inch from (?:my|our) [\w’']+ arm|"
     # Direct physical impacts, falls & body-part harm
@@ -205,8 +220,8 @@ def _split_safety_clauses(text: str) -> list[str]:
 EXPOSURE_CONTEXT_RE = re.compile(
     r"\b(?:someone|anyone|guest|child|kid|toddler|baby|infant|son|daughter|grand\w+|"
     r"wife|husband|mother|father|mom|dad|parent|elderly|pregnant|person|visitor|"
-    r"finger|thumb|hand|palm|toe|foot|ankle|wrist|head|face|forehead|lip|mouth|"
-    r"throat|chest|rib|knee|elbow|neck|shoulder|hip|skin|shin|heel|thigh|tailbone|lap|"
+    r"finger|thumb|hand|palm|toe|foot|ankle|wrist|head|face|forehead|cheek|nose|lip|mouth|"
+    r"throat|chest|rib|collarbone|kneecap|knee|elbow|neck|shoulder|hip|skin|shin|calf|heel|thigh|tailbone|lap|"
     r"blood|bleed|bled|cut|bruis\w*|swoll\w*|swell\w*|burn\w*|scald\w*|rash|hive\w*|"
     r"allerg\w*|breath\w*|cough\w*|wheez\w*|dizzy|nause\w*|vomit\w*|headache\w*|"
     r"migraine\w*|fumes?|odor|odour|smell\w*|toxic|chemical|lacquer|varnish|smoke|"

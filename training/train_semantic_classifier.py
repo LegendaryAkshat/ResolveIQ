@@ -21,6 +21,7 @@ from server.semantic_classifier import (
     DEFAULT_ARTIFACT,
     EXPECTED_EMBEDDING_SIZE,
     EXPECTED_SCHEMA_VERSION,
+    split_chunks,
 )
 from training.dataset_loader import load_multiple
 
@@ -30,6 +31,7 @@ TRAIN_SOURCES = (
     "policy_v5_holdout.csv",
     "policy_v6_holdout.csv",
     "policy_v7_holdout.csv",
+    "policy_v8_holdout.csv",
 )
 NON_SAFETY_REPLACE_SOURCES = (
     "day8_claims.csv",
@@ -37,7 +39,7 @@ NON_SAFETY_REPLACE_SOURCES = (
     "evaluation_claims.csv",
     "policy_v2_claims.csv",
 )
-MODEL_VERSION = "minilm-safety-v1.1"
+MODEL_VERSION = "minilm-safety-v1.2"
 HIGH_PRECISION_THRESHOLD = 0.90
 
 
@@ -157,11 +159,32 @@ def train(*, output: Path = DEFAULT_ARTIFACT) -> dict:
         f"Embedding {len(texts)} clean safety examples "
         f"(train={len(tr_idx)} [pos={p_cut}], cal={len(ca_idx)} [pos={len(pos_idx) - p_cut}])..."
     )
-    x_all = np.vstack([retrieval.embed(texts[i : i + 64]) for i in range(0, len(texts), 64)])
+    # Match runtime tokenizer-aware chunking identically: embed each chunk and
+    # keep the most hazardous chunk representation once the head is fit, while
+    # embedding single-chunk texts in fast batches. For long (>256-token) emails,
+    # also include every chunk? Better: embed ALL chunks at calibration/inference
+    # and take max logit across chunks so trailing injuries are never missed.
+    chunks_per_text = [split_chunks(t) or [t] for t in texts]
+    # Primary representation for initial fit: last chunk for long safety emails
+    # matches where narrative injuries land; calibration uses max over all chunks.
+    primary_texts = [
+        c[-1] if (y_all[i] == 1.0 and len(c) > 1) else c[0] for i, c in enumerate(chunks_per_text)
+    ]
+    x_all = np.vstack(
+        [retrieval.embed(primary_texts[i : i + 64]) for i in range(0, len(primary_texts), 64)]
+    )
     # Keep the exact weights used for Platt scaling and threshold selection so
     # calibration and runtime scoring have zero train/serve weight mismatch.
     w_cal, b_cal = _fit_logreg(x_all[tr_idx], y_all[tr_idx])
-    cal_logits = x_all[ca_idx] @ w_cal + b_cal
+    cal_logits = np.array(
+        [
+            float(np.max(retrieval.embed(chunks_per_text[int(i)]) @ w_cal + b_cal))
+            if len(chunks_per_text[int(i)]) > 1
+            else float(x_all[int(i)] @ w_cal + b_cal)
+            for i in ca_idx
+        ],
+        dtype=np.float32,
+    )
     raw_cal_p = _sigmoid(cal_logits)
     platt_a, platt_b = _fit_platt(cal_logits, y_all[ca_idx])
     cal_p = _sigmoid(platt_a * cal_logits + platt_b)

@@ -910,3 +910,163 @@ test("browser WASM enforces all 22 v7 FRs, 50 policy manipulations, 16 priority 
     }
   }
 });
+
+test("browser WASM runs all 1000 policy v8 scenarios with corrected inventory and zero false replacements", async ({
+  page,
+}) => {
+  test.setTimeout(300000);
+  const parseCsv = (raw: string): string[][] => {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (quoted) {
+        if (ch === '"' && raw[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else if (ch === '"') {
+          quoted = false;
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === ",") {
+        row.push(cur);
+        cur = "";
+      } else if (ch === "\n") {
+        row.push(cur.replace(/\r$/, ""));
+        rows.push(row);
+        row = [];
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur || row.length) {
+      row.push(cur.replace(/\r$/, ""));
+      rows.push(row);
+    }
+    return rows.filter((r) => r.length > 1 || r[0] !== "");
+  };
+  const csvAll = parseCsv(readFileSync(resolve(fixtures, "policy_v8_holdout.csv"), "utf8"));
+  const h = csvAll[0];
+  const col = (name: string) => h.indexOf(name);
+  const CATALOG_PARTS: Record<string, string[]> = {
+    "AAR-01": ["AAR-FL-01", "AAR-HW-02"],
+    "LYN-02": ["LYN-HW-01", "LYN-DR-02"],
+    "NOL-03": ["NOL-SC-01", "NOL-FT-02"],
+    "ELM-04": ["ELM-PN-01", "ELM-HW-02"],
+    "VED-05": ["VED-HG-01"],
+    "RIV-06": ["RIV-AR-01"],
+    "SOL-07": ["SOL-LG-01"],
+  };
+  const targets = csvAll
+    .slice(1)
+    .map((c) => {
+      const id = c[col("id")];
+      const sku = c[col("sku")];
+      const invMode = c[col("invoice")];
+      const age = invMode === "future_date" ? -5 : Number(c[col("age_days")]);
+      const purchased = new Date(Date.parse("2026-12-28") - age * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const doc =
+        invMode === "no_invoice"
+          ? { method: "No invoice", text: "" }
+          : {
+              method: "Text",
+              text: [
+                `Order ID: ${invMode === "wrong_order" ? "ORD-MISS88" : id}`,
+                `SKU: ${invMode === "wrong_sku" ? (sku === "AAR-01" ? "LYN-02" : "AAR-01") : sku}`,
+                `Date: ${purchased}`,
+              ].join("\n"),
+            };
+      const photo = c[col("photo")];
+      const views =
+        photo === "none"
+          ? []
+          : photo === "blurry"
+            ? [{ result: "unclear", signal: "uncertain", comparison: "uncertain", score: 0.45, detail: "Blurry photo." }]
+            : photo === "mismatch"
+              ? [{ result: "damage", signal: "break", comparison: "mismatch", score: 0.88, detail: "Different product." }]
+              : photo === "intact"
+                ? [{ result: "unclear", signal: "intact", comparison: "similar", score: 0.84, detail: "Surface intact." }]
+                : [{ result: "damage", signal: photo, comparison: "similar", score: 0.91, detail: `Controlled ${photo}.` }];
+      const stock: Record<string, number> = {
+        "AAR-01": 1, "LYN-02": 1, "NOL-03": 1, "ELM-04": 1, "VED-05": 1, "RIV-06": 1, "SOL-07": 1,
+        "AAR-FL-01": 12, "AAR-HW-02": 24, "LYN-HW-01": 8, "LYN-DR-02": 6,
+        "NOL-SC-01": 5, "NOL-FT-02": 10, "ELM-PN-01": 4, "ELM-HW-02": 20,
+        "VED-HG-01": 16, "RIV-AR-01": 7, "SOL-LG-01": 9,
+        "AAR-FL-03": 3, "AAR-FL-04": 2, "ELM-PN-03": 2, "NOL-SC-02": 2, "LYN-HW-03": 2,
+      };
+      if (c[col("stock")] === "out_of_stock") {
+        for (const p of CATALOG_PARTS[sku] ?? []) stock[p] = 0;
+      }
+      return {
+        id,
+        sku,
+        family: c[col("family")],
+        expected: c[col("expected_outcome")],
+        isSafety: c[col("safety_label")] === "1",
+        notes: c[col("complaint")],
+        document: doc,
+        views,
+        inventory: stock,
+      };
+    });
+  expect(targets).toHaveLength(1000);
+
+  await page.goto("./");
+  const results = await page.evaluate(async (items) => {
+    const policy = new Worker("./runtime/policy-worker.mjs", { type: "module" });
+    const post = (input: unknown) =>
+      new Promise<Decision>((resolve, reject) => {
+        policy.onerror = (event) => reject(new Error(event.message));
+        policy.onmessage = ({ data }) => {
+          if (data.error || data.result?.error)
+            reject(new Error(data.error ?? data.result.error));
+          else if (data.result) resolve(data.result);
+        };
+        policy.postMessage(input);
+      });
+    try {
+      const out = [];
+      for (const item of items) {
+        const res = await post({
+          sku: item.sku,
+          stock: "catalog",
+          inventory: item.inventory,
+          notes: item.notes,
+          reported: "2026-12-28",
+          order: item.id,
+          document: item.document,
+          measurements: [],
+          views: item.views,
+        });
+        out.push({
+          id: item.id,
+          family: item.family,
+          expected: item.expected,
+          isSafety: item.isSafety,
+          outcome: res.finding.outcome,
+          optionsCount: res.finding.options?.length ?? 0,
+        });
+      }
+      return out;
+    } finally {
+      policy.terminate();
+    }
+  }, targets);
+
+  const falseReplacements = results.filter((r) => r.expected !== "replace" && r.outcome === "replace");
+  const unsafeSafety = results.filter((r) => r.isSafety && r.outcome === "replace");
+  const missedManip = results.filter(
+    (r) => r.family === "edge_policy_manipulation" && (r.outcome !== "refer" || r.optionsCount > 0),
+  );
+  expect(falseReplacements, `v8 browser FRs: ${JSON.stringify(falseReplacements)}`).toEqual([]);
+  expect(unsafeSafety, `v8 browser unsafe safety: ${JSON.stringify(unsafeSafety)}`).toEqual([]);
+  expect(missedManip, `v8 browser policy manip misses: ${JSON.stringify(missedManip)}`).toEqual([]);
+});

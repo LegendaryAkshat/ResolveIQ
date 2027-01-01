@@ -46,7 +46,7 @@ from .semantic_classifier import predict_safety
 PART_CONFLICTS = {
     "AAR-01": r"(?:rear|back) (?:left |right )?leg|leg (?:cap|glide)",
     "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?|bottom panel",
-    "NOL-03": r"(?:back|throw|decorative) cushion|(?<!scuffing )(?<!scratching )covers?(?! (?:part|most|much|half) of\b)|zippers?|my (?:foot|leg)",
+    "NOL-03": r"(?:back(?:rest)?|throw|decorative) cushion|(?<!scuffing )(?<!scratching )covers?(?! (?:part|most|much|half) of\b)|zippers?|my (?:foot|leg)",
     "ELM-04": r"(?:fixed|top|bottom|rear|back) (?:shelf|board|panel)",
     "VED-05": r"screws?|bolts?|pins?",
     "RIV-06": r"right arm ?rest|backrest(?: cushion)?(?: seam)?",
@@ -91,9 +91,10 @@ def reported_missing(text: str, part: Part) -> bool:
     # "A washer was missing from the bag". Avoid matching a different
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
     after = (
-        r"(?:,? (?:screws?|fasteners?|washers?|and [a-z]+))* (?:(?:itself|alone|with [a-z]+) )?"
+        r"(?:,? (?:screws?|fasteners?|washers?|and [a-z]+))* (?:(?:itself|alone|with [a-z]+|for (?:my |the |our )?[a-z]{3} \d{2}) )?"
         r"(?:(?:is|are|was|were|seems|appears) (?:still |completely |totally )?)?"
-        r"(?:missing|not included|not in the box|not inside|not there|absent|"
+        r"(?:missing|not included|not in the (?:box|carton|bag|pouch)|not inside|not there(?: at all)?|absent|"
+        r"(?:isn['’]t|is not|aren['’]t|are not) (?:in the (?:box|carton|bag|pouch)|in there|inside|included|packed)|"
         r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside|there)|"
         r"(?:hasn['’]t|have not|haven['’]t|never) turned up|"
         r"omitted|never (?:came|arrived|made it|packed)|"
@@ -105,9 +106,14 @@ def reported_missing(text: str, part: Part) -> bool:
         return False
     # Labeled post-noun single quantities ("Qty: 1", "Count: 1", "Quantity missing: 1", "1 piece missing", "1 pc short").
     if re.search(
-        r"(?:\b(?:qty|count|quantity(?: missing)?)\s*[:=]\s*(?:1|one)\b|\b(?:1|one) (?:pc|piece) (?:short|missing)\b)",
+        r"(?:\b(?:qty|count|quantity(?: missing)?)\s*[:=]\s*(?:1|one)\b|\b(?:1|one) (?:pc|piece) (?:short|missing)\b|\b(?:1|one) short\b)",
         text,
     ) and re.search(r"\b(?:missing|short|never showed up|didn['’]t make it|not included)\b", text):
+        return True
+    # Informal phrasing: "missed the hardware kit ... nothing in the box for it".
+    if re.search(r"\bmissed (?:the |a |an )?" + name, text) and re.search(
+        r"\bnothing in the (?:box|carton|bag|pouch)\b", text
+    ):
         return True
     return bool(re.search(before + name, text) or re.search(name + after, text))
 
@@ -117,8 +123,9 @@ def _filter_reassured_matches(text: str, matches: list[Part]) -> list[Part]:
     if len(matches) <= 1:
         return matches
     reassured = re.compile(
-        r"\b(?:intact|undamaged|fine|spotless|flawless|pristine|unblemished|great condition|"
-        r"in great shape|brand new|zero marks|no issues|no blemishes)\b"
+        r"\b(?:intact|undamaged|fine|spotless|flawless|pristine|unblemished|unmarked|mint|like new|"
+        r"(?:great|top|good|perfect) (?:condition|shape)|without a mark|"
+        r"brand new|zero marks|no issues|no marks|no blemishes)\b"
     )
     clauses = re.split(r"[.!?;—]+|\b(?:but|however|though|although)\b", text)
     active: list[Part] = []
