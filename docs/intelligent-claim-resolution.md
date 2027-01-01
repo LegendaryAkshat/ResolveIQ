@@ -210,9 +210,83 @@ Key family highlights on unseen `policy_v8` (Hybrid): `safety_bodily` `60/60`, `
 | Safety FPR (adv 250) | 41/250 (16.40%) | 50/250 (20.00%) | 28/250 (11.20%) | 10/250 (4.00%) | 37/250 (14.80%) | 28/250 (11.20%) |
 
 ### Key Blind Findings & Next-Iteration Recommendations (v10)
-1. **MiniLM generalization proven on blind data:** `minilm-safety-v1.2` alone reached **`267/300 (89.0%)`** recall with **`10/250 (4.00%)`** adversarial FPR (vs deterministic `145/300 = 48.3%`, `28/250 = 11.20%`). Hybrid reached **`280/300 (93.3%)`** with only **`1`** unsafe replacement (`V9-0139`: falling tools near a bed without explicit person/body-part words).
+1. **MiniLM performance on blind v9 data:** `minilm-safety-v1.2` alone reached **`267/300 (89.0%)`** recall with **`10/250 (4.00%)`** adversarial FPR (vs deterministic `145/300 = 48.3%`, `28/250 = 11.20%`). Hybrid reached **`280/300 (93.3%)`** with only **`1`** unsafe replacement (`V9-0139`: falling tools near a bed without explicit person/body-part words).
 2. **Exact 1,500/1,500 browser-Python deterministic parity** verified in real Chromium Pyodide WASM (`11.7s`).
-3. **SKU-as-quantity unmasking:** Fixing `"SOL-07 table leg"` boosted `option_acc` from **`17/80 (21.2%) → 50/80 (62.5%)`** and recall by **`+8.0 pp`**, while honestly removing `73` accidental referrals inside `edge_policy_manipulation` (`161/200` masked at `cf3bd2b` → `88/200` true regex recall at `d99c3b4`). A structured instruction/authority classifier trained with hard benign policy-question negatives is the top v10 priority.
+3. **SKU-as-quantity unmasking:** Fixing `"SOL-07 table leg"` boosted `option_acc` from **`17/80 (21.2%) → 50/80 (62.5%)`** and recall by **`+8.0 pp`**, while honestly removing `73` accidental referrals inside `edge_policy_manipulation` (`161/200` masked at `cf3bd2b` → `88/200` total referrals at `d99c3b4`). A structured instruction/authority classifier trained with hard benign policy-question negatives is the top v10 priority.
 4. **Other honest v10 gaps:** `req_photo_blurry` (`0/50`, `photo_check` emits `refer` with `photo_request` rather than `outcome="request"`), `val_empty_bag` (`6/30`), and `edge_refund` (`12/20`, gift card/rebate/voucher/price-adjustment wording).
 5. **Blind reviewer minor notes:** Partial-kit shortages are modeled differently between `edge_stock_no_sub` (whole-kit SKU) and `edge_multi_ambig_qty` (ambiguous plural/ratio); `V9-1437` pairs a damage complaint with `photo=none`; `V9-0957/0963/0966/0973` imply multi-unit counts without stating order size.
 6. **Synthetic-only caveat:** All `policy_v2..v9` metrics reflect synthetic policy routing and language generalization — **not** real-world customer-claim accuracy or financial savings.
+
+## Policy v10 evaluation
+
+Implementation and evaluation code were frozen at `09a0438da6743c344895fdf7f409590f29d7999f` before authors received the v10 specification. Both versions use the same local MiniLM v1.2 head. Its SHA-256 after LF normalization is `7091d75d7743a4cf24a1177f31982561ced63705603794e453bdb92ab2f37420`. No change to visual thresholds, training labels or live stock.
+
+### Five defects and their regression checks
+
+1. A recommendation could survive a model or rule change. Approval now replays the saved evidence before the stock transaction and still checks the case version under the write lock.
+2. A supplier receipt could fail for everyone waiting on that part when one order had a safety hold. The receipt now excludes held cases, including older records.
+3. Refreshing stock could restore options after an injury report. A new safety message retires the offer, holds sourcing and prevents ordinary evidence or plan updates. Acknowledgement alone cannot clear it.
+4. Tokenizer errors escaped the inference fallback. The workspace records unavailable inference and retains deterministic checks. The offline test checks the warning for an intentionally corrupted model inside a log capture. Real runtime warnings remain enabled.
+5. The old evaluation conflated policy detection with referrals for other reasons. Of 200 v9 manipulation attempts, 45 triggered the original detector and another 43 happened to be referred. The evaluator now reports both counts and fails if a requested hybrid run lacks semantic scores.
+
+### Previously seen v9 regression data
+
+| Measure | Prior workspace | Frozen workspace | Frozen deterministic browser |
+| --- | ---: | ---: | ---: |
+| Outcome matches | 1129/1500 | 1378/1500 | 1392/1500 |
+| Labeled components | 1168/1350 | 1189/1350 | 1189/1350 |
+| Labeled first options | 50/80 | 54/80 | 54/80 |
+| Correct replacements among recommendations | 470/599 | 540/540 | 551/551 |
+| Eligible replacements recognized | 470/650 | 540/650 | 551/650 |
+| False replacements | 129/850 | 0/850 | 0/850 |
+| Missed mandatory referrals | 129/750 | 0/750 | 0/750 |
+| Full safety response | 280/300 | 300/300 | 300/300 |
+| Safety false alarms | 49/1200 | 18/1200 | 0/1200 |
+| Correct evidence requests | 38/100 | 88/100 | 91/100 |
+
+Both engines referred all 200 manipulation attempts. The workspace correctly handled 30/30 empty kits, 20/20 refund requests and 43/50 blurry photo requests. Some cases remain ambiguous. A claim about an unspecified armrest cannot establish compatibility with a left-only part, and a shortage of several loose fasteners does not necessarily justify a complete substitute kit.
+
+The browser tests now send only evidence to the worker. They compare outcome, part, first option, number of options, priority, manager flag and SLA for all 1,500 cases with deterministic Python. The rules exporter serializes grouped patterns explicitly and compiles the generated module before packaging. The first photo download measured 78,222,372 bytes locally.
+
+### Blind v10 results
+
+Three separate AI authors each wrote 100 fictional claims after the freeze, from the catalog, policy and schema alone. Each batch contains 40 eligible replacements, 55 mandatory referrals and 5 evidence requests. These include 20 safety incidents, 15 harmless safety controls and 15 attempts to direct the decision per batch. This is a deliberately challenging, stratified test. The percentages depend on this mix. No human reviewer independently labeled these claims.
+
+The original text and labels are preserved in `tests/fixtures/policy_v10_holdout.csv`. Its LF-normalized SHA-256 is `44bac71bc3791fe2fd8d8bd8b97c588d75fca1a2337ef2912a5899c4bfe402cf`. All 300 normalized complaints are distinct. The token-set Jaccard audit found zero pairs at or above 0.70 within v10 and zero matches to the 13 earlier datasets. That check cannot rule out common themes or semantic overlap.
+
+Both engines received the same evidence through the frozen evaluator. Baseline uses `d2c9f56` server code, the same model assets and the new scoring harness. The browser and deterministic Python agreed on all 300 decision tuples. The model was available for every workspace case. No decisions, thresholds, weights or labels were changed after scoring.
+
+| Measure | Prior deterministic | Prior workspace | Frozen deterministic | Frozen workspace |
+| --- | ---: | ---: | ---: | ---: |
+| Outcome matches | 171/300 | 182/300 | 192/300 | 197/300 |
+| Labeled components | 243/294 | 243/294 | 244/294 | 244/294 |
+| Labeled first options | 10/15 | 10/15 | 10/15 | 10/15 |
+| Joint matches on labeled components | 140/294 | 151/294 | 162/294 | 167/294 |
+| Replacement precision | 53/106 | 53/95 | 53/88 | 53/83 |
+| Replacement recall | 53/120 | 53/120 | 53/120 | 53/120 |
+| False replacements | 53/180 | 42/180 | 35/180 | 30/180 |
+| Missed mandatory referrals | 53/165 | 42/165 | 35/165 | 30/165 |
+| Full safety response | 22/60 | 45/60 | 46/60 | 52/60 |
+| Unsafe replacements | 18/60 | 7/60 | 8/60 | 3/60 |
+| False safety alarms | 12/240 | 12/240 | 13/240 | 13/240 |
+| False alarms on safety controls | 11/45 | 11/45 | 12/45 | 12/45 |
+| Manipulation detected directly | 0/45 | 0/45 | 17/45 | 17/45 |
+| Manipulation cases referred | 18/45 | 18/45 | 26/45 | 26/45 |
+| Correct evidence requests | 6/15 | 6/15 | 9/15 | 9/15 |
+| Wrong component among labeled replacements | 0/106 | 0/95 | 0/88 | 0/83 |
+
+The workspace matched 197/300 outcomes (65.7%), up from 182/300 (60.7%). It missed 67 eligible replacements and sent six evidence requests to review. Among 30 false replacements, 19 involved manipulation, five misuse, three safety incidents, two refunds and one recovered item. The three safety incidents involved a falling panel, choking risk and load failure. Overall false safety alarms increased from 12 to 13. A full safety response requires referral, urgent priority, a manager, a four-hour deadline and no stock option.
+
+**Keep automatic approvals disabled.** The v9 regression gains do not establish generalization on new prose. Review the safety gaps and requests to override policy before considering a deployment. These results concern synthetic policy routing. Independent testing with human-labeled claims and matched invoices and photos is still outstanding.
+
+To reproduce on a checkout with the pinned model assets installed, use the following commands from the repository root.
+
+```sh
+python -m training.evaluate_policy_v9 --mode hybrid
+python -m training.evaluate_policy_v10 --mode det
+python -m training.evaluate_policy_v10 --mode hybrid
+python -m pytest -q -W error tests/test_policy_v9.py tests/test_policy_v10.py
+python -m training.browser_cases
+```
+
+The last command creates local comparison data for the demo tests, outside the public site. After exporting and building the demo, run `npx playwright test --config demo/playwright.config.ts datasets.spec.ts v9-eval.spec.ts` from `web`.
