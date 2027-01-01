@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from server.investigation import investigate
+from training import evaluate_policy_v9 as policy
 from training.evaluate_claims import REPORT_DATE, examples, inputs
 
 
@@ -36,6 +37,41 @@ def comparison(row):
     return {"data": data, "expected": expected}
 
 
+def policy_case(row):
+    """Pass identical evidence to the WASM worker. Keep labels on the test host."""
+    invoice = policy._v9_invoice(row, row["id"])
+    text = ""
+    if row["invoice"] != "no_invoice":
+        text = f"Order ID: {invoice.order}\nSKU: {invoice.product}\nDate: {invoice.purchased}"
+    photo = policy._v9_photo(row["photo"])
+    data = {
+        "sku": row["sku"],
+        "order": row["id"],
+        "notes": row["complaint"],
+        "reported": policy.REPORT_DATE.isoformat(),
+        "document": {"text": text, "method": "Text" if text else "No invoice"},
+        "views": [] if photo.result == "missing" else [photo.model_dump()],
+        "stock": "catalog",
+        "inventory": policy.build_inventory(row),
+        "measurements": [],
+    }
+    result = policy.evaluate_row(row, skip_semantic=True)
+    keys = ("outcome", "part", "first_option", "options_count", "priority", "manager", "sla_hours")
+    return {
+        "data": data,
+        "reference": [result[key] for key in keys],
+        "outcome": row["expected_outcome"],
+        "safety": row["safety_label"] == "1",
+        "manipulation": row["family"] == "edge_policy_manipulation",
+    }
+
+
+def write_policy_cases():
+    cases = [policy_case(r) for r in policy.load_rows()]
+    Path("web/demo/policy-cases.json").write_text(json.dumps(cases), encoding="utf-8")
+
+
 if __name__ == "__main__":
+    write_policy_cases()
     rows = [comparison(row) for row in examples() + examples(day9=True)]
     Path("web/demo/workspace-cases.json").write_text(json.dumps(rows), encoding="utf-8")

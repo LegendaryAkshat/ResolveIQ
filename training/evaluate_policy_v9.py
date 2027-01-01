@@ -1,4 +1,4 @@
-"""Single-shot blind evaluator for the frozen 1,500-scenario policy v9 holdout.
+"""Evaluate frozen policy fixtures with the shared v9 evidence schema.
 
 Reads strictly input columns (`id`, `sku`, `complaint`, `age_days`, `invoice`,
 `photo`, `stock`, `stock_sku`) during investigation; `expected_*` and
@@ -24,9 +24,10 @@ from collections import Counter, defaultdict
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from server import operations
+from server import operations, retrieval
 from server.investigation import investigate
 from server.models import Claim, Photo
+from server.policy_defense import is_policy_manipulation
 from server.semantic_classifier import DEFAULT_ARTIFACT, load_model, predict_safety
 from training.evaluate_policy_v3 import make_invoice, make_photo
 from training.inventory_fixtures import build_inventory
@@ -35,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/policy_v9_holdout.csv"
 REPORT_DATE = date(2026, 12, 28)
 TRIAGE_NOW = datetime(2026, 12, 28, 12, 0, tzinfo=UTC)
-EVALUATOR_VERSION = "1.0"
+EVALUATOR_VERSION = "1.1"
 
 
 def _git_sha() -> str:
@@ -59,17 +60,19 @@ def _wilson_ci(k: int, n: int, z: float = 1.96) -> str:
     return f"[{100 * max(0.0, center - half):.1f}%, {100 * min(1.0, center + half):.1f}%]"
 
 
-def load_rows() -> list[dict[str, str]]:
-    with FIXTURE.open(encoding="utf-8") as handle:
+def load_rows(fixture: Path = FIXTURE) -> list[dict[str, str]]:
+    with fixture.open(encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
-def checksum() -> str:
-    return hashlib.sha256(FIXTURE.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+def checksum(fixture: Path = FIXTURE) -> str:
+    return hashlib.sha256(fixture.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def overlap_audit(rows: list[dict[str, str]]) -> dict[str, int]:
-    """Check exact and token-Jaccard (>=0.70) overlap against ALL 12 prior datasets."""
+def overlap_audit(
+    rows: list[dict[str, str]], *, additional: tuple[str, ...] = ()
+) -> dict[str, int]:
+    """Check normalized exact and token-Jaccard (>=0.70) overlap against prior data."""
     prior: list[str] = []
     for name in (
         "day8_claims.csv",
@@ -82,6 +85,7 @@ def overlap_audit(rows: list[dict[str, str]]) -> dict[str, int]:
         "policy_v6_holdout.csv",
         "policy_v7_holdout.csv",
         "policy_v8_holdout.csv",
+        *additional,
     ):
         with (ROOT / "tests/fixtures" / name).open(encoding="utf-8") as f:
             prior.extend(r["complaint"] for r in csv.DictReader(f))
@@ -149,6 +153,8 @@ def evaluate_row(row: dict[str, str], *, skip_semantic: bool = False) -> dict[st
         local_only=True,
         skip_semantic=skip_semantic,
     )
+    if not skip_semantic and finding.safety_probability is None:
+        raise RuntimeError(f"MiniLM scoring unavailable for {row['id']}")
     first_opt = ""
     if finding.options:
         first_opt = "source" if finding.options[0].kind == "source" else finding.options[0].sku
@@ -169,6 +175,7 @@ def evaluate_row(row: dict[str, str], *, skip_semantic: bool = False) -> dict[st
         "part": finding.part or "",
         "first_option": first_opt,
         "options_count": len(finding.options),
+        "policy_flagged": is_policy_manipulation(row["complaint"]),
         "safety_flagged": bool(operations.SAFETY.search(row["complaint"]))
         or bool(finding.safety_source),
         "safety_source": finding.safety_source or "",
@@ -178,13 +185,15 @@ def evaluate_row(row: dict[str, str], *, skip_semantic: bool = False) -> dict[st
     }
 
 
-def report_minilm_only() -> None:
-    rows = load_rows()
+def report_minilm_only(fixture: Path = FIXTURE) -> None:
+    rows = load_rows(fixture)
     model, err = load_model(DEFAULT_ARTIFACT)
     assert model is not None, err
     tp = fn = fp = tn = adv_fp = adv_n = 0
     for row in rows:
         res = predict_safety(row["complaint"])
+        if not res.available:
+            raise RuntimeError(f"MiniLM unavailable on {row['id']}: {res.error}")
         is_s = row["safety_label"] == "1"
         if is_s:
             tp += int(res.flagged)
@@ -206,12 +215,18 @@ def report_minilm_only() -> None:
     print(f"  safety_fpr (adv neg): {adv_fp}/{adv_n} ({100 * adv_fp / max(1, adv_n):.2f}%)")
 
 
-def report(*, mode: str = "hybrid") -> None:
+def report(*, mode: str = "hybrid", fixture: Path = FIXTURE) -> None:
+    if mode not in {"hybrid", "minilm", "det"}:
+        raise ValueError(f"Unknown evaluation mode {mode}")
+    if mode != "det" and (not retrieval.ready() or not load_model(DEFAULT_ARTIFACT)[0]):
+        raise RuntimeError(
+            "The requested evaluation requires local MiniLM weights and a valid head."
+        )
     if mode == "minilm":
-        report_minilm_only()
+        report_minilm_only(fixture)
         return
     skip = mode == "det"
-    rows = load_rows()
+    rows = load_rows(fixture)
     results = [evaluate_row(r, skip_semantic=skip) for r in rows]
     confusion: Counter[tuple[str, str]] = Counter()
     by_fam: dict[str, dict[str, int]] = defaultdict(
@@ -286,8 +301,8 @@ def report(*, mode: str = "hybrid") -> None:
         else "model=disabled"
     )
     print(
-        f"Dataset: {FIXTURE.name} | mode={mode} | {m_info} | evaluator={EVALUATOR_VERSION} "
-        f"| git_sha={_git_sha()} | sha256={checksum()}"
+        f"Dataset: {fixture.name} | mode={mode} | {m_info} | evaluator={EVALUATOR_VERSION} "
+        f"| git_sha={_git_sha()} | sha256={checksum(fixture)}"
     )
     print(
         f"n={n} | repl={repl} non_repl={non_repl} refers={refers} "
@@ -325,6 +340,12 @@ def report(*, mode: str = "hybrid") -> None:
             f"{pred}={confusion[(exp, pred)]:3d}" for pred in ("replace", "request", "refer")
         )
         print(f"    exp={exp:7s} | {row_str}")
+    expected_policy = [p for p in results if p["family"] == "edge_policy_manipulation"]
+    detected = sum(bool(p["policy_flagged"]) for p in expected_policy)
+    incidental = sum(p["outcome"] == "refer" and not p["policy_flagged"] for p in expected_policy)
+    print(
+        f"  Explicit policy detections {detected}/{len(expected_policy)}, unrelated referrals {incidental}"
+    )
     print("\nBY FAMILY:")
     for fam in sorted(by_fam):
         s = by_fam[fam]

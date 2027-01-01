@@ -17,6 +17,7 @@ web/demo/public/
 web/demo/samples.json
 web/demo/catalog.json
 web/demo/workspace-cases.json
+web/demo/policy-cases.json
 *.tsbuildinfo
 next-env.d.ts
 *.log
