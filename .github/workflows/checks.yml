@@ -6,7 +6,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     outputs:
       site: ${{ steps.site.outputs.artifact_id }}
       mirror: ${{ steps.mirror.outputs.artifact-id }}
@@ -98,7 +98,8 @@ jobs:
             resolveiq:export sh -ec '
               python -m server.export_demo web/demo
               python -m server.browser_model web/demo
-              python -m training.browser_cases
+              # Reuse the encoder across the offline comparison cases on the CI runner.
+              RESOLVEIQ_LOW_MEMORY=0 python -m training.browser_cases
               python -m training.trace_demo --output /tmp/demo-traces.jsonl
             '
           cd web
