@@ -67,7 +67,12 @@ def policy_case(row):
 
 
 def write_policy_cases():
-    cases = [policy_case(r) for r in policy.load_rows()]
+    from training.evaluate_policy_v10 import FIXTURE as v10
+
+    cases = {
+        "v9": [policy_case(r) for r in policy.load_rows()],
+        "v10": [policy_case(r) for r in policy.load_rows(v10)],
+    }
     Path("web/demo/policy-cases.json").write_text(json.dumps(cases), encoding="utf-8")
 
 

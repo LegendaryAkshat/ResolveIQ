@@ -99,6 +99,7 @@ jobs:
               python -m server.export_demo web/demo
               python -m server.browser_model web/demo
               # Reuse the encoder across the offline comparison cases on the CI runner.
+              RESOLVEIQ_LOW_MEMORY=0 python -m training.evaluate_policy_v10 --mode hybrid --verify
               RESOLVEIQ_LOW_MEMORY=0 python -m training.browser_cases
               python -m training.trace_demo --output /tmp/demo-traces.jsonl
             '
