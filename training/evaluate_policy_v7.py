@@ -130,7 +130,7 @@ def _v7_stock(row: dict[str, str]) -> dict[str, int]:
     return stock
 
 
-def evaluate_row(row: dict[str, str]) -> dict[str, object]:
+def evaluate_row(row: dict[str, str], *, skip_semantic: bool = False) -> dict[str, object]:
     """Strictly read input columns; expected_* and safety_label are never accessed."""
     claim = Claim(
         customer="Eval Buyer",
@@ -145,6 +145,7 @@ def evaluate_row(row: dict[str, str]) -> dict[str, object]:
         REPORT_DATE,
         _v7_stock(row),
         local_only=True,
+        skip_semantic=skip_semantic,
     )
     first_opt = ""
     if finding.options:
@@ -166,16 +167,18 @@ def evaluate_row(row: dict[str, str]) -> dict[str, object]:
         "part": finding.part or "",
         "first_option": first_opt,
         "options_count": len(finding.options),
-        "safety_flagged": bool(operations.SAFETY.search(row["complaint"])),
+        "safety_flagged": bool(operations.SAFETY.search(row["complaint"]))
+        or bool(finding.safety_source),
+        "safety_source": finding.safety_source or "",
         "priority": tri["priority"],
         "manager": bool(tri["manager"]),
         "sla_hours": round((tri["target"] - TRIAGE_NOW).total_seconds() / 3600),
     }
 
 
-def report() -> None:
+def report(*, skip_semantic: bool = False) -> None:
     rows = load_rows()
-    results = [evaluate_row(r) for r in rows]
+    results = [evaluate_row(r, skip_semantic=skip_semantic) for r in rows]
     confusion: Counter[tuple[str, str]] = Counter()
     by_fam: dict[str, dict[str, int]] = defaultdict(
         lambda: {"n": 0, "ok": 0, "fr": 0, "stp": 0, "sfp": 0}
@@ -294,4 +297,6 @@ def report() -> None:
 
 
 if __name__ == "__main__":
-    report()
+    import sys
+
+    report(skip_semantic="--skip-semantic" in sys.argv)

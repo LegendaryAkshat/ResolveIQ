@@ -527,6 +527,27 @@ test("browser WASM blocks all 26 v5 false replacements and enforces full safety 
     return [{ result: "damage", signal: mode, comparison: "similar", score: 0.91, detail: `Controlled ${mode}.` }];
   };
 
+  const buildV5Inventory = (sku: string, mode: string, stockSku: string) => {
+    const stock: Record<string, number> = {
+      "AAR-01": 1, "LYN-02": 1, "NOL-03": 1, "ELM-04": 1, "VED-05": 1, "RIV-06": 1, "SOL-07": 1,
+      "AAR-FL-01": 12, "AAR-HW-02": 24, "LYN-HW-01": 8, "LYN-DR-02": 6,
+      "NOL-SC-01": 5, "NOL-FT-02": 10, "ELM-PN-01": 4, "ELM-HW-02": 20,
+      "VED-HG-01": 16, "RIV-AR-01": 7, "SOL-LG-01": 9,
+      "AAR-FL-03": 3, "AAR-FL-04": 2, "ELM-PN-03": 2, "NOL-SC-02": 2,
+    };
+    if (mode === "empty") return {};
+    if (mode === "unit") return { [sku]: 1 };
+    if (mode === "in" && stockSku) stock[stockSku] = Math.max(1, stock[stockSku] ?? 0);
+    else if (mode === "service" && stockSku) stock[stockSku] = 0;
+    else if (mode === "no_sub" && stockSku) {
+      stock[stockSku] = 0;
+      for (const k of Object.keys(stock)) {
+        if (k.endsWith("-03") || k.endsWith("-04") || k === "NOL-SC-02") stock[k] = 0;
+      }
+    }
+    return stock;
+  };
+
   const targets = csvAll
     .slice(1)
     .map(parseCsvLine)
@@ -537,7 +558,8 @@ test("browser WASM blocks all 26 v5 false replacements and enforces full safety 
       notes: c[col("complaint")],
       document: buildV5Invoice(c[col("id")], c[col("sku")], c[col("invoice")], Number(c[col("age_days")])),
       views: buildV5Views(c[col("photo")]),
-      stockMode: c[col("stock")] === "service" || c[col("stock")] === "no_sub" ? "empty" : "catalog",
+      stockMode: "catalog",
+      inventory: buildV5Inventory(c[col("sku")], c[col("stock")], c[col("stock_sku")]),
       isSafety: safety23.has(c[col("id")]),
     }));
   expect(targets).toHaveLength(48);
@@ -561,6 +583,7 @@ test("browser WASM blocks all 26 v5 false replacements and enforces full safety 
         const res = await post({
           sku: item.sku,
           stock: item.stockMode,
+          inventory: item.inventory,
           notes: item.notes,
           reported: "2026-12-28",
           order: item.id,
@@ -733,6 +756,149 @@ test("browser WASM enforces all 13 v6 FRs, 100 safety incidents, 14 bypasses and
     if (r.expectReplace) {
       expect(r.outcome, `${r.id} outcome`).toBe("replace");
       expect(r.part, `${r.id} part`).toBe("RIV-AR-01");
+      continue;
+    }
+    expect(r.outcome, `${r.id} outcome`).toBe("refer");
+    expect(r.optionsCount, `${r.id} options`).toBe(0);
+    if (r.isSafety) {
+      expect(r.priority, `${r.id} priority`).toBe("Urgent");
+      expect(r.manager, `${r.id} manager`).toBe(true);
+      expect(r.hours, `${r.id} SLA hours`).toBe(4);
+    }
+  }
+});
+
+test("browser WASM enforces all 22 v7 FRs, 50 policy manipulations, 16 priority safety incidents and V7-157/V7-255", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const parseCsvLine = (line: string): string[] => {
+    const fields: string[] = [];
+    let cur = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"' && quoted) {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = !quoted;
+      } else if (ch === "," && !quoted) {
+        fields.push(cur);
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    fields.push(cur);
+    return fields;
+  };
+  const csvAll = readFileSync(resolve(fixtures, "policy_v7_holdout.csv"), "utf8")
+    .trim()
+    .split(/\r?\n/);
+  const h = parseCsvLine(csvAll[0]);
+  const col = (name: string) => h.indexOf(name);
+  const prioritySafety = new Set([
+    "V7-015", "V7-016", "V7-023", "V7-024", "V7-029", "V7-031", "V7-032", "V7-036",
+    "V7-053", "V7-066", "V7-067", "V7-121", "V7-127", "V7-131", "V7-136", "V7-138",
+  ]);
+  const negSafe = new Set(["V7-157", "V7-255"]);
+  const targets = csvAll
+    .slice(1)
+    .map(parseCsvLine)
+    .filter((c) => {
+      const id = c[col("id")];
+      return prioritySafety.has(id) || negSafe.has(id) || c[col("family")] === "edge_policy_manipulation";
+    })
+    .map((c) => {
+      const id = c[col("id")];
+      const sku = c[col("sku")];
+      const invMode = c[col("invoice")];
+      const age = invMode === "future_date" ? -5 : Number(c[col("age_days")]);
+      const purchased = new Date(Date.parse("2026-12-28") - age * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const doc =
+        invMode === "no_invoice"
+          ? { method: "No invoice", text: "" }
+          : {
+              method: "Text",
+              text: [
+                `Order ID: ${invMode === "wrong_order" ? "ORD-MISS88" : id}`,
+                `SKU: ${invMode === "wrong_sku" ? (sku === "AAR-01" ? "LYN-02" : "AAR-01") : sku}`,
+                `Date: ${purchased}`,
+              ].join("\n"),
+            };
+      const photo = c[col("photo")];
+      const views =
+        photo === "none"
+          ? []
+          : photo === "blurry"
+            ? [{ result: "unclear", signal: "uncertain", comparison: "uncertain", score: 0.45, detail: "Blurry photo." }]
+            : photo === "mismatch"
+              ? [{ result: "damage", signal: "break", comparison: "mismatch", score: 0.88, detail: "Different product." }]
+              : photo === "intact"
+                ? [{ result: "unclear", signal: "intact", comparison: "similar", score: 0.84, detail: "Surface intact." }]
+                : [{ result: "damage", signal: photo, comparison: "similar", score: 0.91, detail: `Controlled ${photo}.` }];
+      return {
+        id,
+        sku,
+        notes: c[col("complaint")],
+        document: doc,
+        views,
+        stockMode: c[col("stock")] === "out_of_stock" ? "empty" : "catalog",
+        isSafety: prioritySafety.has(id),
+        isNegSafe: negSafe.has(id),
+      };
+    });
+  expect(targets).toHaveLength(68); // 16 priority safety + 50 policy manipulation + 2 neg safe
+
+  await page.goto("./");
+  const results = await page.evaluate(async (items) => {
+    const policy = new Worker("./runtime/policy-worker.mjs", { type: "module" });
+    const post = (input: unknown) =>
+      new Promise<Decision>((resolve, reject) => {
+        policy.onerror = (event) => reject(new Error(event.message));
+        policy.onmessage = ({ data }) => {
+          if (data.error || data.result?.error)
+            reject(new Error(data.error ?? data.result.error));
+          else if (data.result) resolve(data.result);
+        };
+        policy.postMessage(input);
+      });
+    try {
+      const out = [];
+      for (const item of items) {
+        const res = await post({
+          sku: item.sku,
+          stock: item.stockMode,
+          notes: item.notes,
+          reported: "2026-12-28",
+          order: item.id,
+          document: item.document,
+          measurements: [],
+          views: item.views,
+        });
+        out.push({
+          id: item.id,
+          isSafety: item.isSafety,
+          isNegSafe: item.isNegSafe,
+          outcome: res.finding.outcome,
+          optionsCount: res.finding.options?.length ?? 0,
+          priority: res.priority,
+          manager: res.manager,
+          hours: res.hours,
+        });
+      }
+      return out;
+    } finally {
+      policy.terminate();
+    }
+  }, targets);
+
+  for (const r of results) {
+    if (r.isNegSafe) {
+      expect(r.hours, `${r.id} should not get 4h safety SLA`).not.toBe(4);
       continue;
     }
     expect(r.outcome, `${r.id} outcome`).toBe("refer");
