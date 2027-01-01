@@ -236,6 +236,25 @@ def record(
             contact.setdefault("pending", now.isoformat())
             decision = assess_text_safety(detail)
             if decision.flagged:
+                # Retire stale offers immediately. Acknowledging a message is
+                # separate from clearing a safety concern.
+                if case["status"] != "Waiting":
+                    case["status"] = "Escalated"
+                if "supply" in case:
+                    case["supply"].update(state="Safety hold", follow_up_at=None)
+                if "proposal" in case:
+                    contact["held_proposal"] = case.pop("proposal")
+                reply = "Please avoid using the item. A manager will review the safety concern."
+                case["reply"] = reply
+                finding = case["finding"]
+                finding.update(
+                    outcome="refer",
+                    options=[],
+                    photo_request=None,
+                    reply=reply,
+                    title="Safety review required",
+                )
+                finding["reasons"] = list(dict.fromkeys([*decision.reasons, *finding["reasons"]]))
                 contact["safety"] = True
                 contact["safety_source"] = decision.source
                 contact["safety_probability"] = decision.probability

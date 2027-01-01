@@ -17,7 +17,7 @@ from .vision import inspect_photo
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUS = {"replace": "In review", "request": "Needs info", "refer": "Escalated"}
-CHECKS_VERSION = 6  # Recheck older recommendations for injury reports before approval.
+CHECKS_VERSION = 7  # Earlier releases can have different evidence and safety rules.
 
 
 class Conflict(Exception):
@@ -146,6 +146,8 @@ def add_evidence(
     record = get_case(db, case_id)
     if record["version"] != version or record["status"] not in {"Needs info", "Waiting"}:
         raise Conflict("This case is no longer waiting for this evidence. Refresh to continue.")
+    if has_case_safety(record):
+        raise Conflict("Safety review must be completed before reopening the claim.")
     if record.get("photo_requested") and (invoice or not image):
         raise ValueError("Attach only the new photo. The verified invoice stays on file.")
     claim = Claim(**{key: record[key] for key in Claim.model_fields})
@@ -256,17 +258,13 @@ def reserve(db: Connection, case_id: int, record: dict, sku: str) -> None:
 
 
 def review(db: Connection, case_id: int, action: Action, *, at: datetime | None = None) -> dict:
-    # Recheck pending decisions from older releases before taking the write
-    # lock. The version check below still protects against concurrent edits.
+    # Re-evaluate before locking. A saved finding can predate new model weights
+    # or have been computed during an outage, even with the current schema.
     if action.action == "approve":
         pending = get_case(db, case_id)
         if pending["version"] == action.version and has_case_safety(pending):
             raise Conflict("A safety concern blocks replacement approval. Escalate for review.")
-        if (
-            pending["version"] == action.version
-            and pending["status"] == "In review"
-            and pending.get("checks_version") != CHECKS_VERSION
-        ):
+        if pending["version"] == action.version and pending["status"] == "In review":
             current = investigate(
                 Claim(**{key: pending[key] for key in Claim.model_fields}),
                 stored_invoice(db, case_id, pending),

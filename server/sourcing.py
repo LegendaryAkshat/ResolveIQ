@@ -99,7 +99,10 @@ def receive(db: Connection, case: dict, receipt: StockReceipt, at: datetime) -> 
     waiting = [
         row
         for row in store.cases(db)
-        if row["status"] == "Sourcing" and row["finding"]["part"] == sku
+        if row["status"] == "Sourcing"
+        and row["finding"]["part"] == sku
+        # A safety hold on another order must never roll back a shared delivery.
+        and not has_case_safety(row)
     ]
 
     # A delivery is shared. Route partial shipments by service urgency, even if

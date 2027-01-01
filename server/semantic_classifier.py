@@ -26,6 +26,7 @@ from .safety import EXPOSURE_CONTEXT_RE, non_negated_text
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ARTIFACT = ROOT / "models/safety_minilm.json"
+ARTIFACT_SHA256 = "7091d75d7743a4cf24a1177f31982561ced63705603794e453bdb92ab2f37420"
 EXPECTED_SCHEMA_VERSION = 1
 EXPECTED_DIM = 384
 EXPECTED_EMBEDDING_SIZE = 22972370
@@ -176,6 +177,10 @@ def _load_cached(path_str: str) -> tuple[SafetyModel | None, str | None]:
         return None, f"artifact_missing:{path.name}"
     try:
         raw = path.read_bytes()
+        if path == DEFAULT_ARTIFACT.resolve():
+            digest = hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
+            if digest != ARTIFACT_SHA256:
+                raise ValueError("Unexpected safety model checksum")
         payload = json.loads(raw.decode("utf-8"))
         return validate_artifact(payload, raw_bytes=raw), None
     except Exception as exc:
@@ -206,18 +211,18 @@ def predict_safety(
         return SemanticSafetyResult(available=False, flagged=False, error=err)
     if not retrieval.ready():
         return SemanticSafetyResult(available=False, flagged=False, error="minilm_unavailable")
-    cleaned = non_negated_text(complaint)
-    chunks = split_chunks(cleaned)
-    if not chunks:
-        return SemanticSafetyResult(
-            available=True,
-            flagged=False,
-            probability=0.0,
-            raw_logit=0.0,
-            chunks=0,
-            model_version=model.model_version,
-        )
     try:
+        cleaned = non_negated_text(complaint)
+        chunks = split_chunks(cleaned)
+        if not chunks:
+            return SemanticSafetyResult(
+                available=True,
+                flagged=False,
+                probability=0.0,
+                raw_logit=0.0,
+                chunks=0,
+                model_version=model.model_version,
+            )
         vectors = retrieval.embed(chunks)
         logits = vectors @ model.weights + model.bias
         best_logit = float(np.max(logits))

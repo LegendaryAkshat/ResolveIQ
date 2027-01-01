@@ -9,6 +9,7 @@ from __future__ import annotations
 import tempfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from unittest import TestCase
 
 from . import communication, operations, retrieval, store
 from .catalog import service_stock
@@ -150,7 +151,11 @@ def verify() -> None:
         # 4. Verify corrupt/missing artifact fails safe cleanly.
         bad = Path(tmp) / "corrupt.json"
         bad.write_text("{corrupt", encoding="utf-8")
-        res_bad = predict_safety(SEMANTIC_ONLY_INJURY, artifact_path=bad)
+        # Assert the expected diagnostic without emitting a spurious CI warning.
+        with TestCase().assertLogs(level="WARNING") as captured:
+            res_bad = predict_safety(SEMANTIC_ONLY_INJURY, artifact_path=bad)
+        assert len(captured.records) == 1
+        assert "invalid artifact" in captured.records[0].getMessage()
         assert res_bad.available is False and res_bad.flagged is False
         res_miss = predict_safety(SEMANTIC_ONLY_INJURY, artifact_path=Path(tmp) / "missing.json")
         assert res_miss.available is False and res_miss.flagged is False
