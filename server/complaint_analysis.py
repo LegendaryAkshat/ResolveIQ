@@ -58,13 +58,14 @@ DAMAGE_RE = re.compile(
     r"\b(crack(?:ed|s)?|split(?! block\b)|broke[n]?|brokn|damag(?:e|ed)|snapped|chipped|"
     r"torn(?! (?:plastic |cardboard |shipping |outer |poly )?(?:bag|pouch|pack(?:et)?|box|carton|wrap|envelope|sleeve|tape|flap|spacer)\b)|"
     r"dent(?:ed|s)?|indent(?:ation|ed|s)?|scratch(?:ed|es)?(?! that\b)|scuff(?:ed|s|ing)?|"
-    r"scarred|scrap(?:ed|es|ing)?|gouge[ds]?|"
+    r"scarred|scrap(?:e|ed|es|ing)?|gouge[ds]?|"
     r"crush(?:ed|es)?(?! (?:plastic |cardboard |shipping |styrofoam |foam )?(?:spacer|block|corner|box|carton|flap|packaging|packing|wrap)\b)|"
     r"fractur(?:e|ed|es)?|bashed in|wobbly|bent|shattered|"
     r"ripped(?! (?:wide )?(?:open|off)\b)(?! (?:plastic |cardboard |shipping |outer |poly )?(?:bag|pouch|pack(?:et)?|box|carton|wrap|envelope|sleeve|tape|flap|spacer)\b))\b"
 )
 MISSING_RE = re.compile(
-    r"\b(missing|not included|without|not in the box|not inside|not there|absent|"
+    r"\b(missing|nowhere to be found|(?:wasn't|isn't) (?:anywhere in|wrapped with it)|"
+    r"no (?:\w+ ){0,4}(?:kit|pack|bag) (?:anywhere|was packed)|not included|without|not in the box|not inside|not there|absent|"
     r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside|there|in the box|in there)|"
     r"(?:isn['’]t|is not|aren['’]t|are not) (?:in there|in the (?:box|carton|bag|pouch|pack|packet|parcel)|inside|included|packed)|"
     r"\bnot there(?: at all)?\b|"
@@ -97,6 +98,7 @@ ACCIDENT_RE = re.compile(
     r"\b(?:(?<!by )accident(?:al(?:ly)?(?! (?:hit|clicked|tapped|pressed|closed|cancel\w*)\b)|\b)|"
     r"(?<!nothing )(?<!never )(?<!not )dropped(?! (?:the |my |it |this )?(?:package|parcel|box|order|delivery) off\b| it off\b| off by\b)|"
     r"misuse|spilled|stood on(?:to)?|standing on|jumped on(?:to)?|my weight|chewed|rammed|overloaded|"
+    r"stacked (?:heavy|concrete)|bumped [^.!?]{1,55} with (?:a |my )?(?:loaded|heavy|moving)|"
     r"claw scratch\w*|scratching post|under the load|fish tank|dumbbell\w*|"
     r"(?:dragg(?:ed|ing)|sliding|slid)\b[^.!?]{0,45}\bacross|"
     r"loaded\b[^.!?]{0,65}\b(?:pounds|lbs|kg)\b|"
@@ -107,6 +109,7 @@ HISTORICAL_RE = re.compile(
     r"\b(?:(?:previously|already) (?:replaced|repaired|fixed|resolved|claimed)|"
     r"(?:was|were|has been) (?:already )?(?:replaced|repaired|fixed) (?:before|earlier|previously)|"
     r"old (?:crack|dent|scratch|scuff|damage|break|issue|order|ticket|incident)|"
+    r"(?:previous|past) (?:account )?order|on (?:a )?20\d{2} order|"
     r"previous (?:20\d{2} )?(?:order|claim|chair|sofa|desk|bookshelf|sideboard|table)|"
     r"(?:six|three|two|four|\d+) months? ago|"
     r"(?:last|two|\d+) years? ago|last (?:autumn|winter|spring|summer)|"
@@ -119,6 +122,7 @@ CURRENT_MARKER_RE = re.compile(
 )
 FORWARDED_RE = re.compile(
     r"(?:^\s*-*\s*(?:forwarded message|original message)|^\s*fwd?\s*:|\bbegin forwarded message\b|"
+    r"^on [^\n]{0,120}\bwrote:|\b(?:personal shopper|purchasing agent) (?:who|for)\b|"
     r"^on [a-z]+ \d{1,2}, 20\d{2}\b[^\n]{0,120}\bwrote:|"
     r"^\s*>.*(?:wrote:|quoted from)|\bforwarding (?:my|this|a|the|on|what)\b|"
     r"\bon behalf of\b|\bon (?:(?:their|his|her)|[a-z]+\.? [a-z]+'s) behalf\b|\basked me to (?:forward|contact)\b|"
@@ -143,9 +147,9 @@ NEGATED_ISSUE_RE = re.compile(
 )
 NEGATED_PART_VERB_RE = re.compile(r"\b(?:isn['’]t|aren['’]t|wasn['’]t|weren['’]t)\b")
 DOUBLE_NEGATION_RE = re.compile(
-    r"\b(?:wouldn't|would not|can't|cannot|won't|will not) (?:say|pretend|deny|claim) "
+    r"\b(?:wouldn't|would not|can't|cannot|won't|will not|nobody (?:here )?can|never|not) (?:say|saying|pretend|deny|claim|suggested) "
     r"(?:that )?(?:the |my |our |one |this |it )?(?:[a-z]+ ){0,8}"
-    r"(?:(?:isn't|aren't|wasn't|weren't) (?:dented|scratched|broken|cracked|damaged|missing|obvious|visible|clear|noticeable)|"
+    r"(?:(?:isn't|aren't|wasn't|weren't) (?:snapped|scuffed|dinged|dented|scratched|broken|cracked|damaged|missing|obvious|visible|clear|noticeable)|"
     r"(?:is|are|was|were) (?:badly |clearly |visibly |definitely )?(?:dented|scratched|broken|cracked|damaged|missing))\b|"
     r"\b(?:no way|not like) (?:the |my |our |it )?(?:[a-z]+ ){0,8}"
     r"(?:isn't|aren't|wasn't|weren't) (?:dented|scratched|broken|cracked|damaged|missing|obvious|visible|clear|noticeable)\b"
@@ -158,8 +162,8 @@ OTHER_PARTS_RE = re.compile(
 )
 SPATIAL_LANDMARK_RE = (
     r"\b(?:beside|next to|near|by|around|above|below|beneath|under|behind|"
-    r"in front of|alongside) (?:the|a|an|my|its|one)? ?"
-    r"(?:(?!(?:and|or|but|with|is|was|are|were|has|have|that|which)\b)[a-z]+ )?"
+    r"in front of|alongside|close to|across from|along) (?:where )?(?:the |an? |my |its |one )?"
+    r"(?:(?!(?:and|or|but|with|is|was|are|were|has|have|that|which|broken|cracked|damaged|dented|scratched)\b)[a-z]+ ){0,2}"
 )
 
 _PART_NOUNS = (
@@ -178,7 +182,7 @@ _EMPTY_CONTAINER_RE = re.compile(
 _EMPTY_OR_BAD = (
     r"(?:empty|missing|broken|cracked|damaged|snapped|torn|dented|scratched|nothing|none|no)\b"
 )
-_REFUND_TERMS = r"(?:refund\w*|money back|reimburse(?:ment)?|store credit|full credit|bank credit)"
+_REFUND_TERMS = r"(?:refund\w*|money back|reimburse(?:ment)?|store credit|full credit|bank credit|cash back|price adjustment|rebate|gift card|voucher)"
 _COMMON_REPLACEMENTS = (
     (r"[’‘`]", "'"),
     (r"\bdont\b", "don't"),
@@ -324,7 +328,7 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
     expected = received = missing = damaged = None
     zero_missing = False
     all_received = False
-    has_empty_container = bool(_EMPTY_CONTAINER_RE.search(cleaned))
+    has_empty_container = empty_kit(cleaned) or bool(_EMPTY_CONTAINER_RE.search(cleaned))
     reasons: list[str] = []
 
     # 3a. Explicit zero missing/damaged ("0 bolts are missing", "Missing table legs: 0", "net missing legs is zero").
@@ -344,7 +348,7 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
 
     # 3a-bis. Word fractions and percentages require quantity verification.
     if re.search(
-        r"\b(?:(?:one|two|three)\s+quarters?|a (?:quarter|third|fifth)|(?:one|two)\s+thirds?|three\s+fifths?|half (?:of (?:the|my|our)|missing|short))\b|"
+        r"\b(?<!upper )(?<!lower )(?<!top )(?<!bottom )(?:(?:one|two|three)\s+quarters?|a (?:quarter|third|fifth)|(?:one|two)\s+thirds?|three\s+fifths?|half (?:of (?:the|my|our)|missing|short))\b|"
         r"\b\d+\s*%",
         cleaned,
     ):
@@ -529,6 +533,12 @@ def analyze_quantities(text: str, *, issue_type: str) -> QuantityInfo:
         if expected is not None and (missing == 1 or damaged == 1 or all_received or zero_missing):
             remainder = remainder[:start] + " one short " + remainder[end:]
 
+    # Count affected parts, not marks on a single surface.
+    remainder = re.sub(
+        r"\b(?:multiple|several|many|a couple of) (?:(?:long|thin|vertical|horizontal|shallow|diagonal|small|rough|heavy|scrape|scuff|deep) ){0,2}(?:scratches|scuffs?|dents|scrapes|cracks|gouges)\b",
+        "surface marks",
+        remainder,
+    )
     if MULTI_WORDS_RE.search(remainder):
         reasons.append("Multiple components or unspecified quantity reported.")
 
@@ -725,6 +735,9 @@ def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
             rf"\b(?:want|prefer|request(?:ing)?|need|asking for|process|issue|give me|just|take|accept|"
             rf"would like|i'd like|can i (?:get|have)|could i (?:get|have))"
             rf"(?: me)? (?:a |an |the |my |full |partial |cash |(?:\$|rs\.?|inr|usd|eur|£)?\d+(?:\.\d+)? )*{_REFUND_TERMS}\b|"
+            r"\b(?:credit (?:my|our) (?:(?:credit |debit )?card|account|original payment method)|return (?:my|our) money|send (?:my )?cash back|"
+            r"pending (?:store credit|refund)|refund (?:request|that was issued)|"
+            r"partial refund|voucher or store credit)\b|"
             r"\bplease refund\b|"
             r"\brefund (?:me|only|instead|please)\b",
             clause,
@@ -743,7 +756,7 @@ def classify_customer_intent(clauses: list[str]) -> tuple[str, str]:
         if re.search(
             r"\bchanged my mind\b|"
             r"\b(?:no longer|don't|do not|never) (?:want|need|require|request|wish for) "
-            r"(?:a |any |the |another )?(?:replacements?|new|spare|one|part|set|kit|order|delivery)\b|"
+            r"(?:a |any |the |another )?(?:replacements?|new|spare|one|part|set|kit|order|delivery|leg|armrest|foot|hinge|cushion|drawer|panel)\b|"
             r"\bno (?:replacement|action|refund|exchange|part|help) (?:is |are |was )?(?:needed|necessary|required)\b|"
             r"\b(?:there is )?no need (?:for|to)\b|"
             r"\b(?:replacement|request|claim) (?:is |are |was )?(?:no longer|not) (?:needed|necessary|required)\b|"
@@ -823,11 +836,15 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
         return "none"
     status = "none"
     for clause in clauses:
-        if _EMPTY_CONTAINER_RE.search(clause) or re.search(
-            r"\bfound (?:an? |the )?(?:empty|nothing|zero|no\b)|"
-            r"\bfound (?:the |my )?(?:missing )?(?:bag|box|packet|pack|pouch|kit|ziplock|sleeve) empty\b|"
-            r"\b(?:it|the bag|pouch|pack(?:et)?) (?:is|was) (?:completely |totally )?empty\b",
-            clause,
+        if (
+            empty_kit(clause)
+            or _EMPTY_CONTAINER_RE.search(clause)
+            or re.search(
+                r"\bfound (?:an? |the )?(?:empty|nothing|zero|no\b)|"
+                r"\bfound (?:the |my )?(?:missing )?(?:bag|box|packet|pack|pouch|kit|ziplock|sleeve) empty\b|"
+                r"\b(?:it|the bag|pouch|pack(?:et)?) (?:is|was) (?:completely |totally )?empty\b",
+                clause,
+            )
         ):
             status = "absent_confirmed"
             continue
@@ -835,6 +852,7 @@ def detect_recovery(clauses: list[str], *, has_damage: bool) -> str:
             r"\b(?:no (?:longer|more) missing|(?:not|never|weren't) missing|"
             r"(?:no|zero|0|none|nothing) (?:\w+ ){0,3}missing|"
             r"(?:nothing|none) (?:is|was|are|were) (?:\w+ ){0,2}missing|"
+            r"(?:it|they) (?:was|were) (?:actually )?(?:sealed|tucked|hidden) (?:in|under|behind)|"
             r"already received|"
             r"all (?:\w+ ){0,4}(?:are |were |is )?(?:present|accounted for|included))\b",
             clause,
@@ -929,12 +947,49 @@ def has_part_conflict(text: str, product_conflicts: str | None) -> bool:
 # ---------------------------------------------------------------------------
 
 
+# Packaging condition alone is insufficient. Require an explicit absence
+# statement and a link to the kit before inferring a missing kit.
+_CONTAINER = re.compile(
+    r"\b(?:polybag|bag(?:gie)?|pack(?:et)?|pouch|ziplock|envelope|wrapper|sleeve|sachet|mailer)\b"
+)
+_NO_CONTENTS = re.compile(
+    r"\b(?:empty|hollow|full of air|nothing (?:was |left |packed )?(?:in|inside)|"
+    r"zero (?:pieces|contents)|(?:pouch|packet|bag) where the (?:\w+ ){0,3}kit should have been|bare inside|missed getting filled|containing nothing|"
+    r"isn't a single (?:pin|bolt|screw) inside)\b"
+)
+
+
+def empty_kit(text: str) -> bool:
+    for clause in re.split(r"[.!?;]+", text):
+        if not _CONTAINER.search(clause) or not _NO_CONTENTS.search(clause):
+            continue
+        if re.search(r"\b(?:not|never|isn't|wasn't) (?:completely )?empty\b", clause):
+            continue
+        if re.search(r"\b(?:hardware|assembly|shelf (?:pin|peg)) kit\b", clause):
+            return True
+    return False
+
+
 def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpretation:
     """Run all deterministic language-understanding stages over a complaint."""
     text = normalize_text(complaint)
     clauses = split_clauses(text)
-    has_damage = bool(DAMAGE_RE.search(text))
-    has_missing = bool(MISSING_RE.search(text))
+    empty_packet = empty_kit(text)
+    issue_text = text
+    if empty_packet:
+        issue_text = re.sub(
+            r"\b(?:torn|ripped|split)(?: open)? (?=corner|pouch|envelope|ziplock|bag)|\bripped(?= and (?:completely )?empty)",
+            "open ",
+            text,
+        )
+    # A missing attachment describes evidence availability.
+    issue_text = re.sub(
+        r"\bwithout (?:a |any |an )?(?:image|photo|picture|attachment)s?\b", "", issue_text
+    )
+    has_damage = bool(
+        DAMAGE_RE.search(issue_text) or re.search(r"\bseam (?:\w+ ){0,5}ripped open\b", issue_text)
+    )
+    has_missing = empty_packet or bool(MISSING_RE.search(issue_text))
     found_missing_now_damaged = (
         has_damage
         and has_missing
@@ -980,9 +1035,24 @@ def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpr
     ):
         issue_type = "Damage"
     recovery = detect_recovery(clauses, has_damage=has_damage)
+    if empty_packet and recovery == "none" and not has_damage:
+        recovery = "absent_confirmed"
+    if not has_damage and re.search(
+        r"\b(?:not|never|isn't|wasn't) (?:completely |quite |totally )?empty\b", text
+    ):
+        recovery = "recovered"
     if (quantities.all_received or quantities.zero_missing) and not has_damage:
         recovery = "recovered"
-    negation_scope = check_negation_scope(clauses, matches)
+    # Intact packaging can still lack its contents.
+    issue_clauses = (
+        [
+            re.sub(r"\b(?:pouch|bag|packet) (?:still )?intact\b", "package", clause)
+            for clause in clauses
+        ]
+        if empty_packet
+        else clauses
+    )
+    negation_scope = check_negation_scope(issue_clauses, matches)
     historical = detect_historical_status(clauses)
     bypass = is_policy_manipulation(complaint)
     safety = bool(SAFETY.search(complaint))
@@ -1010,7 +1080,8 @@ def interpret_complaint(complaint: str, matches: list[Part]) -> ComplaintInterpr
         and not NEGATED_ISSUE_RE.search(text)
         and not DOUBLE_NEGATION_RE.search(text)
         and not re.search(
-            r"\b(?:isn't|wasn't|aren't|weren't) (?:yet )?(?:resolved|fixed|sorted|packed|included|inside|there|"
+            r"\b(?:camera|phone|lighting|flash|lens) (?:isn't|wasn't)\b|"
+            r"\b(?:isn't|wasn't|aren't|weren't) (?:yet )?(?:resolved|fixed|sorted|packed|included|inside|there|anywhere in|wrapped with|here|a single (?:pin|bolt|screw) inside|"
             r"in the (?:box|carton|bag|pouch|pack|packet|parcel)|in there)\b",
             text,
         )

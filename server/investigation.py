@@ -38,6 +38,7 @@ from .complaint_analysis import (
 from .evidence import explain, identity_conflicts, merchant_report, photo_conflicts
 from .models import Check, Claim, Finding, Invoice, Option, Photo
 from .operations import SAFETY
+from .policy_defense import is_policy_manipulation
 from .retrieval import suggest_part
 from .semantic_classifier import predict_safety
 
@@ -92,16 +93,21 @@ def reported_missing(text: str, part: Part) -> bool:
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
     after = (
         r"(?:,? (?:screws?|fasteners?|washers?|and [a-z]+))* (?:(?:itself|alone|with [a-z]+|for (?:my |the |our )?[a-z]{3} \d{2}) )?"
-        r"(?:(?:is|are|was|were|seems|appears) (?:still |completely |totally )?)?"
+        r"(?:(?:is|are|was|were|seems|appears) (?:still |just |completely |genuinely |definitely |totally )?)?"
         r"(?:missing|not included|not in the (?:box|carton|bag|pouch)|not inside|not there(?: at all)?|absent|"
         r"(?:isn['’]t|is not|aren['’]t|are not) (?:in the (?:box|carton|bag|pouch)|in there|inside|included|packed)|"
-        r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside|there)|"
+        r"(?:wasn['’]t|was not|weren['’]t|were not) (?:packed|included|inside|there|in the (?:box|carton|pouch)|wrapped with it)|"
         r"(?:hasn['’]t|have not|haven['’]t|never) turned up|"
         r"omitted|never (?:came|arrived|made it|packed)|"
         r"(?:didn['’]t|did not) (?:come(?! with (?!the rest\b))|arrive)|left out)\b"
         r"(?=$|[.,!?;:—]| (?:from|of|in|on|with|when|at|and|for|today|please|only|"
         r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier|my|the|so|at)\b)"
     )
+    if re.search(
+        name + r" (?:was |is )?(?:nowhere to be found|wasn't wrapped with it|isn't anywhere in)\b",
+        text,
+    ):
+        return True
     if re.search(name + r" (?:assembly )?(?:instructions?|manual|guide)\b", text):
         return False
     # Labeled post-noun single quantities ("Qty: 1", "Count: 1", "Quantity missing: 1", "1 piece missing", "1 pc short").
@@ -469,6 +475,20 @@ def plan(state: State) -> dict:
         checks.append(check)
         if photo.result == "missing":
             request.append("a clear close-up of the damaged area")
+        elif (
+            not check.passed
+            and issue == "Damage"
+            and photo.result == "unclear"
+            and photo.signal == "uncertain"
+            and photo.comparison == "uncertain"
+            and photo.score is not None
+            and photo.score < 0.5
+            and not photo.conflict
+            and not state["conflicts"]
+            and not safety_flagged
+            and all(c.passed for c in (receipt, component, coverage, stock))
+        ):
+            request.append("a sharper photo showing the damage and where the part fits")
         elif not check.passed:
             refer.append(check.detail)
             # Only a reviewer can reopen a photo referral. A different image
@@ -477,6 +497,7 @@ def plan(state: State) -> dict:
                 issue == "Damage"
                 and part
                 and not state["conflicts"]
+                and not safety_flagged
                 and photo.result != "unavailable"
                 and all(c.passed for c in (receipt, component, coverage, stock))
             ):
@@ -542,6 +563,9 @@ def document(state: State) -> dict:
 def draft(state: State) -> dict:
     """Opt-in generation sees only selected sources and the permitted offer."""
     if state.get("local_only"):
+        return {}
+    claim = state.get("claim")
+    if state["finding"].safety_source or (claim and is_policy_manipulation(claim.complaint)):
         return {}
     model = os.getenv("RESOLVEIQ_DRAFT_MODEL")
     if not model or not os.getenv("OPENAI_API_KEY"):

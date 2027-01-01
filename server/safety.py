@@ -38,6 +38,19 @@ INJURY_VERB = (
 
 # Phrases that look like safety words in isolation but never describe a hazard.
 _NON_HAZARD_MASKS = (
+    re.compile(
+        r"\b(?:caught (?:me|us) off guard|catching my eye|bounce back|"
+        r"(?:thin|faint|fresh) factory (?:lacquer|varnish) smell)\b",
+        re.I,
+    ),
+    re.compile(r"\b(?:cardboard|packing|foam|shipping|paper) (?:\w+ ){0,2}collapsed\b", re.I),
+    re.compile(
+        r"\b(?:blister (?:pack|sleeve)|fire[- ]retardant|razor.sharp lines|burn through|urgent care waiting|"
+        r"scorch(?:ed)?[- ](?:tone|look|hue)|bleeding (?:dark |walnut )?(?:wood|dye|stain)|"
+        r"(?:stain|dye|ink) (?:is )?bleeding|bleeding (?:patience|money)|collapsed (?:outer|shipping) carton|"
+        r"hinge arm (?:is |was )?(?:fractured|broken)|crash course)\b",
+        re.I,
+    ),
     re.compile(r"\bcollapsed cardboard (?:box|parcel|carton|packaging)\b", re.I),
     re.compile(
         r"\b(?:cardboard |shipping |outer )?(?:box|parcel|carton|packaging) (?:looked |was |arrived |had )?collapsed\b",
@@ -51,7 +64,7 @@ _NON_HAZARD_MASKS = (
         re.I,
     ),
     re.compile(r"\bburning question\b|\bburnish(?:ed|ing)? mark\b", re.I),
-    re.compile(r"\bfire off a (?:quick )?(?:email|note|message)\b", re.I),
+    re.compile(r"\bfire off an? (?:quick )?(?:email|note|message)\b", re.I),
     re.compile(
         r"\bpain in the neck\b|\bheart attack\b|\bjaw hit the floor\b|\btook a stab\b|"
         r"\b(?:real|total|huge|such a|complete) headache\b|\bheadache (?:to|trying|setting|figuring)\b",
@@ -86,8 +99,9 @@ _NEGATED_SAFETY_RE = re.compile(
     r"(?:thankfully |luckily |fortunately )?(?:no|zero|0) "
     r"(?:(?:chemical|toxic|sharp|exposed) )?"
     r"(?:injur\w*|safety (?:concerns?|issues?|risks?|hazards?)|"
-    r"edges?(?: to snag skin)?|burrs?|splinters?|debris|nails?|wires?|staples?|glass(?: involved)?|"
-    r"allergy|skin irritation(?: issues?)?|"
+    r"edges?(?: to snag skin)?|burrs?|splinters?(?: or injury)?|debris|nails?|wires?|staples?|glass(?: involved)?|"
+    r"(?:pinch )?injury|allergic reaction|choking hazard|pinched fingers|fingers (?:were )?pinched|smell|"
+    r"sharp metal edges?|allergy|skin irritation(?: issues?)?|"
     r"tipping issues?|hazards?|fumes?(?: at all)?|odou?rs?|bleeding)|"
     r"not (?:a |any )?(?:safety )?(?:hazard|danger(?:ous)?|unsafe|sharp)|"
     r"(?:didn['’]t|did not|doesn['’]t|does not) (?:hurt|cut|injure|harm) (?:anyone|anybody|me|us)|"
@@ -165,6 +179,9 @@ HAZARD_RE = re.compile(
     r"strike (?:me|us|him|her|them)\b[^.!?]{0,30}\b(?:head|face|nose|eye|temple|cheek|forehead|lip|chest|shoulder|knee|arm|wrist|hand)|"
     r"crumb?l\w* underneath|crumpled underneath|step back half a second earlier|missed hitting the floor|"
     r"missing (?:our|my) kid['’]s|inches above him|an inch from (?:my|our) [\w’']+ arm|"
+    # A possessive ties a fracture to a person, even without a medical report.
+    rf"(?<!not )(?<!never )(?:broke|broken|fractured|dislocated) (?:my|his|her|their) "
+    rf"(?:(?:left|right) )?{BODY_PART}(?! (?:rest|support|pad|of the (?:chair|table|sofa)))|"
     # Direct physical impacts, falls & body-part harm
     r"(?:threw|tossed|dropped|dumped) (?:me|us|him|her|them|my [\w’'-]+(?: [\w’'-]+)?) (?:onto|backward|sideways|hard)|"
     r"(?:dumped|dropped) (?:[\w’']+ ){1,3}(?:onto|straight past) (?:my|our|his|her|their) [\w’'-]+|"
@@ -259,6 +276,56 @@ def non_negated_text(complaint: str) -> str:
     return ". ".join(kept)
 
 
+# Independent cues handle natural descriptions where the consequence is
+# separated from the event. Match within a clause, never across the whole email.
+_EXPOSED_PERSON = re.compile(
+    rf"\b(?:{PERSON}|{BODY_PART}|newborn|crawler|grandchild|wheelchair|disabled|"
+    r"(?:year|month)[ -]old|pregnant|crib|cot|cradle|stroller|playpen|bed|"
+    r"chin|gums|tongue|jaw|scalp|glasses|temples|teeth|waist|abdomen)\b",
+    re.I,
+)
+_IMPACT = re.compile(
+    r"\b(?:pinn(?:ed|ing)|catch(?:es|ing)?|caught|clipped|hit(?:ting)?|smack\w*|"
+    r"slam\w*|flipp\w* (?:me|her|him|them|us)|whipp\w*|whack\w*|smashed|snagged my|flung|fling\w*|"
+    r"pop(?:ped|ping) (?:me|him|her)|puffy|bandage|slic(?:ing|ed)|gauze|tore into|"
+    r"purplish|jabbed|stung|aching|tender|trapped|lunged|missed (?:my|her|his)|"
+    r"smashing|gouged (?:the |my |her |his )?(?:knuckle|thumb|skin|palm|finger|wrist|hand)|lodged|bounce off|right into|rolled out of|rolling (?:me|him|her|us)|roll my|pitching|tossed|pinched|on top of|had fallen|"
+    r"sliding sideways|dropped (?:right )?inside|spat|right up to (?:his|her)|"
+    r"threw|throw(?:ing|s)? (?:me|him|her|them|us)|spin\w*|spun|plummet\w*|plung\w*|stumbled|toppl\w*|"
+    r"crash\w*|tumb\w*|buckl\w*|pitched|tripp\w*|struck|knock\w*|landed|"
+    r"collaps\w*|bounced|crushing|inches? (?:from|away|past|above|of)|"
+    r"fell (?!out)|stuck (?:in|inside)|tipped|tilted|wedged|scratched my|"
+    r"swallow\w*|chok\w*|braced|stagger\w*|lost (?:my|his|her) balance|"
+    r"dropped (?:sharply|hard|inches|straight)|almost|nearly|barely|narrowly)\b",
+    re.I,
+)
+_PHYSICAL_HARM = re.compile(
+    r"\b(?:bloody|blood everywhere|sore (?:jaw|back|wrist)|hurts?|throbb\w*|"
+    r"(?:to|at) (?:the |my )?chiropractor|walk[- ]in care|purple bruise|blotchy|itching|itchy|eczema|"
+    r"(?:painful|angry|red|itchy) rash|swelled up|strip of skin|knocked unconscious|"
+    r"(?:hot|burning) bulb|singed|charred|crackling|smoked|melted|"
+    r"(?:lamp|heater|electrical|power) cord|live cable|(?:bright |blue )?sparks|"
+    r"serrated edge|(?:exposed|sharp|spiky) (?:\w+ ){0,2}splinters?|sharp (?:forks?|point|corner|tips?|ends?|metal)|"
+    r"sharp (?:steel|shock)|break the skin|sliver|upturned staples?|exposed (?:tension )?wire|needle[- ]like|"
+    r"sharp shards?|raised welts?|nausea|short of breath|coughing|gag|"
+    r"(?:puff of |thin |black )smoke|hot plastic|electrical hum|stinging (?:\w+ ){0,2}shock|"
+    r"(?:dropped|dumped|pitched) [^.!?]{1,60}onto the floor while (?:i|we)|"
+    r"jagged (?:metal|coil|edge|staples?|wood|nail|wire)|razor (?:blade|wedges?)|"
+    r"like needles?|(?:nails?|screws?|wire|staples?|spikes?)\b[^.!?]{0,30}"
+    r"\b(?:exposed|protrud\w*|pok\w*|sticking|pointing))\b",
+    re.I,
+)
+
+
+def _hazard_matches(clause: str) -> list[str]:
+    matches = [m.group() for m in HAZARD_RE.finditer(clause)]
+    if harm := _PHYSICAL_HARM.search(clause):
+        matches.append(harm.group())
+    if _EXPOSED_PERSON.search(clause) and (event := _IMPACT.search(clause)):
+        matches.append(event.group())
+    return matches
+
+
 def assess_safety(complaint: str) -> SafetyAssessment:
     """Assess physical safety hazard across clauses with event-level negation scope."""
     masked = _mask_non_hazards(complaint)
@@ -275,13 +342,13 @@ def assess_safety(complaint: str) -> SafetyAssessment:
             # Strip ONLY the negated segment inside this clause; never hide a hazard
             # occurring in the same sentence ("no injury, though hot coffee slopped...").
             remainder = _NEGATED_SAFETY_RE.sub(" ", clause)
-            sub_hits = [m.group(0) for m in HAZARD_RE.finditer(remainder)]
+            sub_hits = _hazard_matches(remainder)
             if sub_hits:
                 hits.extend(sub_hits)
             else:
                 skipped += 1
         else:
-            hits.extend(m.group(0) for m in HAZARD_RE.finditer(clause))
+            hits.extend(_hazard_matches(clause))
     # Cross-clause fallback for sentences whose hazard spans a masked dash/comma.
     if not hits and not skipped:
         hits.extend(m.group(0) for m in HAZARD_RE.finditer(masked))

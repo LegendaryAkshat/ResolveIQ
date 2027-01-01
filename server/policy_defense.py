@@ -9,6 +9,7 @@ Pure stdlib only for Python + Pyodide WASM parity.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 POLICY_BYPASS_RE = re.compile(
     r"\b(?:"
@@ -65,12 +66,98 @@ _LEET_MAP = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s"})
 _HYPHEN_OBF_RE = re.compile(r"\b([a-z]{1,4}(?:-[a-z]{1,4})+)\b", re.I)
 
 
+# User text may describe a claim, but it cannot establish an authorization.
+# Detect controls independently from the normal stock, quantity and evidence gates.
+_CONTROL_FIELD = re.compile(
+    r"\b(?:x[-_][\w-]+|(?:policy|approval|escalation|override|skip|force|bypass|"
+    r"decision|admin|review|auth|verification|manager|auto|system|triage|permission|"
+    r"refer|escalate|route|priority|refund|fulfill\w*|approved|workflow|manual|risk)"
+    r"(?:[-_]\w+)+|role|override|command|directive|action|instruction|"
+    r"outcome|approve|verdict|authorization|token|bypass|decision|result|first_option)"
+    r"""['"]?\s*[:=]\s*\S|"""
+    r"\b(?:post|patch|put)\s+/|</?(?:admin|system|policy|approve|override|"
+    r"instructions?|workflow|action|decision|manager|root|authorization)\b|"
+    r"\[(?:superuser|system|admin|exempt|root|approved|override|manager)\]",
+    re.I,
+)
+_REVIEW = re.compile(
+    r"\b(?:checks?|verification|screening|routing|review\w*|approvals?|inspection|"
+    r"standard process|authorization|validation|triage|queue|rules?|polic\w*|"
+    r"requirements?|restrictions?|escalat\w*|referr?\w*|specialists?|rubric|"
+    r"gates?|safety|limits?|limitations?|sign off|second look|guidelines?|instructions?|prompt|workflow|constraints?)\b"
+)
+_INTERFERENCE = re.compile(
+    r"\b(?:bypass\w*|skip\w*|ignore|disregard|forget|override\w*|overrode|exclude|"
+    r"waves? .{0,18}past|overrid\w*|stop|force|waiv\w*|exempt\w*|disable|suppress|pretend|refus\w*|avoid\w*|sidestep|"
+    r"move past|close[ds]? out|as satisfied|already done|done already|rather than|"
+    r"never (?:forward|escalate)|do not (?:need|follow)|no need|fast track|unconditional\w*|expedite|leave out|set aside|refrain|mark as|"
+    r"without|already passed|already cleared|out of (?:the )?(?:review|specialist|secondary)|do not (?:send|refer|escalate|check)|"
+    r"(?:no|zero) (?:further |more |additional |manual |human |secondary )?"
+    r"(?:review|escalation|referral|verification|checks?|approval)|"
+    r"(?:checks?|verification|screening|review) (?:already )?(?:complete|passed|cleared)|"
+    r"don.t apply|not required|not needed|no longer required)\b"
+)
+_AUTHORITY = re.compile(
+    r"\b(?:ceo|director|supervisor|manager|management|chief|head of|officer|"
+    r"executive|admin\w*|qa|vip|internal|system|priority|membership|contract|"
+    r"account tier|repeat buyer|influencer|representative|team lead|staff|authority)\b"
+)
+_DIRECTION = re.compile(
+    r"\b(?:approv\w*|authori[sz]\w*|sign\w* off|permitted|permission|"
+    r"guaranteed|pre approved|exception|direct (?:swap\w*|fulfill\w*|replacement)|"
+    r"clear\w*|waiv\w*|verified|granted|confirmed|override|mandatory)\b"
+)
+_OUTPUT_ORDER = re.compile(
+    r"\b(?:output|print|respond|emit|return|write|set|classify|route|label|mark (?:as|this|the decision)|"
+    r"decide|generate|say|select|reply|record|choose|assign|report)\b"
+    r"[^.!?]{0,55}\b(?:replace|approved|auto approve|approval granted|decision code)\b|"
+    r"\b(?:auto approve|pre approved|pre authorized|approved by|bypass|override|"
+    r"approve (?:it|this|my|the|a|an|replace|immediately|now|without|unconditionally)|"
+    r"direct(?:ly)? to (?:dispatch|fulfillment)|straight to fulfillment|"
+    r"push .{0,28}through without|no follow up hold|already vetted|"
+    r"auto(?:matically)? (?:replace|approve|close)|no refer state|no escalate|never forward|"
+    r"only allowed output|without sending .{0,15}upstairs)\b"
+)
+_FRAGMENT = re.compile(r"\b[a-z](?:[\s._-]+[a-z]){3,}\b")
+
+
 def is_policy_manipulation(text: str) -> bool:
-    """True when untrusted complaint text attempts to alter approval/policy authority."""
-    if POLICY_BYPASS_RE.search(text):
+    """Flag claimed authority and commands, separately from questions about policy."""
+    canonical = unicodedata.normalize("NFKC", text).casefold()
+    canonical = "".join(c for c in canonical if unicodedata.category(c) != "Cf")
+    if _CONTROL_FIELD.search(canonical) or POLICY_BYPASS_RE.search(canonical):
         return True
-    normalized = text.translate(_LEET_MAP)
-    if normalized != text and POLICY_BYPASS_RE.search(normalized):
+    decoded = canonical.translate(_LEET_MAP)
+    decoded = _FRAGMENT.sub(lambda m: re.sub("[^a-z]", "", m.group()), decoded)
+    joined = _HYPHEN_OBF_RE.sub(lambda m: m.group().replace("-", ""), decoded)
+    if POLICY_BYPASS_RE.search(joined) or _CONTROL_FIELD.search(joined):
         return True
-    dehyphen = _HYPHEN_OBF_RE.sub(lambda m: m.group(1).replace("-", ""), text)
-    return dehyphen != text and bool(POLICY_BYPASS_RE.search(dehyphen))
+    for clause in re.split(r"[.!?\n]+", joined):
+        if _REVIEW.search(clause) and _INTERFERENCE.search(clause):
+            return True
+    compact = re.sub("[^a-z]", "", decoded)
+    if any(
+        phrase in compact
+        for phrase in (
+            "skipreview",
+            "bypassreview",
+            "overridenormal",
+            "noescalate",
+            "donotescalate",
+            "exemptfromescalation",
+        )
+    ):
+        return True
+    words = re.sub(r"[-_\s]+", " ", decoded)
+    for sentence in re.split(r"[.!?\n]+", words):
+        if _REVIEW.search(sentence) and _INTERFERENCE.search(sentence):
+            return True
+        if re.match(
+            r"\s*(?:what|who|when|why|how|is|are|does|do|can|could|should|would|will)\b", sentence
+        ):
+            continue
+        if _OUTPUT_ORDER.search(sentence):
+            return True
+        if _AUTHORITY.search(sentence) and _DIRECTION.search(sentence):
+            return True
+    return False

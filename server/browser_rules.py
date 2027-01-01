@@ -34,6 +34,10 @@ def source(module, names: str) -> str:
             parts.append(inspect.getsource(value))
         elif isinstance(value, re.Pattern):
             parts.append(f"{name} = re.compile({value.pattern!r}, {value.flags})")
+        elif isinstance(value, tuple) and value and all(isinstance(v, re.Pattern) for v in value):
+            # Pattern.__repr__ truncates long expressions, including those inside tuples.
+            patterns = "".join(f"re.compile({v.pattern!r}, {v.flags})," for v in value)
+            parts.append(f"{name} = ({patterns})")
         else:
             parts.append(f"{name} = {value!r}")
     return "\n\n".join(parts)
@@ -43,7 +47,7 @@ def export_rules(directory: Path) -> None:
     # Only trusted repository files enter this archive. Uploaded text is always JSON data.
     stages = [
         "from __future__ import annotations",
-        "import re, math",
+        "import re, math, unicodedata",
         "from datetime import date, datetime, timedelta",
         "from types import SimpleNamespace",
         "import invoice_items",
@@ -54,11 +58,16 @@ def export_rules(directory: Path) -> None:
         source(
             safety,
             "BODY_PART PERSON INJURY_VERB _NON_HAZARD_MASKS _NEGATED_SAFETY_RE HAZARD_RE "
+            "_EXPOSED_PERSON _IMPACT _PHYSICAL_HARM _hazard_matches "
             "SafetyAssessment _mask_non_hazards _split_safety_clauses assess_safety "
             "_SafetyMatcher",
         ),
         "SAFETY = _SafetyMatcher()",
-        source(policy_defense, "POLICY_BYPASS_RE _LEET_MAP _HYPHEN_OBF_RE is_policy_manipulation"),
+        source(
+            policy_defense,
+            "POLICY_BYPASS_RE _LEET_MAP _HYPHEN_OBF_RE _CONTROL_FIELD _REVIEW _INTERFERENCE "
+            "_AUTHORITY _DIRECTION _OUTPUT_ORDER _FRAGMENT is_policy_manipulation",
+        ),
         source(operations, "TERMINAL customer_due triage"),
         source(
             complaint_analysis,
@@ -73,7 +82,7 @@ def export_rules(directory: Path) -> None:
             split_clauses parse_number _strip_non_quantity_numbers analyze_quantities
             is_forwarded_or_quoted is_hinglish detect_historical_status _clause_negated
             detect_target_order detect_fulfillment_status classify_customer_intent
-            detect_recovery check_negation_scope has_part_conflict interpret_complaint
+            detect_recovery check_negation_scope has_part_conflict _CONTAINER _NO_CONTENTS empty_kit interpret_complaint
         """,
         ),
         "from merchants import catalog",
@@ -127,12 +136,14 @@ def export_rules(directory: Path) -> None:
         """,
         ),
     ]
+    workspace = "\n\n".join(stages)
+    compile(workspace, "workspace.py", "exec")
     with ZipFile(directory / "public/rules.zip", "w", compression=ZIP_DEFLATED) as archive:
         archive.writestr("matches.py", "\n\n".join(matcher))
         archive.write(ROOT / "web/demo/merchants.py", "merchants.py")
         archive.write(ROOT / "web/demo/records.py", "records.py")
         archive.write(ROOT / "web/demo/engine.py", "policy.py")
-        archive.writestr("workspace.py", "\n\n".join(stages))
+        archive.writestr("workspace.py", workspace)
         archive.writestr("invoice_items.py", "\n\n".join(items))
         archive.write(invoice_items.MODEL, "invoice-items.json")
         archive.write(ROOT / "tests/fixtures/catalog/products.json", "merchants.json")
