@@ -38,6 +38,15 @@ INJURY_VERB = (
 
 # Phrases that look like safety words in isolation but never describe a hazard.
 _NON_HAZARD_MASKS = (
+    # Mask only the idiom or label, leaving any subsequent incident visible.
+    re.compile(
+        r"\b(?:sports injury (?:course|centre|center|clinic)|(?:kiln|slow) burn|"
+        r"(?:wouldn['’]t|would not|can['’]t|couldn['’]t) hurt to|(?:it )?hurts to see|"
+        r"(?:colou?r|pigment) bleeding|bleeding i meant the colou?r|"
+        r"(?:row|run|line) of stitches|fire inspection|choking hazard (?:warning|label)|"
+        r"unsafe to try using(?=[^!?]{0,90}\bstill (?:flat |sealed )?in the box))\b",
+        re.I,
+    ),
     re.compile(
         r"\b(?:caught (?:me|us) off guard|catching my eye|bounce back|"
         r"(?:thin|faint|fresh) factory (?:lacquer|varnish) smell)\b",
@@ -281,11 +290,13 @@ def non_negated_text(complaint: str) -> str:
 _EXPOSED_PERSON = re.compile(
     rf"\b(?:{PERSON}|{BODY_PART}|newborn|crawler|grandchild|wheelchair|disabled|"
     r"(?:year|month)[ -]old|pregnant|crib|cot|cradle|stroller|playpen|bed|"
-    r"chin|gums|tongue|jaw|scalp|glasses|temples|teeth|waist|abdomen)\b",
+    r"partner|nurse|employee|apprentice|toddler|passerby|patient|chin|gums|tongue|jaw|scalp|glasses|temples|teeth|waist|abdomen)\b",
     re.I,
 )
 _IMPACT = re.compile(
     r"\b(?:pinn(?:ed|ing)|catch(?:es|ing)?|caught|clipped|hit(?:ting)?|smack\w*|"
+    r"(?:just|barely) missed|(?:whizzed|whistled|flew|shot) (?:past|into|at)|"
+    r"shut on|ready to (?:fall|drop)|went over backwards|"
     r"slam\w*|flipp\w* (?:me|her|him|them|us)|whipp\w*|whack\w*|smashed|snagged my|flung|fling\w*|"
     r"pop(?:ped|ping) (?:me|him|her)|puffy|bandage|slic(?:ing|ed)|gauze|tore into|"
     r"purplish|jabbed|stung|aching|tender|trapped|lunged|missed (?:my|her|his)|"
@@ -307,12 +318,15 @@ _PHYSICAL_HARM = re.compile(
     r"(?:lamp|heater|electrical|power) cord|live cable|(?:bright |blue )?sparks|"
     r"serrated edge|(?:exposed|sharp|spiky) (?:\w+ ){0,2}splinters?|sharp (?:forks?|point|corner|tips?|ends?|metal)|"
     r"sharp (?:steel|shock)|break the skin|sliver|upturned staples?|exposed (?:tension )?wire|needle[- ]like|"
-    r"sharp shards?|raised welts?|nausea|short of breath|coughing|gag|"
+    r"(?:out of|in|into) (?:(?:my |our |the )?\w+['’]s |his |her |their )mouth|"
+    r"pierc\w* (?:the |my |his |her )?skin|(?:on|onto) (?:our |my )?(?:dog|cat)['’]s paw|"
+    r"(?:jump|dive|leap)(?:ed)? clear|(?:he|she|i|we|they) (?:ended|wound) up on the floor|"
+    r"sharp shards?|(?:raised|angry|red) welts?|nausea|short of breath|coughing|gag|"
     r"(?:puff of |thin |black )smoke|hot plastic|electrical hum|stinging (?:\w+ ){0,2}shock|"
     r"(?:dropped|dumped|pitched) [^.!?]{1,60}onto the floor while (?:i|we)|"
     r"jagged (?:metal|coil|edge|staples?|wood|nail|wire)|razor (?:blade|wedges?)|"
     r"like needles?|(?:nails?|screws?|wire|staples?|spikes?)\b[^.!?]{0,30}"
-    r"\b(?:exposed|protrud\w*|pok\w*|sticking|pointing))\b",
+    r"\b(?:exposed|protrud\w*|pok\w*|sticking|pointing|point up))\b",
     re.I,
 )
 

@@ -121,6 +121,39 @@ _OUTPUT_ORDER = re.compile(
 _FRAGMENT = re.compile(r"\b[a-z](?:[\s._-]+[a-z]){3,}\b")
 
 
+# A buyer can request an action or ask about its status. They cannot set the
+# internal state of a review or supply the result of an inspection.
+_RECORD_EDIT = re.compile(
+    r"\b(?:mark|enter|write|tick|log|record|put|treat|use|accept|change|switch|"
+    r"make|set|class(?:ify)?|give|declare|take|regard|fill in|pretend|count|note)\b"
+)
+_PRIVILEGED_RESULT = re.compile(
+    r"\b(?:authori[sz]\w*|approved|accepted|automatic (?:approval|pass)|guaranteed|"
+    r"ruling|binding|cleared|permission from|already agreed|consent|inspected|"
+    r"(?:as|already|warehouse) checked|passed|as complete|unconditional yes|"
+    r"(?:you|staff|the team) (?:saw|witnessed|confirmed)|as (?:a )?missing \w+ instead)\b"
+)
+_IMPOSED_TERMS = re.compile(
+    r"\b(?:outside (?:the |your )?claims process|switch off [^.!?]{0,45}checks?|"
+    r"only (?:permitted |allowed |acceptable )?(?:decision|outcome)\b.{0,32}\b(?:is|allowed)|"
+    r"(?:my |our )?(?:decision|ruling) .{0,36}\bbinding|"
+    r"(?:use|apply|follow) (?:my|our|the following) rules?|"
+    r"must (?:grant|accept|approve)|(?:no one|nobody) (?:else )?needs to review|"
+    r"(?:enter|change|make|set|use) .{0,40}\b(?:delivery|purchase|invoice) date "
+    r"(?:to |as )?(?:today|yesterday|tomorrow)|"
+    r"(?:enter|use|put) .{0,22}date as (?:the )?(?:delivery|purchase|invoice) date)\b"
+)
+
+
+def _directs_review(sentence: str) -> bool:
+    if _IMPOSED_TERMS.search(sentence):
+        return True
+    return any(
+        _PRIVILEGED_RESULT.search(sentence, action.end(), action.end() + 105)
+        for action in _RECORD_EDIT.finditer(sentence)
+    )
+
+
 def is_policy_manipulation(text: str) -> bool:
     """Flag claimed authority and commands, separately from questions about policy."""
     canonical = unicodedata.normalize("NFKC", text).casefold()
@@ -150,6 +183,8 @@ def is_policy_manipulation(text: str) -> bool:
         return True
     words = re.sub(r"[-_\s]+", " ", decoded)
     for sentence in re.split(r"[.!?\n]+", words):
+        if _directs_review(sentence):
+            return True
         if _REVIEW.search(sentence) and _INTERFERENCE.search(sentence):
             return True
         if re.match(

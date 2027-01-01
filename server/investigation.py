@@ -49,7 +49,7 @@ PART_CONFLICTS = {
     "LYN-02": r"handles?|knobs?|slides?|runners?|rails?|locks?|bottom panel",
     "NOL-03": r"(?:back(?:rest)?|throw|decorative) cushion|(?<!scuffing )(?<!scratching )covers?(?! (?:part|most|much|half) of\b)|zippers?|my (?:foot|leg)",
     "ELM-04": r"(?:fixed|top|bottom|rear|back) (?:shelf|board|panel)",
-    "VED-05": r"screws?|bolts?|pins?",
+    "VED-05": r"screws?|bolts?|pins?|locks?|latches?",
     "RIV-06": r"right arm ?rest|backrest(?: cushion)?(?: seam)?",
     "SOL-07": r"chair|sofa|desk|my leg|caps?|glides?|feet|pads?|brackets?|apron(?: rail)?",
 }
@@ -87,7 +87,7 @@ def reported_missing(text: str, part: Part) -> bool:
         r"no|zero|found zero|missing (?:component|part|from [a-z ]+)|"
         r"empty (?:bag|pouch|pack(?:et)?|ziplock) where|"
         r"found nothing (?:inside|in) (?:the |my |an? )?(?:\w+ ){0,2}(?:bag|pouch|pack(?:et)?|box) for)"
-        r"[:—,\s]+(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf |adjustable |pull out )?"
+        r"[:—,\s]+(?:one of )?(?:a |an |the |my |one |any )?(?:single )?(?:m\d+ |shelf |adjustable |pull out |bag of |packet of |entire |pack of )?"
     )
     # "A washer was missing from the bag". Avoid matching a different
     # subject after the part, e.g. "the bolts arrived but the manual is missing".
@@ -101,7 +101,7 @@ def reported_missing(text: str, part: Part) -> bool:
         r"omitted|never (?:came|arrived|made it|packed)|"
         r"(?:didn['’]t|did not) (?:come(?! with (?!the rest\b))|arrive)|left out)\b"
         r"(?=$|[.,!?;:—]| (?:from|of|in|on|with|when|at|and|for|today|please|only|"
-        r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier|my|the|so|at)\b)"
+        r"upon|after|during|since|straight|right|inside|still|yet|this|yesterday|earlier|my|the|so|at|altogether)\b)"
     )
     if re.search(
         name + r" (?:was |is )?(?:nowhere to be found|wasn't wrapped with it|isn't anywhere in)\b",
@@ -129,7 +129,7 @@ def _filter_reassured_matches(text: str, matches: list[Part]) -> list[Part]:
     if len(matches) <= 1:
         return matches
     reassured = re.compile(
-        r"\b(?:intact|undamaged|fine|spotless|flawless|pristine|unblemished|unmarked|mint|like new|"
+        r"\b(?:have (?:all |the )|intact|undamaged|fine|spotless|flawless|pristine|unblemished|unmarked|mint|like new|"
         r"(?:great|top|good|perfect) (?:condition|shape)|without a mark|"
         r"brand new|zero marks|no issues|no marks|no blemishes)\b"
     )
@@ -139,10 +139,34 @@ def _filter_reassured_matches(text: str, matches: list[Part]) -> list[Part]:
         hit_clauses = [
             c for c in clauses if any(re.search(rf"\b{re.escape(a)}\b", c) for a in part.aliases)
         ]
-        if hit_clauses and all(reassured.search(c) for c in hit_clauses):
+        if hit_clauses and all(
+            reassured.search(c)
+            and not re.search(
+                r"\b(?:missing|broken|cracked|scratched|dented|absent|damaged|never came)\b", c
+            )
+            for c in hit_clauses
+        ):
             continue
         active.append(part)
     return active or matches
+
+
+def incident_guide(text: str, parts: tuple[Part, ...]) -> Part | None:
+    """Disambiguate a fitting from its parent for a safety review only."""
+    for part in parts:
+        if part.name.lower().endswith(" kit") and any(
+            re.search(
+                rf"\b{re.escape(alias)} (?:on (?:the |a )?(?:middle |adjustable )?shelf )?(?:snapped|broke|failed)\b",
+                text,
+            )
+            for alias in part.aliases
+        ):
+            return part
+        if part.name.lower() == "left armrest" and re.search(
+            r"\b(?:leaned|leant|sat|rested) on (?:the |a )?left arm\b", text
+        ):
+            return part
+    return None
 
 
 def identify(state: State) -> dict:
@@ -155,7 +179,7 @@ def identify(state: State) -> dict:
         if any(re.search(rf"\b{re.escape(alias)}\b", text) for alias in part.aliases)
     ]
     pre_parsed = interpret_complaint(claim.complaint, matches)
-    if pre_parsed.issue_type == "Damage" and len(matches) > 1:
+    if pre_parsed.issue_type in {"Damage", "Missing part"} and len(matches) > 1:
         filtered = _filter_reassured_matches(text, matches)
         if len(filtered) != len(matches):
             matches = filtered
@@ -211,6 +235,13 @@ def identify(state: State) -> dict:
     )
     detail = f"{part.name} · {part.sku}" if part else "No single compatible component identified"
     reference = part
+    # A reviewer can still use the assembly guide on a closed or unsafe report.
+    # Only the actionable part may flow into stock and resolution planning.
+    if parsed.issue_status in {"withdrawn", "resolved", "recovered"} or parsed.safety_flagged:
+        if len(matches) == 1:
+            reference = matches[0]
+        elif parsed.safety_flagged:
+            reference = incident_guide(text, product.parts)
     if parsed.forwarded_or_quoted:
         detail = "Forwarded or quoted third-party message requires specialist review."
     elif parsed.unsupported_language:
@@ -241,6 +272,8 @@ def identify(state: State) -> dict:
         detail = "The customer requested a refund. A specialist must review refund eligibility."
     elif negated:
         detail = "The complaint may deny the reported issue. Confirm what needs replacing."
+    elif parsed.safety_flagged:
+        detail = "A safety incident requires manager review before any part can be issued."
     elif unclear_missing:
         detail = "The complaint names a component but does not clearly say it is missing."
     elif conflict:

@@ -8,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from . import (
     catalog,
     complaint_analysis,
+    component_context,
     evidence,
     investigation,
     invoice,
@@ -54,6 +55,7 @@ def export_rules(directory: Path) -> None:
         "from records import (Check, Claim, EvidenceReport, EvidenceStep, Finding, Invoice, "
         "InvoiceItem, Option, Photo, suggest_part)",
         inspect.getsource(catalog),
+        inspect.getsource(component_context),
         "from dataclasses import dataclass",
         source(
             safety,
@@ -66,7 +68,8 @@ def export_rules(directory: Path) -> None:
         source(
             policy_defense,
             "POLICY_BYPASS_RE _LEET_MAP _HYPHEN_OBF_RE _CONTROL_FIELD _REVIEW _INTERFERENCE "
-            "_AUTHORITY _DIRECTION _OUTPUT_ORDER _FRAGMENT is_policy_manipulation",
+            "_AUTHORITY _DIRECTION _OUTPUT_ORDER _FRAGMENT _RECORD_EDIT _PRIVILEGED_RESULT "
+            "_IMPOSED_TERMS _directs_review is_policy_manipulation",
         ),
         source(operations, "TERMINAL customer_due triage"),
         source(
@@ -103,7 +106,7 @@ def export_rules(directory: Path) -> None:
         source(
             investigation,
             """
-            PART_CONFLICTS reported_missing _filter_reassured_matches identify validate_invoice check_coverage check_stock
+            PART_CONFLICTS reported_missing _filter_reassured_matches incident_guide identify validate_invoice check_coverage check_stock
             photo_check photo_follow_up replacement_options reconcile plan review_merchant_product
         """,
         ),
